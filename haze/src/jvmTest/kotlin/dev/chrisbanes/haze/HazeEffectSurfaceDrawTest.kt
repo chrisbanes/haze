@@ -58,6 +58,7 @@ import assertk.assertThat
 import assertk.assertions.contains
 import assertk.assertions.doesNotContain
 import assertk.assertions.isBetween
+import assertk.assertions.isCloseTo
 import assertk.assertions.isEmpty
 import assertk.assertions.isEqualTo
 import assertk.assertions.isFalse
@@ -145,7 +146,7 @@ class HazeEffectSurfaceDrawTest {
   }
 
   @Test
-  fun relocatedBackdrop_overBudget_reusesCachedTransformWithoutRepreparing() = runComposeUiTest {
+  fun relocatedBackdrop_overBudget_reportsCaptureWithoutRepreparing() = runComposeUiTest {
     val owner = SurfaceOwnerNode()
     val portable = SurfaceFactory(owner)
     var prepares = 0
@@ -202,7 +203,7 @@ class HazeEffectSurfaceDrawTest {
       var configuresBefore = 0
       runOnIdle {
         assertThat(prepares).isEqualTo(overBudgetPrepares)
-        // The cached capture keeps the component isolated, so the owner re-asks its budget.
+        // The reported capture keeps the component isolated, so the owner re-asks its budget.
         assertThat(owner.nativeCompositionChecks - checksBefore).isGreaterThanOrEqualTo(3)
         configuresBefore = configures
         owner.canComposeNative = true
@@ -269,8 +270,10 @@ class HazeEffectSurfaceDrawTest {
       }
       waitForIdle()
       runOnIdle {
+        // 2x about the 20dp member's centre extends its capture 10dp past the unscaled edge.
+        val expected = unscaledLeft - with(density) { 10.dp.toPx() }
         assertThat(checkNotNull(owner.lastCompositionBounds).left, "the recovery frame measures the scaled material")
-          .isLessThan(unscaledLeft)
+          .isCloseTo(expected, 1f)
       }
     } finally {
       HazeFeatureFlags.isPlatformBackdropEnabled = previousFlag

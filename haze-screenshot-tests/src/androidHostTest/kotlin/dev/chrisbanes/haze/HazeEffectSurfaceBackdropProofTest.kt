@@ -38,6 +38,7 @@ import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import assertk.assertThat
+import assertk.assertions.isCloseTo
 import assertk.assertions.isEqualTo
 import assertk.assertions.isGreaterThan
 import assertk.assertions.isLessThan
@@ -281,7 +282,9 @@ class HazeEffectSurfaceBackdropProofTest : ScreenshotTest() {
       owner.invalidateDraw()
     }
     refreshNativeFrame()
-    assertThat(checkNotNull(owner.lastGroupBounds).left, "the recovery frame measures the scaled material").isLessThan(0f)
+    // 1.5x about the 100dp cluster's centre extends its capture 25dp past the owner's edge.
+    val expected = -with(composeTestRule.density) { 25.dp.toPx() }
+    assertThat(checkNotNull(owner.lastGroupBounds).left, "the recovery frame measures the scaled material").isCloseTo(expected, 1f)
     composeTestRule.runOnIdle {
       owner.resolveSurfaces = null
       cluster?.dispose()
