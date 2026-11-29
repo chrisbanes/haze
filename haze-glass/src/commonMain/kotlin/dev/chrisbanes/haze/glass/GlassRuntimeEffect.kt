@@ -601,6 +601,10 @@ internal class GlassRuntimeEffect() :
     }
   }
 
+  override fun HazeEffectRuntimeDrawScope.backdropMaterialTransform(
+    style: GlassNodeConfiguration,
+  ): HazeEffectContentTransform = currentMaterialTransform(modifierSize)
+
   override fun shouldPrepareDraw(style: GlassNodeConfiguration): Boolean {
     if (alpha != 0f) return true
     delegate.onDrawSkipped()
