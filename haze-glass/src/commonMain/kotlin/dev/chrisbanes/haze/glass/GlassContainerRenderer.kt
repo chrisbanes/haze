@@ -5,6 +5,7 @@
 
 package dev.chrisbanes.haze.glass
 
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
@@ -27,6 +28,7 @@ internal class GlassSurfaceSnapshot(
   val field: GlassMergedField,
   val opticalSize: Size,
   val maxRefractionMultiplier: Float = 1f,
+  val lightAlignment: Alignment = Alignment.Center,
 )
 
 /** Retains one independent renderer per capped cluster; singleton shaders stay local. */
@@ -109,6 +111,7 @@ internal class GlassContainerRenderer(private val owner: GlassContainerNode) {
           field,
           opticalSize,
           maxRefractionMultiplier,
+          first.lightAlignment,
         ),
       )
       val slot = slots.getOrPut(cluster.slotKey()) {
@@ -236,6 +239,7 @@ private class GlassMemberDraw(private val member: GlassMemberSnapshot) : GlassFi
       interaction = interaction,
       lightPosition = interaction?.position?.takeIf { it.x.isFinite() && it.y.isFinite() }?.let { topLeft + Offset(it.x * scaleX, it.y * scaleY) },
       lightSize = rect.minDimension,
+      staticLightPosition = topLeft + lightAlignment.resolveLightPosition(rect.size, key.layoutDirection),
     )
   }
 }
@@ -250,6 +254,7 @@ private fun glassMergedMember(
   interaction: ResolvedGlassInteraction?,
   lightPosition: Offset?,
   lightSize: Float,
+  staticLightPosition: Offset,
 ): GlassMergedMember {
   val fieldRect = Rect(rect.topLeft - origin, rect.size).withPositiveSize()
   val refractionMultiplier = interaction?.refractionMultiplier ?: 1f
@@ -272,6 +277,7 @@ private fun glassMergedMember(
     opticalRadius = if (hasOpticalResponse) radius else 0f,
     refractionMultiplier = refractionMultiplier,
     whitePointDelta = whitePointDelta,
+    staticLightPosition = staticLightPosition.takeIf { it.x.isFinite() && it.y.isFinite() } ?: fieldRect.center,
   )
 }
 
@@ -344,6 +350,8 @@ private class GlassGroupDraw(private val unit: List<GlassMemberSnapshot>, privat
       interaction = lighting?.interaction,
       lightPosition = position,
       lightSize = lighting?.member?.rect?.minDimension ?: 0f,
+      // ADR-0013: the first member supplies the group's light, resolved at the group's size.
+      staticLightPosition = topLeft + first.lightAlignment.resolveLightPosition(rect.size, first.key.layoutDirection),
     )
   }
 }

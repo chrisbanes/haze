@@ -41,8 +41,7 @@ internal data class GlassMergeKey(
   val chromaMultiplier: Float,
   val contentNormalBlend: Float,
   val fresnelExponent: Float,
-  val lightAlignment: Alignment,
-  /** Start/End light alignments resolve to opposite sides under different directions. */
+  // Light position is per member (GlassMemberSnapshot.lightAlignment), so it never gates merging.
   val layoutDirection: LayoutDirection,
   val alpha: Float,
   val rimHighlight: GlassRimHighlight,
@@ -63,7 +62,7 @@ internal fun glassMergeKey(
   material.edgeShadow, material.edgeSoftnessPx, material.ambientResponse,
   material.chromaticAberrationStrength, material.chromaticAberrationMode,
   material.contrast, material.whitePoint, material.chromaMultiplier,
-  material.contentNormalBlend, material.fresnelExponent, effect.lightPosition, layoutDirection, material.alpha,
+  material.contentNormalBlend, material.fresnelExponent, layoutDirection, material.alpha,
   material.rimHighlight,
   material.edgeOutline,
 )
@@ -99,6 +98,8 @@ internal data class GlassMemberSnapshot(
   val shape: CornerBasedShape? = null,
   val interactionTransform: HazeEffectContentTransform? = null,
   val transformPivot: GlassTransformPivot = GlassTransformPivot.Pointer,
+  /** The member's own static light, resolved against its drawn rect when it merges. */
+  val lightAlignment: Alignment = Alignment.Center,
 )
 
 /** Whether two members declare the same Glass group. */

@@ -35,6 +35,8 @@ internal data class GlassMergedMember(
   val fallbackColor: Color = Color.Transparent,
   /** The unpressed layout rect, in [rect]'s frame, that the member's press transform maps to [rect]. */
   val layoutRect: Rect = rect,
+  /** The member's static light, in the field's frame. Interaction lights use [lightPosition]. */
+  val staticLightPosition: Offset = rect.center,
 ) {
   init {
     require(
@@ -49,6 +51,7 @@ internal data class GlassMergedMember(
     ) { "layoutRect must be finite with a positive size: $layoutRect" }
     require(cornerRadii.isFiniteAndNonNegative()) { "cornerRadii must be finite and non-negative" }
     require(lightPosition.x.isFinite() && lightPosition.y.isFinite()) { "lightPosition must be finite" }
+    require(staticLightPosition.x.isFinite() && staticLightPosition.y.isFinite()) { "staticLightPosition must be finite" }
     require(lightRadius.isFinite() && lightRadius >= 0f) { "lightRadius must be finite and non-negative" }
     require(lightIntensity.isFinite() && lightIntensity >= 0f) { "lightIntensity must be finite and non-negative" }
     require(opticalPosition.x.isFinite() && opticalPosition.y.isFinite()) { "opticalPosition must be finite" }
@@ -299,6 +302,7 @@ internal class GlassMergedField(
         rect = member.rect.scaledBy(scaleFactor).withPositiveSize(),
         cornerRadii = member.cornerRadii * scaleFactor,
         lightPosition = member.lightPosition * scaleFactor,
+        staticLightPosition = member.staticLightPosition * scaleFactor,
         lightRadius = member.lightRadius * scaleFactor,
         opticalPosition = member.opticalPosition * scaleFactor,
         opticalRadius = member.opticalRadius * scaleFactor,
@@ -344,7 +348,8 @@ internal class MergedFieldUniformScratch {
     const val STANDALONE_WEIGHTS = 11
     const val CORNER_EXPONENTS = 12
     const val CIRCULAR_RADII = 13
-    private const val SLOT_COUNT = 14
+    const val STATIC_LIGHT_POSITIONS = 14
+    private const val SLOT_COUNT = 15
   }
 }
 

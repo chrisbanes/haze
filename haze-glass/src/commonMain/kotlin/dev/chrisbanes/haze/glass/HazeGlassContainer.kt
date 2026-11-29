@@ -12,6 +12,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.snapshots.Snapshot
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.geometry.Offset
@@ -712,6 +713,7 @@ internal class GlassContainerNode(
       groupKey = groupKey, shape = binding.runtime?.shape,
       interactionTransform = transform?.takeUnless { it == HazeEffectContentTransform.Identity },
       transformPivot = binding.runtime?.interactionTransformPivot ?: GlassTransformPivot.Pointer,
+      lightAlignment = binding.runtime?.lightPosition ?: Alignment.Center,
     )
   }
 

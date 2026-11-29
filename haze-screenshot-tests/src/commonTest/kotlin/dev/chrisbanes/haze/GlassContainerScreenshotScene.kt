@@ -25,6 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
@@ -51,13 +52,23 @@ import dev.chrisbanes.haze.glass.hazeGlassContainer
 import dev.chrisbanes.haze.test.ScreenshotUiTest
 import kotlin.math.abs
 
-internal enum class GlassContainerScene { Merged, Separate, MixedColours, MixedKeys, Overflow, Nested, InteractiveRest, InteractivePressed, Overlap, Grouped, InsetLazyRow, RimHighlight, EdgeOutline, EdgeOutlineSidesOnly, EdgeOutlineQuarterTopAndBottom }
+internal enum class GlassContainerScene { Merged, Separate, MixedColours, MixedKeys, Overflow, Nested, InteractiveRest, InteractivePressed, Overlap, Grouped, InsetLazyRow, RimHighlight, MixedLight, EdgeOutline, EdgeOutlineSidesOnly, EdgeOutlineQuarterTopAndBottom }
 
 /** [fallback] asserts the fallback renderer's hard union, which draws no bridge. */
 internal fun ScreenshotUiTest.assertGlassContainerScene(scene: GlassContainerScene, fallback: Boolean = false) {
   val interactionSource = MutableInteractionSource()
-  setContent { GlassContainerScreenshotScene(scene, interactionSource = interactionSource) }
+  // MixedLight first draws its members standalone, as the reference for the merged lighting.
+  val enabled = mutableStateOf(scene != GlassContainerScene.MixedLight)
+  setContent { GlassContainerScreenshotScene(scene, enabled.value, interactionSource = interactionSource) }
   waitForIdle()
+  val standalone = if (enabled.value) {
+    null
+  } else {
+    captureSettledRootPixels().also {
+      enabled.value = true
+      waitForIdle()
+    }
+  }
   val rest = if (scene == GlassContainerScene.InteractivePressed) captureRootPixels() else null
   if (rest != null) {
     interactionSource.tryEmit(PressInteraction.Press(Offset(50f, 40f)))
@@ -93,6 +104,20 @@ internal fun ScreenshotUiTest.assertGlassContainerScene(scene: GlassContainerSce
         assertThat(pixels[x, 61].luminance(), "top edge at x=$x").isGreaterThan(pixels[x, 100].luminance() + 0.1f)
       }
       assertThat(abs(pixels[41, 100].luminance() - pixels[90, 100].luminance())).isLessThan(0.03f)
+    }
+    GlassContainerScene.MixedLight -> {
+      // Opposite light alignments still merge; separate members leave the gap as backdrop, as in MixedKeys.
+      assertThat(pixels[149, 110]).isNotEqualTo(sceneBackground(149, 110))
+      // Each member's outer third, away from the bridge, is lit as when it stands alone. The 2px
+      // antialiased edge is excluded: the merged field's coverage differs slightly from a path.
+      val reference = checkNotNull(standalone)
+      for (xs in listOf(42 until 74, 226 until 258)) {
+        for (x in xs) for (y in 62 until 138) {
+          val a = pixels[x, y]
+          val b = reference[x, y]
+          assertThat(maxOf(abs(a.red - b.red), abs(a.green - b.green), abs(a.blue - b.blue)), "($x, $y)").isLessThan(2f / 255f)
+        }
+      }
     }
     GlassContainerScene.EdgeOutline -> {
       // The first member's left edge is at x = 40; the outline darkens just outside it.
@@ -358,6 +383,16 @@ private fun GlassContainerScreenshotScene(
             val highlight = GlassStyle { rimHighlight(1f, 3.dp, 0f) }
             GlassContainerSceneMember(state, 40, 60, 100, 80, sceneStyle(Color.Red).then(highlight))
             GlassContainerSceneMember(state, 159, 60, 100, 80, sceneStyle(Color.Blue).then(highlight))
+          }
+          GlassContainerScene.MixedLight -> {
+            fun lit(alignment: Alignment) = GlassStyle {
+              lightPosition(alignment)
+              specularIntensity(1f)
+              specularExponent(6f)
+              edgeSoftness(10.dp)
+            }
+            GlassContainerSceneMember(state, 40, 60, 100, 80, sceneStyle(Color.Red.copy(alpha = 0.5f)).then(lit(Alignment.TopStart)))
+            GlassContainerSceneMember(state, 159, 60, 100, 80, sceneStyle(Color.Blue.copy(alpha = 0.5f)).then(lit(Alignment.BottomEnd)))
           }
           GlassContainerScene.EdgeOutline -> {
             val outline = GlassStyle { edgeOutline(Color.Black, 2.dp) }

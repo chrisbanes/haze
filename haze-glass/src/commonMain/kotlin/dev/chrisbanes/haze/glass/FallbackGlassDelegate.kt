@@ -81,8 +81,16 @@ internal class FallbackGlassDelegate(
 
       val highlightAlpha = 0.25f * style.specularIntensity * style.alpha
       val highlightRadius = max(size.minDimension / 2f, style.edgeSoftnessPx * 4f)
+      // Each merged member keeps its own static light, sized to the member like a standalone surface.
+      val memberHighlightBrushes = mergedPaths?.takeIf { highlightAlpha > 0f }?.field?.members?.map { member ->
+        Brush.radialGradient(
+          colors = listOf(Color.White.copy(alpha = highlightAlpha), Color.Transparent),
+          center = member.staticLightPosition,
+          radius = max(member.rect.minDimension / 2f, style.edgeSoftnessPx * 4f),
+        )
+      }
       val highlightBrush = when {
-        highlightAlpha <= 0f || highlightRadius <= 0f -> null
+        mergedPaths != null || highlightAlpha <= 0f || highlightRadius <= 0f -> null
         previous?.highlightAlpha == highlightAlpha &&
           previous.style.lightPosition == style.lightPosition &&
           previous.highlightRadius == highlightRadius -> previous.highlightBrush
@@ -203,6 +211,7 @@ internal class FallbackGlassDelegate(
         highlightAlpha = highlightAlpha,
         highlightRadius = highlightRadius,
         highlightBrush = highlightBrush,
+        memberHighlightBrushes = memberHighlightBrushes,
         edgeAlpha = edgeAlpha,
         edgeBrush = edgeBrush,
         edgeDirectAlpha = edgeDirectAlpha,
@@ -363,7 +372,7 @@ internal class FallbackGlassDelegate(
       val mergedPaths = prepared.mergedPaths
       if (mergedPaths != null) {
         prepared.memberLightBrushes?.let {
-          drawMergedInteractionLighting(mergedPaths, it, effect.windowBoundsInEffect())
+          drawMergedMemberLighting(mergedPaths, it, effect.windowBoundsInEffect())
         }
       } else {
         drawInteractionLighting(
@@ -396,6 +405,11 @@ internal class FallbackGlassDelegate(
       }
 
       // Draw the fallback rim approximation above child content, matching the runtime path.
+      if (mergedPaths != null) {
+        prepared.memberHighlightBrushes?.let {
+          drawMergedMemberLighting(mergedPaths, it, effect.windowBoundsInEffect())
+        }
+      }
       prepared.highlightBrush?.let { highlightBrush ->
         if (shapePath != null) {
           clipPath(shapePath) {
@@ -482,7 +496,7 @@ private fun DrawScope.drawInteractionLighting(
  * Draws each member's light over its shape where no earlier member covers it, like
  * [drawMergedColours]: in a layer when the visible union fits, otherwise over exclusive paths.
  */
-internal fun DrawScope.drawMergedInteractionLighting(
+internal fun DrawScope.drawMergedMemberLighting(
   paths: FallbackMergedPaths,
   brushes: List<Brush?>,
   visible: Rect?,
@@ -742,6 +756,8 @@ private data class FallbackGlassPreparedDraw(
   val highlightAlpha: Float,
   val highlightRadius: Float,
   val highlightBrush: Brush?,
+  /** One static highlight per merged member, replacing [highlightBrush] for a merged field. */
+  val memberHighlightBrushes: List<Brush>?,
   val edgeAlpha: Float,
   val edgeBrush: Brush?,
   val edgeDirectAlpha: Float,
