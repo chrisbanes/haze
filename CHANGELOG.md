@@ -93,6 +93,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A Glass surface that returns to native composition after an over-budget fallback no longer uses
+  its material scale from before the fallback for one frame. A material scaled by an interaction
+  during the fallback is no longer clipped at the layer edge, and still joins overlapping surfaces,
+  on the recovery frame ([#1942](https://github.com/chrisbanes/haze/issues/1942)).
 - Blur's scrim fallback and Android's RenderScript blur now draw
   `HazeColorEffect.tint(SolidColor(color))` exactly like `HazeColorEffect.tint(color)`. The scrim
   fallback strengthens the tint with the blur radius, and RenderScript tints the whole blurred area

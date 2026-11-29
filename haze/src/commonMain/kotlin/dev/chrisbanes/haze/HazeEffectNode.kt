@@ -95,7 +95,7 @@ internal class HazeEffectNode(
         val previousSources = resolvedSourcesInput()
         field = value
         surfaceInputsChanged = true
-        surfaceNativeTransform = null
+        hasSurfaceNativeCapture = false
         if (previousInput is HazeInput.Backdrop && value !is HazeInput.Backdrop) {
           releaseBackdropRenderer()
           if (surfaceBudgetFallback) {
@@ -166,8 +166,9 @@ internal class HazeEffectNode(
   private var preparedSurfaceBackdrop: HazeEffectBackdrop? = null
   private var surfaceBudgetFallback = false
 
-  // The last prepared native transform, reused for the capture while over the composition budget.
-  private var surfaceNativeTransform: HazeEffectContentTransform? = null
+  // Whether the last native preparation produced a capture, so a member over the composition budget
+  // can report its capture without preparing again.
+  private var hasSurfaceNativeCapture = false
 
   // True once this owner pass's footprint has called backdropEffect, so its draw does not call it again.
   private var surfaceBackdropPrepared = false
@@ -567,7 +568,7 @@ internal class HazeEffectNode(
     releaseBackdropRenderer()
     backdropBackendState.reset()
     surfaceBudgetFallback = false
-    surfaceNativeTransform = null
+    hasSurfaceNativeCapture = false
     disposeTypedRenderer()
     typedEffectRenderer = null
   }
@@ -1765,21 +1766,22 @@ internal class HazeEffectNode(
         val renderer = backdropRenderer ?: createBackdropRenderer()?.also { backdropRenderer = it }
         if (renderer?.isSupported(scope.drawContext.canvas) != true || typedEffectRenderer !is HazeEffectRendererBackdrop<*>) {
           surfaceBudgetFallback = false
-          surfaceNativeTransform = null
+          hasSurfaceNativeCapture = false
           activateBackdropFallback(failed = false)
           native = false
         }
       } catch (exception: Exception) {
         surfaceBudgetFallback = false
-        surfaceNativeTransform = null
+        hasSurfaceNativeCapture = false
         HazeLogger.d(TAG, exception) { "Relocated backdrop support check failed" }
         activateBackdropFallback(failed = true)
         native = false
       }
     }
     // A temporarily rejected member keeps drawing its portable fallback until the owner restores
-    // native, so it reports the cached capture instead of preparing the effect again.
-    val awaitingNative = native && surfaceBudgetFallback && surfaceNativeTransform != null
+    // native, so it measures its capture with the material's current transform instead of preparing
+    // the effect again.
+    val awaitingNative = native && surfaceBudgetFallback && hasSurfaceNativeCapture
     if (native && !awaitingNative) {
       surfaceBackdropPrepared = true
       preparedSurfaceBackdrop = try {
@@ -1794,9 +1796,16 @@ internal class HazeEffectNode(
         native = false
         null
       }
-      surfaceNativeTransform = preparedSurfaceBackdrop?.materialTransform
+      hasSurfaceNativeCapture = preparedSurfaceBackdrop != null
     }
-    val captureTransform = if (awaitingNative) surfaceNativeTransform else preparedSurfaceBackdrop?.materialTransform
+    val captureTransform = if (awaitingNative) {
+      withSurfaceScope(scope, matrix) {
+        val capability = typedEffectRenderer as HazeEffectRendererBackdrop<Any?>
+        with(capability) { HazeEffectDrawScopeImpl(this@withSurfaceScope, this@HazeEffectNode, typedEffectSampling).backdropMaterialTransform(typedEffectStyle) }
+      }
+    } else {
+      preparedSurfaceBackdrop?.materialTransform
+    }
     captureTransform?.let { material = material.scaledByContentTransform(it) }
     if (!native && shouldDrawEffect(shouldPrepareEffectDraw())) {
       withSurfaceScope(scope, matrix) { prepareEffectDraw(effectDrawScope()) }
@@ -1828,7 +1837,7 @@ internal class HazeEffectNode(
         activateBackdropFallback(failed = failed)
       }
       surfaceBudgetFallback = recoverable
-      if (!recoverable) surfaceNativeTransform = null
+      if (!recoverable) hasSurfaceNativeCapture = false
     }
     preparedSurfaceBackdrop = null
     surfaceBackdropPrepared = false

@@ -139,9 +139,10 @@ private class ConfiguredSurface<Style>(
   private var preparedBackdrop: HazeEffectBackdrop? = null
   private var temporaryFallback = false
 
-  // The last native capture transform, reused to report a temporarily rejected cluster's footprint
-  // without re-preparing the native backdrop (which releases the layers the portable draw needs).
-  private var nativeTransform: HazeEffectContentTransform? = null
+  // Whether the last native preparation produced a capture. A temporarily rejected cluster then
+  // reports its footprint without re-preparing the native backdrop (which releases the layers the
+  // portable draw needs).
+  private var hasNativeCapture = false
   private var nativePrepared = false
   private var recovered = false
   private var disposed = false
@@ -212,7 +213,7 @@ private class ConfiguredSurface<Style>(
       nativeRenderer?.release()
       nativeRenderer = null
       preparedBackdrop = null
-      nativeTransform = null
+      hasNativeCapture = false
       recovered = false
       temporaryFallback = false
       input = nextInput
@@ -401,15 +402,20 @@ private class ConfiguredSurface<Style>(
     }
     resolveEntries(owner.surfaceCoordinates)
     // A temporarily rejected cluster keeps drawing its portable fallback until the owner restores native.
-    val awaitingNative = native && temporaryFallback && nativeTransform != null
+    val awaitingNative = native && temporaryFallback && hasNativeCapture
+    var awaitingTransform: HazeEffectContentTransform? = null
     if (!mixedSelection) {
       inSurface(scope) {
         val runtime = runtimeScope(this)
+        // Measure the capture with the material's current transform, which may have changed since.
+        if (awaitingNative) {
+          awaitingTransform = with(renderer as HazeEffectRendererBackdrop<Style>) { runtime.backdropMaterialTransform(style) }
+        }
         preparedBackdrop = if (native && !awaitingNative) {
           nativePrepared = true
           try {
             with(renderer as HazeEffectRendererBackdrop<Style>) { runtime.backdropEffect(style) }
-              .also { nativeTransform = it?.materialTransform }
+              .also { hasNativeCapture = it != null }
           } catch (exception: Exception) {
             HazeLogger.d("HazeEffectSurface", exception) { "Configured native preparation failed" }
             usePortableInput(true, temporary = false)
@@ -440,7 +446,7 @@ private class ConfiguredSurface<Style>(
     }
     val local = Rect(floor(layerBounds.left), floor(layerBounds.top), ceil(layerBounds.right), ceil(layerBounds.bottom))
     val output = local.translate(bounds.topLeft)
-    val captureTransform = if (awaitingNative) nativeTransform else preparedBackdrop?.materialTransform
+    val captureTransform = if (awaitingNative) awaitingTransform else preparedBackdrop?.materialTransform
     val capture = if (native && captureTransform != null) {
       val material = local.scaledByContentTransform(captureTransform).translate(bounds.topLeft)
       val matrix = owner.surfaceCoordinates!!.transformToRoot()
@@ -517,7 +523,7 @@ private class ConfiguredSurface<Style>(
   private fun recoverBackdrop(runtime: HazeEffectRuntimeDrawScope): HazeEffectBackdrop? = try {
     nativePrepared = true
     with(renderer as HazeEffectRendererBackdrop<Style>) { runtime.backdropEffect(style) }
-      .also { nativeTransform = it?.materialTransform }
+      .also { hasNativeCapture = it != null }
   } catch (exception: Exception) {
     HazeLogger.d("HazeEffectSurface", exception) { "Configured native preparation failed" }
     usePortableInput(true, temporary = false)
@@ -533,7 +539,7 @@ private class ConfiguredSurface<Style>(
     if (!recoverable) {
       nativeRenderer?.release()
       nativeRenderer = null
-      nativeTransform = null
+      hasNativeCapture = false
     }
     members.forEach { it.usePortableInput(failed, temporary = recoverable) }
     preparedBackdrop = null

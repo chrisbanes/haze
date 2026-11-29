@@ -27,6 +27,7 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.center
 import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.LayerOutsets
@@ -57,6 +58,7 @@ import assertk.assertThat
 import assertk.assertions.contains
 import assertk.assertions.doesNotContain
 import assertk.assertions.isBetween
+import assertk.assertions.isCloseTo
 import assertk.assertions.isEmpty
 import assertk.assertions.isEqualTo
 import assertk.assertions.isFalse
@@ -144,7 +146,7 @@ class HazeEffectSurfaceDrawTest {
   }
 
   @Test
-  fun relocatedBackdrop_overBudget_reusesCachedTransformWithoutRepreparing() = runComposeUiTest {
+  fun relocatedBackdrop_overBudget_reportsCaptureWithoutRepreparing() = runComposeUiTest {
     val owner = SurfaceOwnerNode()
     val portable = SurfaceFactory(owner)
     var prepares = 0
@@ -201,7 +203,7 @@ class HazeEffectSurfaceDrawTest {
       var configuresBefore = 0
       runOnIdle {
         assertThat(prepares).isEqualTo(overBudgetPrepares)
-        // The cached capture keeps the component isolated, so the owner re-asks its budget.
+        // The reported capture keeps the component isolated, so the owner re-asks its budget.
         assertThat(owner.nativeCompositionChecks - checksBefore).isGreaterThanOrEqualTo(3)
         configuresBefore = configures
         owner.canComposeNative = true
@@ -211,6 +213,67 @@ class HazeEffectSurfaceDrawTest {
       runOnIdle {
         assertThat(prepares).isGreaterThan(overBudgetPrepares)
         assertThat(configures).isGreaterThan(configuresBefore)
+      }
+    } finally {
+      HazeFeatureFlags.isPlatformBackdropEnabled = previousFlag
+    }
+  }
+
+  @Test
+  fun relocatedBackdrop_overBudget_recoveryFootprintUsesLiveMaterialTransform() = runComposeUiTest {
+    val owner = SurfaceOwnerNode()
+    val portable = SurfaceFactory(owner)
+    var scale = 1f
+    val native = object : HazeBackdropRenderer {
+      override fun isSupported(canvas: Canvas): Boolean = true
+      override fun configure(bounds: Rect, clip: Rect?, effect: PlatformRenderEffect, alpha: Float): Boolean = true
+      override fun draw(canvas: Canvas): Boolean = true
+      override fun release() = Unit
+    }
+    val factory = HazeEffectFactory<Unit> {
+      object : HazeEffectRenderer<Unit>, HazeEffectRendererLifecycle<Unit>, HazeEffectRendererBackdrop<Unit> {
+        fun transform(size: Size) = HazeEffectContentTransform(scale, scale, size.center)
+        override fun attach(scope: HazeEffectLifecycleScope) = scope.surface.relocateTo(owner)
+        override fun HazeEffectDrawScope.draw(style: Unit) = Unit
+        override fun HazeEffectRuntimeDrawScope.backdropEffect(style: Unit): HazeEffectBackdrop =
+          HazeEffectBackdrop(ImageFilter.makeBlur(0f, 0f, FilterTileMode.CLAMP), materialTransform = transform(modifierSize))
+        override fun HazeEffectRuntimeDrawScope.backdropMaterialTransform(style: Unit) = transform(modifierSize)
+      }
+    }
+    val previousFlag = HazeFeatureFlags.isPlatformBackdropEnabled
+    HazeFeatureFlags.isPlatformBackdropEnabled = true
+    try {
+      val effect = HazeEffectNode { native }.apply {
+        explicitInput = HazeInput.Backdrop()
+        updateTypedEffect(factory, Unit, HazeSampling.Default)
+      }
+      setContent {
+        Box(Modifier.size(80.dp).then(OwnerElement(owner))) {
+          // The overlapping portable member makes the component require native isolation.
+          Box(Modifier.offset(20.dp, 20.dp).size(20.dp).hazeEffect(portable, HazeInput.Content, Unit))
+          Box(Modifier.offset(20.dp, 20.dp).size(20.dp).then(EffectElement(effect)))
+        }
+      }
+      waitForIdle()
+      runOnIdle {
+        owner.canComposeNative = false
+        owner.redraw()
+      }
+      waitForIdle()
+      var unscaledLeft = 0f
+      runOnIdle {
+        unscaledLeft = checkNotNull(owner.lastCompositionBounds).left
+        // The material grows while the member draws its fallback, then the budget allows recovery.
+        scale = 2f
+        owner.canComposeNative = true
+        owner.redraw()
+      }
+      waitForIdle()
+      runOnIdle {
+        // 2x about the 20dp member's centre extends its capture 10dp past the unscaled edge.
+        val expected = unscaledLeft - with(density) { 10.dp.toPx() }
+        assertThat(checkNotNull(owner.lastCompositionBounds).left, "the recovery frame measures the scaled material")
+          .isCloseTo(expected, 1f)
       }
     } finally {
       HazeFeatureFlags.isPlatformBackdropEnabled = previousFlag
@@ -2535,8 +2598,10 @@ class HazeEffectSurfaceDrawTest {
     }
     var canComposeNative = true
     var nativeCompositionChecks = 0
+    var lastCompositionBounds: Rect? = null
     override fun canComposeNativeSurfaces(bounds: Rect): Boolean {
       nativeCompositionChecks++
+      lastCompositionBounds = bounds
       return canComposeNative
     }
     override fun ContentDrawScope.draw() {

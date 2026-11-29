@@ -196,6 +196,14 @@ public interface HazeEffectRendererDrawHooks<Style> {
 public interface HazeEffectRendererBackdrop<Style> {
   /** Returns the prepared platform effect used to filter the current-window backdrop. */
   public fun HazeEffectRuntimeDrawScope.backdropEffect(style: Style): HazeEffectBackdrop?
+
+  /**
+   * Returns the [HazeEffectBackdrop.materialTransform] that [backdropEffect] would report now,
+   * without preparing the effect. Surfaces waiting to recover native composition use it to measure
+   * their capture.
+   */
+  public fun HazeEffectRuntimeDrawScope.backdropMaterialTransform(style: Style): HazeEffectContentTransform =
+    HazeEffectContentTransform.Identity
 }
 
 /** Prepared built-in effect for the current-window backdrop path. */
