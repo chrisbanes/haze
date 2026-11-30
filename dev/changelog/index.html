@@ -7758,6 +7758,11 @@ and this project adheres to <a href="https://semver.org/spec/v2.0.0.html">Semant
   (<a href="https://github.com/chrisbanes/haze/issues/1766">#1766</a>).</li>
 <li>Glass containers do less shader work for members that are too far from a pixel to shape it.
   The rendered result is unchanged (<a href="https://github.com/chrisbanes/haze/issues/1766">#1766</a>).</li>
+<li>Each member of a merged <code>hazeGlassContainer</code> surface keeps its own <code>lightPosition</code>, placed on
+  that member as when it stands alone, and highlights blend across the bridge like member colours.
+  Members with different light positions now merge. A <code>groupKey</code> group still takes its first
+  member's light, and the fallback renderer draws a highlight for each member
+  (<a href="https://github.com/chrisbanes/haze/issues/1474">#1474</a>).</li>
 <li>On Android, <code>HazePerformanceMode.Performance</code> and other modes below <code>Balanced</code> refract and light
   continuous Glass corners as circular corners of the same radius. The silhouette and edge softness
   stay exact; <code>Balanced</code> and <code>Quality</code> are unchanged
@@ -7785,6 +7790,10 @@ and this project adheres to <a href="https://semver.org/spec/v2.0.0.html">Semant
 </ul>
 <h3 id="fixed">Fixed<a class="headerlink" href="#fixed" title="Permanent link">¶</a></h3>
 <ul>
+<li>A Glass surface that returns to native composition after an over-budget fallback no longer uses
+  its material scale from before the fallback for one frame. A material scaled by an interaction
+  during the fallback is no longer clipped at the layer edge, and still joins overlapping surfaces,
+  on the recovery frame (<a href="https://github.com/chrisbanes/haze/issues/1942">#1942</a>).</li>
 <li>Blur's scrim fallback and Android's RenderScript blur now draw
   <code>HazeColorEffect.tint(SolidColor(color))</code> exactly like <code>HazeColorEffect.tint(color)</code>. The scrim
   fallback strengthens the tint with the blur radius, and RenderScript tints the whole blurred area
