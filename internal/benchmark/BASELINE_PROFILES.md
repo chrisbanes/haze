@@ -110,12 +110,12 @@ The verifier's classification and inventory checks have local unit tests; run
 `python3 -m unittest discover -s internal/benchmark -p 'test_verify_baseline_profile.py'`.
 
 The retained profile combines two API 30 collections, four API 34 collections, and five collections
-from a physical Pixel 8a running Android 37.2. The verifier reports 3,190 rules
-(518 class and 2,672 method), zero missing ordinary AAR members, and zero missing
-consumer-Dex members. Its ordinary counts are `724` (`haze`), `373` (`haze-blur`),
-`1,703` (`haze-glass`), `69` (`haze-utils`), `7` (`haze-materials`), and `2`
-(`haze-glass-material3`). The generated counts are 293 external-synthetic entries,
-18 lambda bridges, zero `$-CC` interface companions, and one namespaced `R$drawable`
+from a physical Pixel 8a running Android 37.2. The verifier reports 3,555 rules
+(566 class and 2,989 method), zero missing ordinary AAR members, and zero missing
+consumer-Dex members. Its ordinary counts are `747` (`haze`), `415` (`haze-blur`),
+`1,941` (`haze-glass`), `70` (`haze-utils`), `7` (`haze-materials`), and `2`
+(`haze-glass-material3`). The generated counts are 351 external-synthetic entries,
+21 lambda bridges, zero `$-CC` interface companions, and one namespaced `R$drawable`
 class. Generated entries still require exact consumer-Dex definitions;
 `$-CC` entries also require an interface owner with the interface access flag in an AAR, and
 `R$drawable` requires the matching AAR manifest namespace.
