@@ -12,6 +12,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.node.requireDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import dev.chrisbanes.haze.HazeConfiguredEffectSurface
 import dev.chrisbanes.haze.HazeEffectFactory
 import dev.chrisbanes.haze.HazeEffectSurface
@@ -239,7 +240,8 @@ private class GlassMemberDraw(private val member: GlassMemberSnapshot) : GlassFi
       interaction = interaction,
       lightPosition = interaction?.position?.takeIf { it.x.isFinite() && it.y.isFinite() }?.let { topLeft + Offset(it.x * scaleX, it.y * scaleY) },
       lightSize = rect.minDimension,
-      staticLightPosition = topLeft + lightAlignment.resolveLightPosition(rect.size, key.layoutDirection),
+      lightAlignment = lightAlignment,
+      layoutDirection = key.layoutDirection,
     )
   }
 }
@@ -254,8 +256,10 @@ private fun glassMergedMember(
   interaction: ResolvedGlassInteraction?,
   lightPosition: Offset?,
   lightSize: Float,
-  staticLightPosition: Offset,
+  lightAlignment: Alignment,
+  layoutDirection: LayoutDirection,
 ): GlassMergedMember {
+  val staticLightPosition = rect.topLeft - origin + lightAlignment.resolveLightPosition(rect.size, layoutDirection)
   val fieldRect = Rect(rect.topLeft - origin, rect.size).withPositiveSize()
   val refractionMultiplier = interaction?.refractionMultiplier ?: 1f
   val whitePointDelta = interaction?.whitePointDelta ?: 0f
@@ -351,7 +355,8 @@ private class GlassGroupDraw(private val unit: List<GlassMemberSnapshot>, privat
       lightPosition = position,
       lightSize = lighting?.member?.rect?.minDimension ?: 0f,
       // ADR-0013: the first member supplies the group's light, resolved at the group's size.
-      staticLightPosition = topLeft + first.lightAlignment.resolveLightPosition(rect.size, first.key.layoutDirection),
+      lightAlignment = first.lightAlignment,
+      layoutDirection = first.key.layoutDirection,
     )
   }
 }

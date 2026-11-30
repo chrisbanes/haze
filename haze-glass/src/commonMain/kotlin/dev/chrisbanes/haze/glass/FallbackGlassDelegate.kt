@@ -80,28 +80,23 @@ internal class FallbackGlassDelegate(
         ?: style.cornerRadii.takeUnless { it.isZero() }?.toPath(size)
 
       val highlightAlpha = 0.25f * style.specularIntensity * style.alpha
-      val highlightRadius = max(size.minDimension / 2f, style.edgeSoftnessPx * 4f)
+      fun highlightRadius(extent: Size) = max(extent.minDimension / 2f, style.edgeSoftnessPx * 4f)
+      fun highlight(center: Offset, radius: Float) = Brush.radialGradient(
+        colors = listOf(Color.White.copy(alpha = highlightAlpha), Color.Transparent),
+        center = center,
+        radius = radius,
+      )
+      val highlightRadius = highlightRadius(size)
       // Each merged member keeps its own static light, sized to the member like a standalone surface.
       val memberHighlightBrushes = mergedPaths?.takeIf { highlightAlpha > 0f }?.field?.members?.map { member ->
-        Brush.radialGradient(
-          colors = listOf(Color.White.copy(alpha = highlightAlpha), Color.Transparent),
-          center = member.staticLightPosition,
-          radius = max(member.rect.minDimension / 2f, style.edgeSoftnessPx * 4f),
-        )
+        highlight(member.staticLightPosition, highlightRadius(member.rect.size))
       }
       val highlightBrush = when {
         mergedPaths != null || highlightAlpha <= 0f || highlightRadius <= 0f -> null
         previous?.highlightAlpha == highlightAlpha &&
           previous.style.lightPosition == style.lightPosition &&
           previous.highlightRadius == highlightRadius -> previous.highlightBrush
-        else -> Brush.radialGradient(
-          colors = listOf(
-            Color.White.copy(alpha = highlightAlpha),
-            Color.Transparent,
-          ),
-          center = style.lightPosition,
-          radius = highlightRadius,
-        )
+        else -> highlight(style.lightPosition, highlightRadius)
       }
 
       val edgeAlpha = fallbackEdgeAlpha(style.ambientResponse)
