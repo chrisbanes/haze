@@ -11,6 +11,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.center
 import androidx.compose.ui.geometry.isFinite
+import androidx.compose.ui.geometry.lerp as lerpOffset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.layout.ScaleFactor
@@ -785,6 +786,11 @@ internal fun Alignment.resolveLightPosition(
     center = materialSizePx.center,
     horizontalBias = horizontalBias,
     verticalBias = verticalBias,
+  )
+  is GlassLightLerp -> lerpOffset(
+    from.resolveLightPosition(materialSizePx, layoutDirection),
+    to.resolveLightPosition(materialSizePx, layoutDirection),
+    fraction,
   )
   else -> align(
     size = IntSize.Zero,

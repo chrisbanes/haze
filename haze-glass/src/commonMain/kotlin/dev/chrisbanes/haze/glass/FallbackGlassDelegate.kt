@@ -87,9 +87,10 @@ internal class FallbackGlassDelegate(
         radius = radius,
       )
       val highlightRadius = highlightRadius(size)
-      // Each merged member keeps its own static light, sized to the member like a standalone surface.
+      // Each merged member keeps its own static light, sized to the member like a standalone surface,
+      // whose press transform scales the whole highlight.
       val memberHighlightBrushes = mergedPaths?.takeIf { highlightAlpha > 0f }?.field?.members?.map { member ->
-        highlight(member.staticLightPosition, highlightRadius(member.rect.size))
+        highlight(member.staticLightPosition, highlightRadius(member.layoutRect.size) * member.layoutScale)
       }
       val highlightBrush = when {
         mergedPaths != null || highlightAlpha <= 0f || highlightRadius <= 0f -> null

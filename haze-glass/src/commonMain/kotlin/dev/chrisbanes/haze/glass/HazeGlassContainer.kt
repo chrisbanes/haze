@@ -533,7 +533,10 @@ internal class GlassContainerNode(
                 if (attach.neighbour == null) return@let snapshot.copy(fading = true)
                 val neighbour = drawn[attach.neighbour] ?: drawnSnapshot(attach.neighbour, live) ?: return@let snapshot
                 val (rect, material) = snapshot.morphedFrom(neighbour, attach.progress.value)
-                registration.snapshot(rect, snapshot.key, material, link = neighbour.identity).copy(sourceSelection = snapshot.sourceSelection)
+                registration.snapshot(rect, snapshot.key, material, link = neighbour.identity).copy(
+                  sourceSelection = snapshot.sourceSelection,
+                  lightAlignment = lerpLightAlignment(neighbour.lightAlignment, snapshot.lightAlignment, attach.progress.value),
+                )
               }
               // A ghost's neighbour is its anchor, which is live after the pruning above.
               is GlassMemberGhost -> registration.snapshot(registration.neighbour?.let { drawn[it] ?: checkNotNull(drawnSnapshot(it, live)) })

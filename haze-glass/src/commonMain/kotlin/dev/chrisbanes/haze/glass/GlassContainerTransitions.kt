@@ -10,8 +10,13 @@ import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.SpringSpec
 import androidx.compose.animation.core.spring
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.lerp as lerpIntOffset
 import dev.chrisbanes.haze.HazeInput
 import kotlinx.coroutines.Job
 
@@ -44,6 +49,19 @@ internal fun lerpGlassMergedMember(from: GlassMergedMember, to: GlassMergedMembe
     layoutRect = lerp(from.layoutRect, to.layoutRect),
   )
 }
+
+/**
+ * A static light partway from [from] to [to], so a morphing member's highlight follows its shape
+ * instead of jumping when its transition ends. [resolveLightPosition] interpolates the resolved
+ * positions.
+ */
+internal data class GlassLightLerp(val from: Alignment, val to: Alignment, val fraction: Float) : Alignment {
+  override fun align(size: IntSize, space: IntSize, layoutDirection: LayoutDirection): IntOffset =
+    lerpIntOffset(from.align(size, space, layoutDirection), to.align(size, space, layoutDirection), fraction)
+}
+
+internal fun lerpLightAlignment(from: Alignment, to: Alignment, fraction: Float): Alignment =
+  if (from == to) to else GlassLightLerp(from, to, fraction.coerceIn(0f, 1f))
 
 /** This member's layout shape and colours, without interaction. */
 internal fun GlassMemberSnapshot.shape(): GlassMergedMember =
@@ -168,7 +186,7 @@ internal class GlassMemberGhost(val last: GlassMemberSnapshot, val neighbour: Gl
       // The neighbour's live key and material keep the link as the optical size changes.
       val shape = lerpGlassMergedMember(neighbourSnapshot.drawnShape(), drawn, progress.value)
       val merged = neighbourSnapshot.material.copy(cornerRadii = shape.cornerRadii, tint = shape.tint, backgroundColor = shape.backgroundColor, fallbackBaseColor = shape.fallbackBaseColor, fallbackColor = shape.fallbackColor)
-      return GlassMemberSnapshot(this, shape.rect, neighbourSnapshot.key, merged, true, shape.rect, link = neighbour, sampleLayoutRect = shape.layoutRect, groupKey = last.groupKey, shape = last.shape, lightAlignment = last.lightAlignment)
+      return GlassMemberSnapshot(this, shape.rect, neighbourSnapshot.key, merged, true, shape.rect, link = neighbour, sampleLayoutRect = shape.layoutRect, groupKey = last.groupKey, shape = last.shape, lightAlignment = lerpLightAlignment(neighbourSnapshot.lightAlignment, last.lightAlignment, progress.value))
     }
     val alpha = last.material.alpha * progress.value.coerceIn(0f, 1f)
     return GlassMemberSnapshot(this, drawn.rect, last.key, last.material.copy(cornerRadii = drawn.cornerRadii, alpha = alpha), true, drawn.rect, fading = true, sampleLayoutRect = drawn.layoutRect, groupKey = last.groupKey, shape = last.shape, lightAlignment = last.lightAlignment)

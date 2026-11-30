@@ -100,7 +100,7 @@ internal val GlassMergedField.cornerShader: GlassCornerShader
   }
 
 /** The press scale from the member's layout frame to its drawn frame. */
-private val GlassMergedMember.layoutScale: Float
+internal val GlassMergedMember.layoutScale: Float
   get() = minOf(rect.width / layoutRect.width, rect.height / layoutRect.height)
 
 private fun GlassMergedMember.diagonalBoxesOverlap(): Boolean {
@@ -166,16 +166,16 @@ internal class GlassMergedField(
   val hasInteractionLighting: Boolean get() = members.any { it.hasLighting }
 
   /**
-   * This field with idle member lights. Optical values remain because optical stages consume them;
-   * shape/colour-only stages use [withoutInteractions].
+   * This field with idle member lights and no static lights, for stages that draw neither. Optical
+   * values remain because optical stages consume them; shape/colour-only stages use [withoutInteractions].
    */
   val withoutLights: GlassMergedField by lazy(LazyThreadSafetyMode.NONE) {
-    if (members.all { it.lightPosition == Offset.Zero && it.lightRadius == 0f && it.lightIntensity == 0f }) {
+    if (members.all { it.lightPosition == Offset.Zero && it.lightRadius == 0f && it.lightIntensity == 0f && it.staticLightPosition == it.rect.center }) {
       this
     } else {
       GlassMergedField(
         members.map {
-          it.copy(lightPosition = Offset.Zero, lightRadius = 0f, lightIntensity = 0f)
+          it.copy(lightPosition = Offset.Zero, lightRadius = 0f, lightIntensity = 0f, staticLightPosition = it.rect.center)
         },
         mergeDistancePx,
         opticalSize,
