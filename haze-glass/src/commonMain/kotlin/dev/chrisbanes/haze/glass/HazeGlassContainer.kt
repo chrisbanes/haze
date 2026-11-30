@@ -770,7 +770,7 @@ internal class GlassContainerNode(
   override fun canComposeNativeSurfaces(bounds: Rect): Boolean = renderer.canComposeNativeSurfaces(bounds)
 
   override fun ContentDrawScope.draw() {
-    if (reclusterPending || mergeDistanceCheckPending || (surfaceCoordinates != null && layoutOrderChanged())) recluster(layoutComplete = true)
+    if (reclusterPending || mergeDistanceCheckPending || (surfaceCoordinates != null && trace(GlassTraceSection.ContainerLayoutOrder) { layoutOrderChanged() })) recluster(layoutComplete = true)
     // A detached node (deactivated reusable content) can still be drawn once more.
     val layer = children ?: return
     drawHazeEffectSurfaces(

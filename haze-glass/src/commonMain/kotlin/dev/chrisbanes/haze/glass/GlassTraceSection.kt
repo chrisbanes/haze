@@ -10,6 +10,7 @@ internal object GlassTraceSection {
   const val ContainerTranslate = "HazeGlass.containerTranslate"
   const val ContainerCluster = "HazeGlass.containerCluster"
   const val ContainerReconcile = "HazeGlass.containerReconcile"
+  const val ContainerLayoutOrder = "HazeGlass.containerLayoutOrder"
   const val Prepare = "HazeGlass.prepare"
   const val PrepareBudget = "HazeGlass.prepareBudget"
   const val SelectDelegate = "HazeGlass.selectDelegate"
@@ -38,6 +39,7 @@ internal object GlassTraceSection {
     ContainerTranslate,
     ContainerCluster,
     ContainerReconcile,
+    ContainerLayoutOrder,
     Prepare,
     PrepareBudget,
     SelectDelegate,

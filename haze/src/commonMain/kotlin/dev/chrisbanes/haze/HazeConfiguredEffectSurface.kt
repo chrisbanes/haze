@@ -400,7 +400,7 @@ private class ConfiguredSurface<Style>(
     } else if (input is HazeInput.Backdrop && backend.usesFallback) {
       members.forEach { it.usePortableInput(backend.selection == HazeBackdropBackendSelection.FallbackFailed, temporary = temporaryFallback) }
     }
-    resolveEntries(owner.surfaceCoordinates)
+    trace("HazeSurfaces.resolveEntries") { resolveEntries(owner.surfaceCoordinates) }
     // A temporarily rejected cluster keeps drawing its portable fallback until the owner restores native.
     val awaitingNative = native && temporaryFallback && hasNativeCapture
     var awaitingTransform: HazeEffectContentTransform? = null

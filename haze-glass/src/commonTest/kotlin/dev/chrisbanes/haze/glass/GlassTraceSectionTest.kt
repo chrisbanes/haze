@@ -18,6 +18,7 @@ class GlassTraceSectionTest {
         "HazeGlass.containerTranslate",
         "HazeGlass.containerCluster",
         "HazeGlass.containerReconcile",
+        "HazeGlass.containerLayoutOrder",
         "HazeGlass.prepare",
         "HazeGlass.prepareBudget",
         "HazeGlass.selectDelegate",
