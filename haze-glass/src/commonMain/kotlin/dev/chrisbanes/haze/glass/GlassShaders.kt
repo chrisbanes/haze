@@ -687,7 +687,7 @@ internal object GlassShaders {
     layout(color) uniform vec4 edgeShadow;
     uniform float specularExponent;
     uniform float edgeSoftness;
-    uniform float2 lightPosition;
+    ${if (merged) "uniform float2 memberStaticLightPositions[4];" else "uniform float2 lightPosition;"}
     uniform float rimHighlightIntensity;
     uniform float rimHighlightWidth;
     uniform float rimHighlightSides;
@@ -749,10 +749,7 @@ $OUTLINE_GRADIENT
       if (edge <= 0.0 && highlightBand <= 0.0) return outline;
       vec2 gradient = sdfGradient(localCoord);
       vec3 normal = normalize(vec3(-gradient.x, -gradient.y, 1.0));
-      vec2 lightDirection2D = safeNormalize(lightPosition - localCoord, vec2(0.0, -1.0));
-      vec3 lightDirection = normalize(vec3(lightDirection2D, 1.0));
-      float specularBase = max(dot(normal, lightDirection), 0.0);
-      float specular = specularExponent == 0.0 ? 1.0 : pow(specularBase, specularExponent);
+${if (merged) MERGED_STATIC_SPECULAR else STATIC_SPECULAR}
       float specularAlpha = specular * specularIntensity * edge;
       float shadowAlpha = edgeShadow.a * edge;
       float alpha = specularAlpha + shadowAlpha * (1.0 - specularAlpha);
@@ -769,6 +766,24 @@ $OUTLINE_GRADIENT
       return rim + outline * (1.0 - rim.a);
     }
   """
+
+  private const val STATIC_SPECULAR = """      vec2 lightDirection2D = safeNormalize(lightPosition - localCoord, vec2(0.0, -1.0));
+      vec3 lightDirection = normalize(vec3(lightDirection2D, 1.0));
+      float specularBase = max(dot(normal, lightDirection), 0.0);
+      float specular = specularExponent == 0.0 ? 1.0 : pow(specularBase, specularExponent);"""
+
+  // Each member's specular from its own static light, weighted by its share of the
+  // field, so a highlight stays on its member and blends across a bridge like member colours do.
+  private const val MERGED_STATIC_SPECULAR = """      vec4 lightWeights = memberWeights(localCoord);
+      float specular = 0.0;
+      for (int i = 0; i < 4; i++) {
+        if (float(i) >= memberCount) break;
+        if (lightWeights[i] <= 0.0) continue;
+        vec2 lightDirection2D = safeNormalize(memberStaticLightPositions[i] - localCoord, vec2(0.0, -1.0));
+        vec3 lightDirection = normalize(vec3(lightDirection2D, 1.0));
+        float specularBase = max(dot(normal, lightDirection), 0.0);
+        specular += lightWeights[i] * (specularExponent == 0.0 ? 1.0 : pow(specularBase, specularExponent));
+      }"""
 
   // sdfGradient clamps standalone samples to the material, which collapses the normal outside a
   // straight edge, where the outline draws, so the outline samples its own unclamped direction.

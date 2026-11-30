@@ -212,7 +212,7 @@ class FallbackGlassUnionPathTest {
   }
 
   @Test
-  fun drawMergedInteractionLighting_withinBudget_overlapUsesFirstMemberLightOnce() {
+  fun drawMergedMemberLighting_withinBudget_overlapUsesFirstMemberLightOnce() {
     // Member 0 spans x 20..120 and member 1 x 90..190; each light centres on (105, 60).
     val paths = FallbackMergedPaths(field(member(Rect(20f, 20f, 120f, 100f)), member(Rect(90f, 20f, 190f, 100f))))
     val layers = mutableListOf<Rect>()
@@ -230,7 +230,7 @@ class FallbackGlassUnionPathTest {
   }
 
   @Test
-  fun drawMergedInteractionLighting_withinBudget_unlitFirstMemberClearsLaterLightInOverlap() {
+  fun drawMergedMemberLighting_withinBudget_unlitFirstMemberClearsLaterLightInOverlap() {
     // Member 0 spans x 20..120 and member 1 x 90..190; only member 1 is lit, centred on (105, 60).
     val paths = FallbackMergedPaths(field(member(Rect(20f, 20f, 120f, 100f)), member(Rect(90f, 20f, 190f, 100f))))
     val secondOnly = drawLights(paths, listOf(null, light()), mutableListOf())
@@ -241,7 +241,7 @@ class FallbackGlassUnionPathTest {
   }
 
   @Test
-  fun drawMergedInteractionLighting_visibleOverBudget_usesExclusivePaths() {
+  fun drawMergedMemberLighting_visibleOverBudget_usesExclusivePaths() {
     val wide = MAX_GLASS_LAYER_DIMENSION_PX + 100f
     val paths = FallbackMergedPaths(field(member(Rect(20f, 20f, 120f, 100f)), member(Rect(90f, 20f, wide, 100f))))
     val layers = mutableListOf<Rect>()
@@ -317,7 +317,7 @@ class FallbackGlassUnionPathTest {
     brushes: List<Brush?>,
     layers: MutableList<Rect>,
     visible: Rect? = Rect(0f, 0f, 240f, 160f),
-  ): PixelMap = draw(layers) { drawMergedInteractionLighting(paths, brushes, visible) }
+  ): PixelMap = draw(layers) { drawMergedMemberLighting(paths, brushes, visible) }
 
   private fun light() = Brush.radialGradient(listOf(Color.White.copy(alpha = 0.5f), Color.Transparent), center = Offset(105f, 60f), radius = 40f)
 

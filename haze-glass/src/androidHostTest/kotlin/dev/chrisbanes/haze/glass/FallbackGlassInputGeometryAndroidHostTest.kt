@@ -81,7 +81,8 @@ class FallbackGlassInputGeometryAndroidHostTest : ScreenshotTest() {
       validate(scene, reference, captures, overlay.name)
       ratios[overlay] = sourceSlope / slope(captures.originalGradient, 330)
     }
-    assertThat(abs(ratios.getValue(Overlay.Default) - 1f), "default original raw slope differs").isGreaterThan(.1f)
+    // Each member's highlight is sized to the member (ADR-0013, 2026-11-29), so it bends the slope less than a cluster-wide one.
+    assertThat(abs(ratios.getValue(Overlay.Default) - 1f), "default original raw slope differs").isGreaterThan(.02f)
     assertThat(abs(ratios.getValue(Overlay.NoHighlight) - 1f), "removing highlight restores raw slope").isBetween(0f, .01f)
     assertThat(abs(ratios.getValue(Overlay.None) - 1f), "removing all overlays restores raw slope").isBetween(0f, .01f)
     assertThat(abs(ratios.getValue(Overlay.NoAmbient) - ratios.getValue(Overlay.Default)), "ambient edge is not the interior slope cause").isBetween(0f, .01f)

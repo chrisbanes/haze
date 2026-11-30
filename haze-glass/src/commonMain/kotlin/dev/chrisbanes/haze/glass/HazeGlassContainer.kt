@@ -12,6 +12,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.snapshots.Snapshot
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.geometry.Offset
@@ -532,7 +533,10 @@ internal class GlassContainerNode(
                 if (attach.neighbour == null) return@let snapshot.copy(fading = true)
                 val neighbour = drawn[attach.neighbour] ?: drawnSnapshot(attach.neighbour, live) ?: return@let snapshot
                 val (rect, material) = snapshot.morphedFrom(neighbour, attach.progress.value)
-                registration.snapshot(rect, snapshot.key, material, link = neighbour.identity).copy(sourceSelection = snapshot.sourceSelection)
+                registration.snapshot(rect, snapshot.key, material, link = neighbour.identity).copy(
+                  sourceSelection = snapshot.sourceSelection,
+                  lightAlignment = lerpLightAlignment(neighbour.lightAlignment, snapshot.lightAlignment, attach.progress.value),
+                )
               }
               // A ghost's neighbour is its anchor, which is live after the pruning above.
               is GlassMemberGhost -> registration.snapshot(registration.neighbour?.let { drawn[it] ?: checkNotNull(drawnSnapshot(it, live)) })
@@ -712,6 +716,7 @@ internal class GlassContainerNode(
       groupKey = groupKey, shape = binding.runtime?.shape,
       interactionTransform = transform?.takeUnless { it == HazeEffectContentTransform.Identity },
       transformPivot = binding.runtime?.interactionTransformPivot ?: GlassTransformPivot.Pointer,
+      lightAlignment = binding.runtime?.lightPosition ?: Alignment.Center,
     )
   }
 

@@ -2764,11 +2764,18 @@ internal fun RuntimeShaderUniformProvider.setRimUniforms(
   setFloatUniform("specularIntensity", key.specularIntensity)
   setColorUniform("edgeShadow", key.edgeShadow)
   setFloatUniform("specularExponent", key.specularExponent)
-  setFloatUniform(
-    "lightPosition",
-    key.lightPosition.x,
-    key.lightPosition.y,
-  )
+  val mergedField = key.mergedField
+  if (mergedField != null) {
+    // Each member lights its own part of the field.
+    val positions = scratch.floats(MergedFieldUniformScratch.STATIC_LIGHT_POSITIONS, MAX_GLASS_MERGED_MEMBERS * 2)
+    mergedField.members.forEachIndexed { index, member ->
+      positions[index * 2] = member.staticLightPosition.x
+      positions[index * 2 + 1] = member.staticLightPosition.y
+    }
+    setFloatUniform("memberStaticLightPositions", positions)
+  } else {
+    setFloatUniform("lightPosition", key.lightPosition.x, key.lightPosition.y)
+  }
   setFloatUniform("rimHighlightIntensity", key.rimHighlight.intensity)
   setFloatUniform("rimHighlightWidth", key.rimHighlight.widthPx)
   setFloatUniform("rimHighlightSides", key.rimHighlight.sides)
@@ -2776,7 +2783,6 @@ internal fun RuntimeShaderUniformProvider.setRimUniforms(
   setFloatUniform("edgeOutlineWidth", key.edgeOutline.widthPx)
   setFloatUniform("edgeOutlineTopAndBottomStrength", key.edgeOutline.topAndBottomStrength)
   setFloatUniform("coversNodeBoundEdges", if (key.coordinates.pixelAligned) 1f else 0f)
-  val mergedField = key.mergedField
   if (mergedField != null) {
     setMergedFieldUniforms(mergedField, scratch = scratch)
   } else {

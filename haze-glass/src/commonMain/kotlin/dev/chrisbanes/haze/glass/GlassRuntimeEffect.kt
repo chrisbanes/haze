@@ -920,7 +920,7 @@ internal class GlassRuntimeEffect() :
     val resolvedStyle = surfaceSnapshot?.let { snapshot ->
       snapshot.material.copy(
         mergedField = snapshot.field,
-        lightPosition = snapshot.key.lightAlignment.resolveLightPosition(context.modifierSize, layoutDirection),
+        lightPosition = snapshot.lightAlignment.resolveLightPosition(context.modifierSize, layoutDirection),
       )
     } ?: geometrySnapshotObserver?.let { observer ->
       lateinit var observedStyle: ResolvedGlassStyle

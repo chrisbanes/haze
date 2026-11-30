@@ -69,7 +69,7 @@ class GlassShadersGoldenTest {
         "fused-merged" to "d043ed0113c0e841fed1ada342ed6b31debe19f4eb1a5f7411ec2bf6c6c56cac",
         "fused-merged-circular-optics" to "d4e9b05ad255bc7dea6e453ce87f7e8679c0773042dd7e43c80f85746a5e8ab8",
         "optical-merged" to "47c93aaeda450cc805a1b1bffde02628e103417daccdcb54d4fd964e425b01be",
-        "rim-merged" to "149e1f487deb93098b2fa02dd4865b5858bda31dd83678154c4a7819eb20c2f5",
+        "rim-merged" to "161776dffe3e59b03af307991f4e6c88e15ab1f79860cb0b0738ea2422bff25e",
         "merged-background" to "2e0d41190f67ca6edfdcae389fd0a591f4c7ae487d03c9eb3aa1bb9b1096083d",
       ),
     )
@@ -94,7 +94,7 @@ class GlassShadersGoldenTest {
       "optical-merged" to "fda1424e43135ce8b97ff334c6b885f4e1385b782148af851ea940df3908b528",
       "detail-merged" to "cfb63dc5bbe3775548bab65eb082dc2f3b2eee3e3e254503e135a006f43a6c44",
       "detail-merged-coverage" to "df2ab0fda95fe2d1e0347d97941959237d6918d7b3a12de9c939f22d7962bf02",
-      "rim-merged" to "13a6ae7c129589ac14af9ef17599881c7c21c4cca9c87c40439b061d88de0174",
+      "rim-merged" to "66a4af06befb4dde704b650627ce539d463c50ff9c51a08612216c08df6e652c",
       "lighting" to "d956b1c8f406d634b73f8d3db694422582afe99427ae71a354073dcb06e53e24",
       "lighting-merged" to "fb4070698512ad824e538a4b657eb5661e58e853f959f10ee397d83e5e8a06ec",
       "merged-background" to "b55ffc3933f7106cf7cdcc47a50cfd41dc07d2c86e207baa979b0e28255d8ee5",

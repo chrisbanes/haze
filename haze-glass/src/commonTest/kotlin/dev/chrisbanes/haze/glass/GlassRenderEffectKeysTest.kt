@@ -370,6 +370,18 @@ class GlassRenderEffectKeysTest {
   }
 
   @Test
+  fun mergedField_staticLightChange_rebuildsOnlyRim() {
+    fun lit(light: Offset) = params().copy(
+      mergedField = mergedField(mergedMember(0f, 0f, 100f, 40f).copy(staticLightPosition = light), mergedMember(110f, 0f, 100f, 40f)),
+    )
+    val first = preparedRender(lit(Offset.Zero))
+    val relit = preparedRender(lit(Offset(100f, 40f)), previous = first)
+    assertThat(relit.opticalKey).isSameInstanceAs(first.opticalKey)
+    assertThat(relit.refractionDetailKey).isNotNull().isSameInstanceAs(first.refractionDetailKey)
+    assertThat(relit.rimKey).isNotEqualTo(first.rimKey)
+  }
+
+  @Test
   fun mergedField_blurKeyTracksOnlyMemberBackgroundOpacity() {
     val opaque = params().copy(
       backgroundColor = Color.White,

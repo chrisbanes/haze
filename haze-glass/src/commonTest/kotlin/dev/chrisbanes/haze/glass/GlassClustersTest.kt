@@ -171,7 +171,6 @@ class GlassClustersTest {
       key.copy(chromaMultiplier = 0.123f),
       key.copy(contentNormalBlend = 0.123f),
       key.copy(fresnelExponent = key.fresnelExponent + 1f),
-      key.copy(lightAlignment = Alignment.BottomEnd),
       key.copy(layoutDirection = LayoutDirection.Rtl),
       key.copy(alpha = 0.4f),
       key.copy(edgeOutline = GlassEdgeOutline(Color.Black, 2f)),
@@ -203,6 +202,20 @@ class GlassClustersTest {
     val clearKey = glassMergeKey(HazeInput.Content, true, 0.5f, clear, clearMaterial, LayoutDirection.Ltr)
     assertThat(clusterGlassMembers(listOf(member(0), member(1).copy(key = clearKey)), 40f).surfaces.size)
       .isEqualTo(2)
+  }
+
+  @Test
+  fun mergeKey_ignoresLightAlignment() {
+    val lit = GlassRuntimeEffect().apply { style = GlassStyle { lightPosition(Alignment.BottomEnd) } }
+    val litMaterial = resolveGlassStyle(lit, Size(100f, 40f), Density(1f), LayoutDirection.Ltr)
+    val litKey = glassMergeKey(HazeInput.Content, true, 0.5f, lit, litMaterial, LayoutDirection.Ltr)
+
+    // Each member keeps its own static light inside a merged field, so alignment never splits a cluster.
+    assertThat(litKey).isEqualTo(key)
+    assertThat(
+      clusterGlassMembers(listOf(member(0), member(1).copy(key = litKey, material = litMaterial)), 40f)
+        .surfaces.size,
+    ).isEqualTo(1)
   }
 
   @Test
