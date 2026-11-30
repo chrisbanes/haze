@@ -54,8 +54,8 @@ after the run, including after a failure.
 If every method on an Android 17 developer preview fails in Macrobenchmark's trace query (for
 example `Failed to connect to localhost:9001`), check `adb shell dumpsys dropbox --print
 SYSTEM_TOMBSTONE` for a `trace_processor_shell` abort. On `DP11.261030.003`, the trace processor
-shipped with `androidx.benchmark` 1.5.0 crashed on every trace; measuring with 1.6.0-alpha02 set
-locally in `gradle/libs.versions.toml` worked. Record the version you used with the results.
+shipped with `androidx.benchmark` 1.5.0 crashed on every trace; the project uses 1.6.0-alpha02,
+which works there. Record the version you used with the results.
 
 ### Check CPU placement before attributing a regression
 
@@ -915,6 +915,7 @@ Expected Glass markers include:
   - `HazeGlass.containerTranslate` attempts to reuse the previous partition
   - `HazeGlass.containerCluster` runs when the partition cannot be reused
 - `HazeGlass.containerReconcile`
+- `HazeGlass.containerLayoutOrder` checks layout order on a container draw with no recluster pending
 - `HazeGlass.prepare`
   - `HazeGlass.prepareBudget`
   - `HazeGlass.selectDelegate`
@@ -939,6 +940,11 @@ Container markers cover whole passes, rather than individual members. Compare th
 per frame; the fraction of partition checks that reuse is
 `1 - containerClusterCount / containerTranslateCount` when the latter is nonzero.
 `HazeSurfaces.portable` covers preparation and drawing when every surface uses portable input.
+`HazeSurfaces.resolveEntries` covers a merged surface resolving its members' source entries.
+`lazyContainerScroll`, `containerGroup3`, `containerPress2` and `containerJoinLeave` record each
+container marker, `HazeSurfaces.portable`, `HazeSurfaces.resolveEntries` and `Choreographer#doFrame`
+as a per-iteration sum and count (`<label>SumMs`, `<label>Count`). Divide by `frameCount` for the
+per-frame main-thread cost, and by `doFrameSumMs` for its share of main-thread frame time.
 Members resolve their captures and bounds as a batch before drawing.
 On API 29 and newer, the lazy profiling grid also records `HazeGlass.lazyDrawCpuNs` while app tracing
 is enabled and the grid is scrolling. Each counter value is the calling thread's CPU time inside one

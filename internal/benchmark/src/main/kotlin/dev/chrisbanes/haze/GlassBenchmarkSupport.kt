@@ -22,6 +22,14 @@ internal const val GLASS_PREPARE_LAYERS_SECTION = "HazeGlass.prepareLayers"
 internal const val HAZE_BACKDROP_DRAW_SECTION = "HazeBackdrop.draw"
 internal const val HAZE_SOURCE_RECORD_SECTION = "HazeSource.record"
 internal const val HWUI_GRAPHICS_LAYER_DRAW_SECTION = "drawLayer [graphicsLayer]%"
+private val CONTAINER_TRACE_SECTIONS = listOf(
+  "Choreographer#doFrame%" to "doFrame",
+  "HazeGlass.containerLayoutOrder" to "containerLayoutOrder",
+  "HazeGlass.containerRecluster" to "containerRecluster",
+  "HazeGlass.containerReconcile" to "containerReconcile",
+  "HazeSurfaces.resolveEntries" to "surfaceResolveEntries",
+  "HazeSurfaces.portable" to "surfacesPortable",
+)
 
 internal fun requireGlassBenchmarkDevice() {
   assumeTrue(
@@ -101,6 +109,7 @@ internal fun glassMetrics(
   includeBackdropComparisonMetrics: Boolean = false,
   requireBackdropDraw: Boolean = false,
   includeRedrawMetrics: Boolean = false,
+  includeContainerMetrics: Boolean = false,
 ): List<Metric> = buildList {
   // Both metrics would otherwise add a hazeSourceRecord measurement, which AndroidX rejects.
   require(!(includeRedrawMetrics && includeBackdropComparisonMetrics)) {
@@ -137,6 +146,13 @@ internal fun glassMetrics(
   }
   if (includeBackdropComparisonMetrics) {
     addAll(backdropTraceMetrics(requireBackdropDraw))
+  }
+  if (includeContainerMetrics) {
+    // Main-thread totals that attribute container draw work against the whole UI frame (#1842).
+    CONTAINER_TRACE_SECTIONS.forEach { (section, label) ->
+      // Sum also reports the section count.
+      add(TraceSectionMetric(sectionName = section, mode = TraceSectionMetric.Mode.Sum, label = label))
+    }
   }
   if (includePreparationMetrics) {
     add(
