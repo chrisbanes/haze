@@ -221,6 +221,9 @@ Box(
 }
 ```
 
+Compose 1.13's `Modifier.blur` can also blur a composable's own content progressively. See
+[how it compares with own-content Blur](blur/usage.md#compose-modifier-blur).
+
 ## Deep UI hierarchies
 
 When `HazeState` would otherwise pass through many composables, provide it through a composition
