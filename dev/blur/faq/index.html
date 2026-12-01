@@ -1266,8 +1266,8 @@
   <h1>FAQs</h1>
 
 <div><h2 id="whats-the-difference-between-this-and-modifierblur">What's the difference between this and Modifier.blur?<a class="headerlink" href="#whats-the-difference-between-this-and-modifierblur" title="Permanent link">¶</a></h2>
-<p><a href="https://developer.android.com/reference/kotlin/androidx/compose/ui/Modifier#(androidx.compose.ui.Modifier).blur(androidx.compose.ui.unit.Dp,androidx.compose.ui.unit.Dp,androidx.compose.ui.draw.BlurredEdgeTreatment)">Modifier.blur</a> blurs a composable's own content. Haze's main use is blurring the content <em>behind</em> a surface, which is what glass-like effects need. Haze can also blur a composable's own content with <a href="../../api/haze/dev.chrisbanes.haze/-haze-input/-content/"><code>HazeInput.Content</code></a>.</p>
-<p>Haze also adds tints, noise, progressive Blur, masks, and more. See the <a href="../usage/">Usage</a> page.</p>
+<p><a href="https://developer.android.com/reference/kotlin/androidx/compose/ui/draw/blur.modifier">Modifier.blur</a> blurs a composable's own content, and since Compose 1.13 it can vary the radius progressively on Android 13 and newer. Haze's main use is blurring the content <em>behind</em> a surface, which is what glass-like effects need. Haze can also blur a composable's own content with <a href="../../api/haze/dev.chrisbanes.haze/-haze-input/-content/"><code>HazeInput.Content</code></a>.</p>
+<p>See <a href="../usage/#compose-modifier-blur">how the two compare</a> for own-content blur.</p>
 <h2 id="why-does-my-blur-get-clipped-inside-a-graphics-layer">Why does my Blur get clipped inside a graphics layer?<a class="headerlink" href="#why-does-my-blur-get-clipped-inside-a-graphics-layer" title="Permanent link">¶</a></h2>
 <p>An enclosing <code>graphicsLayer</code> that uses <code>alpha</code> below one, an offscreen compositing strategy, a
 color filter, or similar options clips its content to its bounds. Blur that spreads past those

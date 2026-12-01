@@ -497,6 +497,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Own-content Blur">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#compose-modifier-blur" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Compared with Compose's Modifier.blur
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1258,6 +1275,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Own-content Blur">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#compose-modifier-blur" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Compared with Compose's Modifier.blur
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1407,6 +1441,70 @@ retained output is not guaranteed to be an exact copy of the last frame (see
 <span class="w">  </span><span class="p">),</span>
 <span class="p">)</span>
 </code></pre></div>
+<h3 id="compose-modifier-blur">Compared with Compose's Modifier.blur<a class="headerlink" href="#compose-modifier-blur" title="Permanent link">¶</a></h3>
+<p>Compose 1.13 adds progressive blur to <a href="https://developer.android.com/reference/kotlin/androidx/compose/ui/draw/blur.modifier"><code>Modifier.blur</code></a>. A <code>BlurRadiusSpec</code> can vary the
+radius with a linear or radial gradient, or with a shader. Like <code>HazeInput.Content</code>, it blurs the
+composable's own content, not what is behind it.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th><code>Modifier.blur</code> with a <code>BlurRadiusSpec</code></th>
+<th><code>HazeInput.Content</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>What gets blurred</td>
+<td>The composable's own content.</td>
+<td>The composable's own content.</td>
+</tr>
+<tr>
+<td>Android 13+ (API 33+)</td>
+<td>Uniform and progressive blur.</td>
+<td>Uniform and progressive Blur.</td>
+</tr>
+<tr>
+<td>Android 12 &amp; 12L (API 31–32)</td>
+<td>Uniform blur. A gradient or shader spec is ignored, so the content draws unblurred.</td>
+<td>Uniform and progressive Blur. Only linear progressive Blur in a full-resolution performance mode varies its strength. Other modes and non-linear progressive types blend blurred and unblurred content with a gradient mask. See <a href="../platforms/#android-12-12l">Android 12 &amp; 12L</a>.</td>
+</tr>
+<tr>
+<td>Android 11 and below</td>
+<td>Ignored, so the content draws unblurred.</td>
+<td>A translucent scrim by default. Blur is experimental and opt-in, and progressive Blur uses a gradient mask. See <a href="../platforms/#android-11-and-below">Android 11 and below</a>.</td>
+</tr>
+<tr>
+<td>Desktop, iOS, macOS, and Web</td>
+<td>In Compose Multiplatform 1.13.0, every <code>BlurRadiusSpec</code> draws the content unblurred (<a href="https://youtrack.jetbrains.com/issue/CMP-10799">CMP-10799</a>).</td>
+<td>Supported.</td>
+</tr>
+<tr>
+<td>Tint, noise, and masks</td>
+<td>Not available.</td>
+<td>Part of <a href="../../api/haze-blur/dev.chrisbanes.haze.blur/-haze-blur-style/"><code>HazeBlurStyle</code></a>.</td>
+</tr>
+<tr>
+<td>Styling</td>
+<td>Configured separately.</td>
+<td>Shares <code>HazeBlurStyle</code> and materials with backdrop Blur.</td>
+</tr>
+</tbody>
+</table>
+<p>Use <code>Modifier.blur</code> when:</p>
+<ul>
+<li>your app only needs the blur on Android 13 and newer, or can show unblurred content elsewhere;</li>
+<li>you don't need tint, noise, or masks;</li>
+<li>you'd rather use Compose's own API than a Haze modifier.</li>
+</ul>
+<p>Use <code>HazeInput.Content</code> when:</p>
+<ul>
+<li>you need progressive Blur on Android 12 and 12L, opt-in Blur on Android 11 and below, or Blur on
+  Desktop, iOS, macOS, or Web;</li>
+<li>you want tint, noise, or masks;</li>
+<li>you want own-content Blur to share a style with backdrop Blur.</li>
+</ul>
+<p>For more on Compose's progressive blur, see <a href="https://chrisbanes.me/posts/compose-progressive-blur/">this post</a>.</p>
 <h2 id="android-window-backdrop-blur">Android window-backdrop Blur<a class="headerlink" href="#android-window-backdrop-blur" title="Permanent link">¶</a></h2>
 <p>On Android 17 (full SDK 37.2) or later, <a href="../../api/haze/dev.chrisbanes.haze/-haze-input/-backdrop/"><code>HazeInput.Backdrop</code></a> can blur the window backdrop natively. This is
 experimental and off by default. Enable it before the Blur modifiers you want to affect are
