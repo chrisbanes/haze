@@ -1,8 +1,8 @@
 ## What's the difference between this and Modifier.blur?
 
-[Modifier.blur](https://developer.android.com/reference/kotlin/androidx/compose/ui/Modifier#(androidx.compose.ui.Modifier).blur(androidx.compose.ui.unit.Dp,androidx.compose.ui.unit.Dp,androidx.compose.ui.draw.BlurredEdgeTreatment)) blurs a composable's own content. Haze's main use is blurring the content _behind_ a surface, which is what glass-like effects need. Haze can also blur a composable's own content with [`HazeInput.Content`][HazeInput.Content].
+[Modifier.blur](https://developer.android.com/reference/kotlin/androidx/compose/ui/draw/blur.modifier) blurs a composable's own content, and since Compose 1.13 it can vary the radius progressively on Android 13 and newer. Haze's main use is blurring the content _behind_ a surface, which is what glass-like effects need. Haze can also blur a composable's own content with [`HazeInput.Content`][HazeInput.Content].
 
-Haze also adds tints, noise, progressive Blur, masks, and more. See the [Usage](usage.md) page.
+See [how the two compare](usage.md#compose-modifier-blur) for own-content blur.
 
 ## Why does my Blur get clipped inside a graphics layer?
 
