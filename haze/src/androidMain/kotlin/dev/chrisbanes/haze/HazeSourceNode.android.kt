@@ -18,7 +18,7 @@ internal actual fun HazeSourceNode.clearHazeAreaLayerOnStop() {
   coroutineScope.launch {
     activity.lifecycle.currentStateFlow.collect { state ->
       if (state <= Lifecycle.State.CREATED) {
-        // When the UI host is stopped, release the GraphicsLayer. Android seems to have a issue
+        // When the UI host is stopped, release the GraphicsLayer. Android seems to have an issue
         // tracking layers re-paints after an Activity stop + start. Clearing the layer once
         // we're no longer visible fixes it 🤷: https://github.com/chrisbanes/haze/issues/497
         area.releaseLayer()
