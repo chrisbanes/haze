@@ -11,8 +11,9 @@ in `sample/`; library screenshots in `haze-screenshot-tests`, sample screenshots
   work makes them worthwhile; keep validation proportional to the change.
 - Use Java 21. Agent-invoked Gradle commands must use `--no-scan` unless a Build Scan is explicitly
   authorized. Preserve the repository's configured CI Build Scan behaviour.
-  Validate the affected behavior before opening a PR. Prefer targeted module tasks for code changes;
-  run `./gradlew check --no-scan` when the scope or integration risk warrants repository-wide checks.
+  Before the first push of a PR, run `scripts/preflight.sh`; it picks CI's checks for the changed
+  modules and their dependents. Put its command and result in the PR's Validation section. Batch
+  fixes for CI failures and review feedback on one commit into a single push.
   For published site documentation, run `./scripts/build_docs.sh build`; its strict ProperDocs build
   checks internal links and navigation. Check affected external links separately. For excluded docs
   such as `docs/agents/` and for `AGENTS.md`, check affected references directly. Repository-wide
