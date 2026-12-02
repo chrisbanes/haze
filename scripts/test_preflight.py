@@ -1,5 +1,8 @@
+import contextlib
+import io
 import re
 import unittest
+from unittest import mock
 from pathlib import Path
 
 import preflight
@@ -101,6 +104,27 @@ class PreflightPlanTest(unittest.TestCase):
             refs = set(re.findall(r"\bprojects\.([\w.]+)", build_file.read_text()))
             with self.subTest(project=project):
                 self.assertEqual(refs - {preflight.accessor(p) for p in preflight.projects()}, set())
+
+
+class PrintCommandsTest(unittest.TestCase):
+    def print_commands(self, paths):
+        out = io.StringIO()
+        with mock.patch.object(preflight, "changed_paths", return_value=(paths, "0" * 40)):
+            with contextlib.redirect_stdout(out):
+                status = preflight.main(["--print-commands"])
+        return status, out.getvalue()
+
+    def test_print_commands_emits_only_commands_in_run_order(self):
+        status, out = self.print_commands(["scripts/preflight.py", "haze-blur/src/commonMain/kotlin/Foo.kt"])
+        self.assertEqual(status, 0)
+        lines = out.splitlines()
+        self.assertEqual(lines[0], "python3 -m unittest discover -s scripts -p 'test_*.py'")
+        self.assertTrue(len(lines) > 1)
+        self.assertTrue(all(line.startswith("./gradlew ") for line in lines[1:]))
+        self.assertIn(":haze-blur:check", lines[1])
+
+    def test_print_commands_without_changes_prints_nothing(self):
+        self.assertEqual(self.print_commands([]), (0, ""))
 
 
 if __name__ == "__main__":

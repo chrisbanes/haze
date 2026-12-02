@@ -12,7 +12,10 @@ in `sample/`; library screenshots in `haze-screenshot-tests`, sample screenshots
 - Use Java 21. Agent-invoked Gradle commands must use `--no-scan` unless a Build Scan is explicitly
   authorized. Preserve the repository's configured CI Build Scan behaviour.
   Before the first push of a PR, run `scripts/preflight.sh`; it picks CI's checks for the changed
-  modules and their dependents. Put its command and result in the PR's Validation section. Batch
+  modules and their dependents. Put its command and result in the PR's Validation section. If your
+  Gradle runner accepts only Gradle commands, run `scripts/preflight.sh --print-commands`, run the
+  `python3` lines directly and each `./gradlew` line through your runner, and paste the printed
+  commands into the Validation section. Batch
   fixes for CI failures and review feedback on one commit into a single push.
   For published site documentation, run `./scripts/build_docs.sh build`; its strict ProperDocs build
   checks internal links and navigation. Check affected external links separately. For excluded docs
