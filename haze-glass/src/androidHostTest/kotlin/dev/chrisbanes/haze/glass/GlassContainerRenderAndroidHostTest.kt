@@ -61,9 +61,10 @@ class GlassContainerRenderAndroidHostTest : ScreenshotTest() {
   private fun assertCluster(continuous: Boolean = false) = runScreenshotTest(size = Size(360f, 240f)) {
     val state = HazeState()
     val effects = List(2) { GlassRuntimeEffect() }
+    val sourceColor = mutableStateOf(Color.White)
     setContent {
       Box(Modifier.size(360.dp, 240.dp).testTag("root").background(Color.White)) {
-        Box(Modifier.size(360.dp, 240.dp).hazeSource(state).background(Color.White))
+        Box(Modifier.size(360.dp, 240.dp).hazeSource(state).background(sourceColor.value))
         Box(Modifier.size(360.dp, 240.dp).hazeGlassContainer(40.dp)) {
           effects.forEachIndexed { index, effect ->
             Box(
@@ -89,7 +90,11 @@ class GlassContainerRenderAndroidHostTest : ScreenshotTest() {
     assertThat((runtime.delegate as RuntimeShaderGlassDelegate).fusedInputKey?.cornerShader?.isContinuous).isEqualTo(continuous)
     assertThat(params.coordinates.scaleFactor).isEqualTo(HazePerformanceMode.Balanced.resolveGlassInputScale())
     assertThat((runtime.delegate as RuntimeShaderGlassDelegate).layers.source?.isReleased).isEqualTo(false)
-    // The directly drawn merged rim is rasterized at node resolution once and retained between frames.
+    // The directly drawn merged rim is rasterized at node resolution once its placement repeats,
+    // here on the frame a source change redraws, and then retained between frames.
+    sourceColor.value = Color(0xFFFEFEFE)
+    waitForIdle()
+    captureRootPixels()
     val layers = (runtime.delegate as RuntimeShaderGlassDelegate).layers
     assertThat(checkNotNull(layers.rim).renderEffect).isNull()
     assertThat(checkNotNull(layers.rim).compositingStrategy).isEqualTo(CompositingStrategy.Auto)

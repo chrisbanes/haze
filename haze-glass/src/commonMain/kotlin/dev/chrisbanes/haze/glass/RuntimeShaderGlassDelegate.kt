@@ -147,6 +147,7 @@ internal class RuntimeShaderGlassDelegate(
   private var recordedRimKey: GlassRimEffectKey? = null
   private var recordedRimSupportsDirectDrawing = false
   private var retainedRimKey: RetainedRimKey? = null
+  private var previousRimKey: RetainedRimKey? = null
   internal val layers = GlassLayers()
   private var graphicsContext: GraphicsContext? = null
   private var preparedRender: GlassPreparedRender? = null
@@ -936,6 +937,14 @@ internal class RuntimeShaderGlassDelegate(
   ) {
     val clip = effect.shouldClipToNodeBounds()
     val key = RetainedRimKey(rimRecordCount, size, params.coordinates, context.layerOffset, clipOutsetPx, clip)
+    // While the rim or its placement changes every frame, as when scrolling, recording it again
+    // each frame would add work, so it draws directly until a frame repeats the previous one.
+    val settled = key == previousRimKey
+    previousRimKey = key
+    if (key != retainedRimKey && !settled) {
+      drawCompletedLayer(rim, context, params, alpha = alpha, clipOutsetPx = clipOutsetPx)
+      return
+    }
     // Whole node pixels covering what the rim can draw: its presented bounds, trimmed as drawn.
     val bounds = retainedRimBounds(params, context, clip)
     if (key != retainedRimKey) {
@@ -1127,6 +1136,7 @@ internal class RuntimeShaderGlassDelegate(
     recordedRimKey = null
     recordedRimSupportsDirectDrawing = false
     retainedRimKey = null
+    previousRimKey = null
   }
 
   override fun release() {
