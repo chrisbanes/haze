@@ -1,7 +1,7 @@
 #!/bin/bash
 # Same-session A/B of sample APKs under one fixed benchmark APK on one attached device.
 # usage: ab.sh <outdir> <schedule-file>
-#   Schedule lines: "<label> <apk-dir-name> <method>", e.g. "old1 9a7901064 stablePerformance".
+#   Schedule lines: "<label> <apk-dir-name> <method>", e.g. "ctl-r1 ctl sourceUpdateContainer2".
 #     <method> is a GlassProfilingBenchmark method. Blank lines are skipped.
 #   Environment:
 #     APKS_DIR       Archive of APKs. Default: <repo>/internal/benchmark/build/gpu-power-ab/apks
@@ -15,7 +15,8 @@
 #   While running, the Google app is disabled and fixed-performance mode is on. On every
 #   exit path, including INT and TERM, fixed-performance is turned off and the Google app
 #   is re-enabled only if it was enabled before the run.
-#   Exit codes: 2 an APK is missing, 3 keyguard showing, 4 Google app running,
+#   Exit codes: 1 an adb command failed or an invocation did not produce 8 iterations and 8 traces,
+#   2 an APK is missing, 3 keyguard showing, 4 Google app running,
 #   5 instrument failure, 130 INT, 143 TERM.
 # Resumable: invocations whose <outdir>/<label>/<method> directory exists are skipped, so
 #   rerun with the same arguments after a failure.
@@ -56,7 +57,9 @@ trap restore EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
-gapp_disabled_before=$(adb shell pm list packages -d | grep -c $GAPP || true)
+# Capture the listing first so a failed adb call stops the script with the state still unrecorded.
+gapp_list=$(adb shell pm list packages -d)
+gapp_disabled_before=$(grep -c "$GAPP" <<<"$gapp_list" || true)
 log "== session $(date '+%F %T') build $(adb shell getprop ro.build.id) $GAPP disabled-before=$gapp_disabled_before"
 adb shell am start -a android.settings.SETTINGS >/dev/null
 adb shell pm disable-user --user 0 $GAPP >/dev/null

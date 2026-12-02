@@ -792,7 +792,9 @@ Each line is `<variant>-r<round> <apk-dir-name> <GlassProfilingBenchmark method>
 variant `ctl`: the report computes every delta against it. Randomise the order within each round so
 that thermal drift does not favour a variant. This two-round schedule compares `aa` with `ctl`:
 
-```text
+```bash
+mkdir -p internal/benchmark/build/gpu-power-ab
+cat > internal/benchmark/build/gpu-power-ab/schedule.txt <<'EOF'
 ctl-r1 ctl sourceUpdateIndependent2
 aa-r1 aa sourceUpdateContainer2
 ctl-r1 ctl sourceUpdateContainer2
@@ -801,13 +803,14 @@ aa-r2 aa sourceUpdateIndependent2
 ctl-r2 ctl sourceUpdateContainer2
 ctl-r2 ctl sourceUpdateIndependent2
 aa-r2 aa sourceUpdateContainer2
+EOF
 ```
 
 ### Run
 
 ```bash
 out=internal/benchmark/build/gpu-power-ab/run1
-internal/benchmark/gpu_power_ab/ab.sh "$out" schedule.txt
+internal/benchmark/gpu_power_ab/ab.sh "$out" internal/benchmark/build/gpu-power-ab/schedule.txt
 ```
 
 `ab.sh` checks that every APK exists before it calls `adb`. It then disables the Google app, turns
@@ -818,6 +821,7 @@ produce 8 iterations and 8 traces, or the script fails. It logs conditions to `$
 
 | Exit code | Meaning |
 | --- | --- |
+| 1 | An `adb` command failed, or an invocation did not produce 8 iterations and 8 traces |
 | 2 | An APK is missing |
 | 3 | The keyguard is showing |
 | 4 | The Google app is running |
@@ -826,7 +830,7 @@ produce 8 iterations and 8 traces, or the script fails. It logs conditions to `$
 
 Fix the cause and rerun the same command. The script skips every invocation whose
 `$out/<label>/<method>` directory exists. Delete the directory of an invocation that stopped
-partway before the rerun.
+partway, including one that failed the 8-iteration check, before the rerun.
 
 ### Collect and report
 
@@ -839,6 +843,7 @@ for d in "$out"/*/*/; do
   d=${d%/}
   args+=("$(basename "$(dirname "$d")")/$(basename "$d")=$d")
 done
+rm -rf "$out/data"
 python3 internal/benchmark/gpu_power_ab/collect.py "$out/data" "${args[@]}"
 python3 internal/benchmark/gpu_power_ab/fixreport.py "$out/data" "$out"
 ```
@@ -848,7 +853,7 @@ python3 internal/benchmark/gpu_power_ab/fixreport.py "$out/data" "$out"
 The report has one table per method, with one row per variant:
 
 - `gpu_mW` and `gpuL2_mW`: average power of the GPU and GPU L2 rails over the measured window.
-- `wait_ms`: GPU completion wait per wait.
+- `wait_ms`: mean GPU completion wait (`waitForever` total divided by its count).
 - `freq_MHz`: average GPU frequency.
 - `cpuP50_ms`: median CPU frame time.
 
