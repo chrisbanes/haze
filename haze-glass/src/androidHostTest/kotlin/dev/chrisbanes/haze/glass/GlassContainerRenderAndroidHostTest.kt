@@ -18,6 +18,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PixelMap
+import androidx.compose.ui.graphics.layer.CompositingStrategy
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
@@ -25,6 +26,7 @@ import assertk.assertThat
 import assertk.assertions.isEqualTo
 import assertk.assertions.isGreaterThan
 import assertk.assertions.isLessThan
+import assertk.assertions.isNull
 import dev.chrisbanes.haze.HazeEffectFactory
 import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.HazeLogger
@@ -87,6 +89,10 @@ class GlassContainerRenderAndroidHostTest : ScreenshotTest() {
     assertThat((runtime.delegate as RuntimeShaderGlassDelegate).fusedInputKey?.cornerShader?.isContinuous).isEqualTo(continuous)
     assertThat(params.coordinates.scaleFactor).isEqualTo(HazePerformanceMode.Balanced.resolveGlassInputScale())
     assertThat((runtime.delegate as RuntimeShaderGlassDelegate).layers.source?.isReleased).isEqualTo(false)
+    // The directly drawn merged rim is rasterized once and retained between frames.
+    val rim = checkNotNull((runtime.delegate as RuntimeShaderGlassDelegate).layers.rim)
+    assertThat(rim.renderEffect).isNull()
+    assertThat(rim.compositingStrategy).isEqualTo(CompositingStrategy.Offscreen)
   }
 
   @Test

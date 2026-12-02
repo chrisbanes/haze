@@ -1541,6 +1541,14 @@ internal class RuntimeShaderGlassDelegate(
       // The rim is procedural: supported canvases can draw it without an offscreen effect.
       // Keep the original RenderEffect path for canvases that cannot draw a RuntimeShader.
       layer.renderEffect = rimEffect.takeUnless { drawnDirectly }?.asComposeRenderEffect()
+      // A merged rim's direct draw evaluates the field over its whole bounds, which costs about a
+      // tenth of a container's GPU time when it replays every frame. Where the platform retains an
+      // offscreen layer's pixels, rasterize it once per recording instead, for one layer texture.
+      layer.compositingStrategy = if (drawnDirectly && merged && retainsOffscreenGlassLayers) {
+        CompositingStrategy.Offscreen
+      } else {
+        CompositingStrategy.Auto
+      }
       recordedRimLayer = layer
       recordedRimKey = key
       recordedRimSupportsDirectDrawing = supportsDirectDrawing
@@ -2510,6 +2518,9 @@ internal fun createGlassBlurRenderEffectWithInput(
 )
 
 internal expect val supportsFusedGlassRenderEffect: Boolean
+
+/** Whether an offscreen [GraphicsLayer] keeps its pixels between frames until it is re-recorded. */
+internal expect val retainsOffscreenGlassLayers: Boolean
 
 internal fun createRetainedGlassOpticalRenderEffect(
   merged: Boolean = false,
