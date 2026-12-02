@@ -16,6 +16,7 @@ see the [performance guide](../../docs/performance.md); published historical mea
 | Compare resting gap, join/leave, group, press, lazy-independent or cold container workloads | [Animated container workloads](#animated-container-workloads) |
 | Compare source and native backdrop paths | [Android 37.2 comparisons](#android-372-sourcebackdrop-comparisons) |
 | Compare unshared, feed-only and nested input sharing | [Nested input-sharing comparison](#nested-input-sharing-comparison) |
+| Compare sample builds on GPU power, GPU wait and frequency in one session | [GPU-power A/B](#gpu-power-ab) |
 | Profile the desktop split path on macOS | [Metal profiling launcher](#metal-profiling-launcher) |
 | Find artifacts and interpret metrics or traces | [Results](#results) |
 | Generate and verify library baseline profiles | [Baseline-profile maintenance](BASELINE_PROFILES.md) |
@@ -737,6 +738,129 @@ find "$results_dir/one" "$results_dir/two" -name '*.perfetto-trace' | sort | whi
 done
 ```
 
+## GPU-power A/B
+
+Use this to compare sample builds (variants) on GPU power, GPU completion wait and GPU frequency in
+one session on one device. The scripts in `internal/benchmark/gpu_power_ab/` install each variant's
+APK under one fixed benchmark APK, run a `GlassProfilingBenchmark` method per schedule line, and
+reduce the traces to a table. Run every command from the repository root. Outputs go under
+`internal/benchmark/build/`, which Git ignores, and are not committed.
+
+### Prerequisites
+
+- Follow [Prepare the device](#prepare-the-device). Keep the device plugged in, unlocked and awake.
+  Set `ANDROID_SERIAL` when several devices are attached.
+- Download Perfetto's trace processor and record its version with the results. The repository's
+  `.gitignore` already ignores a `trace_processor` file in the root.
+
+```bash
+curl -LO https://get.perfetto.dev/trace_processor && chmod +x trace_processor
+export TRACE_PROCESSOR=$PWD/trace_processor
+$TRACE_PROCESSOR --version
+```
+
+### Build and archive each variant
+
+```bash
+./gradlew --no-scan :sample:android:assembleBenchmarkRelease :internal:benchmark:assembleBenchmarkRelease
+apks=internal/benchmark/build/gpu-power-ab/apks
+mkdir -p "$apks/benchmark"
+cp internal/benchmark/build/outputs/apk/benchmarkRelease/benchmark-benchmarkRelease.apk "$apks/benchmark/"
+```
+
+For each variant, such as `ctl` (the control) and `aa`, copy the sample APK into its own
+directory and save the source change that produced it as `variant.diff`. The control's diff is
+empty. `benchmark` is reserved for the benchmark APK, so do not name a variant that.
+
+```bash
+variant=ctl  # then aa, and so on
+mkdir -p "$apks/$variant"
+cp sample/android/build/outputs/apk/benchmarkRelease/android-benchmarkRelease.apk "$apks/$variant/"
+git diff > "$apks/$variant/variant.diff"
+```
+
+Between variants, revert the previous patch, apply the next one with `git apply`, and rebuild.
+Then record the checksums once every variant is archived:
+
+```bash
+(cd internal/benchmark/build/gpu-power-ab/apks && shasum -a 256 */*.apk > SHA256SUMS)
+```
+
+### Write the schedule
+
+Each line is `<variant>-r<round> <apk-dir-name> <GlassProfilingBenchmark method>`. Name the control
+variant `ctl`: the report computes every delta against it. Randomise the order within each round so
+that thermal drift does not favour a variant. This two-round schedule compares `aa` with `ctl`:
+
+```text
+ctl-r1 ctl sourceUpdateIndependent2
+aa-r1 aa sourceUpdateContainer2
+ctl-r1 ctl sourceUpdateContainer2
+aa-r1 aa sourceUpdateIndependent2
+aa-r2 aa sourceUpdateIndependent2
+ctl-r2 ctl sourceUpdateContainer2
+ctl-r2 ctl sourceUpdateIndependent2
+aa-r2 aa sourceUpdateContainer2
+```
+
+### Run
+
+```bash
+out=internal/benchmark/build/gpu-power-ab/run1
+internal/benchmark/gpu_power_ab/ab.sh "$out" schedule.txt
+```
+
+`ab.sh` checks that every APK exists before it calls `adb`. It then disables the Google app, turns
+on fixed-performance mode, installs the benchmark APK once, and before each invocation waits for the
+battery to be at or below 30.0 C. On every exit, including interrupts, it turns fixed-performance
+mode off and re-enables the Google app only if it was enabled before the run. Each invocation must
+produce 8 iterations and 8 traces, or the script fails. It logs conditions to `$out/conditions.txt`.
+
+| Exit code | Meaning |
+| --- | --- |
+| 2 | An APK is missing |
+| 3 | The keyguard is showing |
+| 4 | The Google app is running |
+| 5 | The instrumentation run failed |
+| 130, 143 | Interrupted (INT, TERM) |
+
+Fix the cause and rerun the same command. The script skips every invocation whose
+`$out/<label>/<method>` directory exists. Delete the directory of an invocation that stopped
+partway before the rerun.
+
+### Collect and report
+
+`collect.py` appends to its output directory, so use a fresh one. Each argument is
+`<label>/<method>=<directory>`, and the label must be `<variant>-r<round>`:
+
+```bash
+args=()
+for d in "$out"/*/*/; do
+  d=${d%/}
+  args+=("$(basename "$(dirname "$d")")/$(basename "$d")=$d")
+done
+python3 internal/benchmark/gpu_power_ab/collect.py "$out/data" "${args[@]}"
+python3 internal/benchmark/gpu_power_ab/fixreport.py "$out/data" "$out"
+```
+
+### Read the report
+
+The report has one table per method, with one row per variant:
+
+- `gpu_mW` and `gpuL2_mW`: average power of the GPU and GPU L2 rails over the measured window.
+- `wait_ms`: GPU completion wait per wait.
+- `freq_MHz`: average GPU frequency.
+- `cpuP50_ms`: median CPU frame time.
+
+Each invocation reduces to the median of its iterations. A non-control cell shows the mean over
+rounds, then its change against the `ctl` invocation of the same round, with the per-round changes
+in brackets. When there is more than one round, the `A/A control gpu_mW` line gives the control's
+values across rounds and their spread.
+
+In the data this workflow came from, the control varied by up to about 6% between rounds for
+containers and about 16% for two separate surfaces. A delta inside the control's spread is not a
+finding. The results come from one device, and CPU frame time is not GPU shader cost.
+
 ## Nested input-sharing comparison
 
 `GlassFeedBenchmark`'s `Nested` methods (#1615) measure `HazeInputSharing` with two nested
@@ -898,6 +1022,8 @@ Glass profiling, gallery and feed rows also report GPU cost, which CPU frame tim
   rails over the measured block, on devices with power rails (Pixel 6 and newer). Despite the `Uw`
   suffix, AndroidX reports these values in milliwatts. `powerTotalUw` and `powerUnselectedUw` add
   the remaining rails.
+
+To compare builds on these metrics, see [GPU-power A/B](#gpu-power-ab).
 
 Compare GPU power only between invocations in one session, with fixed-performance mode on. The
 GPU governor raises the clock for heavier shaders, so extra shader work can show up as power and
