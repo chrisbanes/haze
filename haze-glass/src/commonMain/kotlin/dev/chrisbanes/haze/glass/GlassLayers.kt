@@ -26,6 +26,7 @@ private val RetainedGlassReleaseOrder = arrayOf(
   GlassRetainedLayerKind.InteractionDetailCoverage,
   GlassRetainedLayerKind.InteractionComposite,
   GlassRetainedLayerKind.InteractionLighting,
+  GlassRetainedLayerKind.PresentedRim,
   GlassRetainedLayerKind.Rim,
 )
 
@@ -40,9 +41,6 @@ internal class GlassLayers {
   private val owners = arrayOfNulls<GraphicsContext>(GlassRetainedLayerKind.entries.size)
 
   val groupAlpha = RetainedGlassGroupAlphaLayer()
-
-  /** The merged rim at node resolution, kept between frames where the platform retains layers. */
-  val retainedRim = RetainedGlassGroupAlphaLayer()
 
   var source: GraphicsLayer?
     get() = get(GlassRetainedLayerKind.Source)
@@ -100,6 +98,10 @@ internal class GlassLayers {
     get() = get(GlassRetainedLayerKind.Rim)
     set(value) = set(GlassRetainedLayerKind.Rim, value)
 
+  /** The merged rim at node resolution, kept between frames where the platform retains layers. */
+  val presentedRim: GraphicsLayer?
+    get() = get(GlassRetainedLayerKind.PresentedRim)
+
   var scaledSize: IntSize? = null
 
   val hasSource: Boolean get() = has(GlassRetainedLayerKind.Source)
@@ -121,7 +123,7 @@ internal class GlassLayers {
   val hasInteractionLighting: Boolean get() = has(GlassRetainedLayerKind.InteractionLighting)
   val hasRim: Boolean get() = has(GlassRetainedLayerKind.Rim)
 
-  val isEmpty: Boolean get() = groupAlpha.layer == null && retainedRim.layer == null && retained.all { it == null }
+  val isEmpty: Boolean get() = groupAlpha.layer == null && retained.all { it == null }
 
   fun ensureSource(graphicsContext: GraphicsContext): GraphicsLayer =
     ensure(GlassRetainedLayerKind.Source, graphicsContext)
@@ -153,6 +155,13 @@ internal class GlassLayers {
 
   fun ensureRim(graphicsContext: GraphicsContext): GraphicsLayer =
     ensure(GlassRetainedLayerKind.Rim, graphicsContext)
+
+  fun ensurePresentedRim(graphicsContext: GraphicsContext): GraphicsLayer =
+    ensure(GlassRetainedLayerKind.PresentedRim, graphicsContext)
+
+  fun releasePresentedRim(graphicsContext: GraphicsContext?) {
+    release(GlassRetainedLayerKind.PresentedRim, graphicsContext)
+  }
 
   fun prepareInteraction(
     optics: Boolean,
@@ -189,7 +198,7 @@ internal class GlassLayers {
   }
 
   fun releaseRim(graphicsContext: GraphicsContext?) {
-    retainedRim.release(graphicsContext)
+    releasePresentedRim(graphicsContext)
     release(GlassRetainedLayerKind.Rim, graphicsContext)
   }
 
@@ -230,12 +239,13 @@ internal class GlassLayers {
       lighting = interactionLighting,
       graphicsContext = graphicsContext,
     )
+    // Backdrop composition draws its rim directly, so it never plans the presented copy.
+    releasePresentedRim(graphicsContext)
     if (rim) ensureRim(graphicsContext) else releaseRim(graphicsContext)
   }
 
   fun release(graphicsContext: GraphicsContext?) {
     groupAlpha.release(graphicsContext)
-    retainedRim.release(graphicsContext)
     RetainedGlassReleaseOrder.forEach { kind ->
       releaseLayer(get(kind), owners[kind.ordinal] ?: graphicsContext)
     }

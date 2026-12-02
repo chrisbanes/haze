@@ -5,6 +5,7 @@
 
 package dev.chrisbanes.haze.glass
 
+import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
@@ -61,10 +62,9 @@ class GlassContainerRenderAndroidHostTest : ScreenshotTest() {
   private fun assertCluster(continuous: Boolean = false) = runScreenshotTest(size = Size(360f, 240f)) {
     val state = HazeState()
     val effects = List(2) { GlassRuntimeEffect() }
-    val sourceColor = mutableStateOf(Color.White)
     setContent {
       Box(Modifier.size(360.dp, 240.dp).testTag("root").background(Color.White)) {
-        Box(Modifier.size(360.dp, 240.dp).hazeSource(state).background(sourceColor.value))
+        Box(Modifier.size(360.dp, 240.dp).hazeSource(state).background(Color.White))
         Box(Modifier.size(360.dp, 240.dp).hazeGlassContainer(40.dp)) {
           effects.forEachIndexed { index, effect ->
             Box(
@@ -90,15 +90,17 @@ class GlassContainerRenderAndroidHostTest : ScreenshotTest() {
     assertThat((runtime.delegate as RuntimeShaderGlassDelegate).fusedInputKey?.cornerShader?.isContinuous).isEqualTo(continuous)
     assertThat(params.coordinates.scaleFactor).isEqualTo(HazePerformanceMode.Balanced.resolveGlassInputScale())
     assertThat((runtime.delegate as RuntimeShaderGlassDelegate).layers.source?.isReleased).isEqualTo(false)
-    // The directly drawn merged rim is rasterized at node resolution once its placement repeats,
-    // here on the frame a source change redraws, and then retained between frames.
-    sourceColor.value = Color(0xFFFEFEFE)
+    // A capture draws the rim through its RenderEffect, which frees the retained copy. Back on
+    // the hardware canvas, the direct rim schedules a follow-up frame that rasterizes it at node
+    // resolution with nothing else changing, and keeps it between frames. Robolectric's SDK 35
+    // runtime draws no hardware frame after the capture, so only SDK 37 observes the promotion.
     waitForIdle()
-    captureRootPixels()
-    val layers = (runtime.delegate as RuntimeShaderGlassDelegate).layers
-    assertThat(checkNotNull(layers.rim).renderEffect).isNull()
-    assertThat(checkNotNull(layers.rim).compositingStrategy).isEqualTo(CompositingStrategy.Auto)
-    assertThat(checkNotNull(layers.retainedRim.layer).compositingStrategy).isEqualTo(CompositingStrategy.Offscreen)
+    if (Build.VERSION.SDK_INT >= 37) {
+      val layers = (runtime.delegate as RuntimeShaderGlassDelegate).layers
+      assertThat(checkNotNull(layers.rim).renderEffect).isNull()
+      assertThat(checkNotNull(layers.rim).compositingStrategy).isEqualTo(CompositingStrategy.Auto)
+      assertThat(checkNotNull(layers.presentedRim).compositingStrategy).isEqualTo(CompositingStrategy.Offscreen)
+    }
   }
 
   @Test
