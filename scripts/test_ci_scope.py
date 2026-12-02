@@ -59,6 +59,10 @@ class CiScopeTest(unittest.TestCase):
         self.commit({"haze/src/skikoMain/kotlin/Haze.skiko.kt": "new"})
         self.assertEqual(self.scope()["run_apple"], "true")
 
+    def test_glass_apple_golden_runs_apple(self):
+        self.commit({"haze-glass/screenshots/ios/glass.png": "new"})
+        self.assertEqual(self.scope()["run_apple"], "true")
+
     def test_mixed_change_runs_apple(self):
         self.commit({
             "haze/src/androidMain/kotlin/Haze.android.kt": "new",
