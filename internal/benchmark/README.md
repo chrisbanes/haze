@@ -930,6 +930,7 @@ Expected Glass markers include:
 - `HazeGlass.optical`
 - `HazeGlass.detail`
 - `HazeGlass.rim`
+- `HazeGlass.presentedRim` records a merged rim's retained copy on Android, once its placement settles
 - `HazeGlass.interactionOptical`
 - `HazeGlass.interactionDetail`
 - `HazeGlass.interactionLighting`

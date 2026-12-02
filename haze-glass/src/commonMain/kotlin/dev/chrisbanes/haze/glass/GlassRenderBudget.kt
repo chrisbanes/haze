@@ -24,6 +24,7 @@ internal enum class GlassRetainedLayerKind {
   RefractionDetailCoverage,
   RefractionComposite,
   Rim,
+  PresentedRim,
   InteractionOptical,
   InteractionDetail,
   InteractionDetailCoverage,
