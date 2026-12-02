@@ -2652,7 +2652,8 @@ internal expect val supportsFusedGlassRenderEffect: Boolean
 internal expect val retainsOffscreenGlassLayers: Boolean
 
 /** What a retained rim recording depends on besides the rim's own recording. */
-private data class RetainedRimKey(
+@Poko
+private class RetainedRimKey(
   val rimRecordCount: Int,
   val size: Size,
   val coordinates: GlassCoordinates,
