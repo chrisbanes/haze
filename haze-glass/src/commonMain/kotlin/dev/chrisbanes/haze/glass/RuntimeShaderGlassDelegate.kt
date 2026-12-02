@@ -947,21 +947,23 @@ internal class RuntimeShaderGlassDelegate(
     }
     // Whole node pixels covering what the rim can draw: its presented bounds, trimmed as drawn.
     val bounds = retainedRimBounds(params, context, clip)
-    if (key != retainedRimKey) trace(GlassTraceSection.RetainedRim) {
-      layer.compositingStrategy = CompositingStrategy.Offscreen
-      val nodeSize = size
-      recordGlassLayer(layer, IntSize(bounds.width, bounds.height)) {
-        // Restores the node's origin and size, which the presentation transform and clips read.
-        inset(
-          left = -bounds.left.toFloat(),
-          top = -bounds.top.toFloat(),
-          right = bounds.right - nodeSize.width,
-          bottom = bounds.bottom - nodeSize.height,
-        ) {
-          drawCompletedLayer(rim, context, params, alpha = 1f, clipOutsetPx = clipOutsetPx)
+    if (key != retainedRimKey) {
+      trace(GlassTraceSection.RetainedRim) {
+        layer.compositingStrategy = CompositingStrategy.Offscreen
+        val nodeSize = size
+        recordGlassLayer(layer, IntSize(bounds.width, bounds.height)) {
+          // Restores the node's origin and size, which the presentation transform and clips read.
+          inset(
+            left = -bounds.left.toFloat(),
+            top = -bounds.top.toFloat(),
+            right = bounds.right - nodeSize.width,
+            bottom = bounds.bottom - nodeSize.height,
+          ) {
+            drawCompletedLayer(rim, context, params, alpha = 1f, clipOutsetPx = clipOutsetPx)
+          }
         }
+        retainedRimKey = key
       }
-      retainedRimKey = key
     }
     layer.clip = clip
     layer.alpha = alpha
