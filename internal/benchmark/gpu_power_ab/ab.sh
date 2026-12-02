@@ -14,7 +14,8 @@
 #   (temperature <= 300 tenths of a degree), polling every 30 s.
 #   While running, the Google app is disabled and fixed-performance mode is on. On every
 #   exit path, including INT and TERM, fixed-performance is turned off and the Google app
-#   is re-enabled only if it was enabled before the run.
+#   is re-enabled only if it was enabled before the run. A cleanup step that fails logs a WARNING
+#   with the manual adb command to <outdir>/conditions.txt; the exit status is unchanged.
 #   Exit codes: 1 an adb command failed or an invocation did not produce 8 iterations and 8 traces,
 #   2 an APK is missing, 3 keyguard showing, 4 Google app running,
 #   5 instrument failure, 130 INT, 143 TERM.
@@ -44,13 +45,22 @@ log() { echo "$*" | tee -a "$out/conditions.txt"; }
 
 # Empty until recorded: 1 = disabled before the run, 0 = enabled before the run.
 gapp_disabled_before=
+# Try both cleanup steps and log each outcome. A failed step logs the manual recovery command and
+# leaves the exit status alone, so a cleanup warning does not turn a finished run into a failure.
 restore() {
-  adb shell cmd power set-fixed-performance-mode-enabled false || true
-  if [ "$gapp_disabled_before" = 0 ]; then
-    adb shell pm enable $GAPP >/dev/null || true
-    log "restored $(date +%T): fixed-performance off, $GAPP enabled (was enabled before)"
+  if adb shell cmd power set-fixed-performance-mode-enabled false; then
+    log "restored $(date +%T): fixed-performance off"
   else
-    log "restored $(date +%T): fixed-performance off, $GAPP left as is (disabled-before=${gapp_disabled_before:-unrecorded})"
+    log "WARNING $(date +%T): fixed-performance may still be on; run: adb shell cmd power set-fixed-performance-mode-enabled false"
+  fi
+  if [ "$gapp_disabled_before" = 0 ]; then
+    if adb shell pm enable $GAPP >/dev/null; then
+      log "restored $(date +%T): $GAPP enabled (was enabled before)"
+    else
+      log "WARNING $(date +%T): $GAPP may still be disabled; run: adb shell pm enable $GAPP"
+    fi
+  else
+    log "restored $(date +%T): $GAPP left as is (disabled-before=${gapp_disabled_before:-unrecorded})"
   fi
 }
 trap restore EXIT
