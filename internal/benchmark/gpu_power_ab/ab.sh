@@ -45,22 +45,24 @@ log() { echo "$*" | tee -a "$out/conditions.txt"; }
 
 # Empty until recorded: 1 = disabled before the run, 0 = enabled before the run.
 gapp_disabled_before=
+# Logging in cleanup is best effort: a failed conditions.txt write must not stop the adb commands.
+note() { log "$@" || echo "WARNING: could not append to $out/conditions.txt: $*" >&2; }
 # Try both cleanup steps and log each outcome. A failed step logs the manual recovery command and
 # leaves the exit status alone, so a cleanup warning does not turn a finished run into a failure.
 restore() {
   if adb shell cmd power set-fixed-performance-mode-enabled false; then
-    log "restored $(date +%T): fixed-performance off"
+    note "restored $(date +%T): fixed-performance off"
   else
-    log "WARNING $(date +%T): fixed-performance may still be on; run: adb shell cmd power set-fixed-performance-mode-enabled false"
+    note "WARNING $(date +%T): fixed-performance may still be on; run: adb shell cmd power set-fixed-performance-mode-enabled false"
   fi
   if [ "$gapp_disabled_before" = 0 ]; then
     if adb shell pm enable $GAPP >/dev/null; then
-      log "restored $(date +%T): $GAPP enabled (was enabled before)"
+      note "restored $(date +%T): $GAPP enabled (was enabled before)"
     else
-      log "WARNING $(date +%T): $GAPP may still be disabled; run: adb shell pm enable $GAPP"
+      note "WARNING $(date +%T): $GAPP may still be disabled; run: adb shell pm enable $GAPP"
     fi
   else
-    log "restored $(date +%T): $GAPP left as is (disabled-before=${gapp_disabled_before:-unrecorded})"
+    note "restored $(date +%T): $GAPP left as is (disabled-before=${gapp_disabled_before:-unrecorded})"
   fi
 }
 trap restore EXIT
