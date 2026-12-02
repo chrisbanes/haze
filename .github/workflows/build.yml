@@ -275,10 +275,10 @@ jobs:
             haze/build/test-results/desktopWindowTest/**
             haze/build/outputs/desktop-window-tests/**
 
-  # Required check: keep this job name. `always()` turns a failed or cancelled shard into a
-  # failure here rather than a skipped (and therefore passing) check.
+  # Required check: keep this job name. `always()` turns a failed or cancelled shard, or a failed
+  # change-detection job, into a failure here rather than a skipped (and therefore passing) check.
   linux_build:
-    if: always() && needs.changes.result == 'success' && needs.changes.outputs.run_build == 'true' && !contains(github.event.head_commit.message, 'skip ci')
+    if: always() && (needs.changes.result != 'success' || (needs.changes.outputs.run_build == 'true' && !contains(github.event.head_commit.message, 'skip ci')))
     needs:
       - changes
       - linux_build_shards
