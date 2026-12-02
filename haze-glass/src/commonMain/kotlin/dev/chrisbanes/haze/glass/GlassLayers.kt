@@ -41,6 +41,9 @@ internal class GlassLayers {
 
   val groupAlpha = RetainedGlassGroupAlphaLayer()
 
+  /** The merged rim at node resolution, kept between frames where the platform retains layers. */
+  val retainedRim = RetainedGlassGroupAlphaLayer()
+
   var source: GraphicsLayer?
     get() = get(GlassRetainedLayerKind.Source)
     set(value) = set(GlassRetainedLayerKind.Source, value)
@@ -118,7 +121,7 @@ internal class GlassLayers {
   val hasInteractionLighting: Boolean get() = has(GlassRetainedLayerKind.InteractionLighting)
   val hasRim: Boolean get() = has(GlassRetainedLayerKind.Rim)
 
-  val isEmpty: Boolean get() = groupAlpha.layer == null && retained.all { it == null }
+  val isEmpty: Boolean get() = groupAlpha.layer == null && retainedRim.layer == null && retained.all { it == null }
 
   fun ensureSource(graphicsContext: GraphicsContext): GraphicsLayer =
     ensure(GlassRetainedLayerKind.Source, graphicsContext)
@@ -186,6 +189,7 @@ internal class GlassLayers {
   }
 
   fun releaseRim(graphicsContext: GraphicsContext?) {
+    retainedRim.release(graphicsContext)
     release(GlassRetainedLayerKind.Rim, graphicsContext)
   }
 
@@ -231,6 +235,7 @@ internal class GlassLayers {
 
   fun release(graphicsContext: GraphicsContext?) {
     groupAlpha.release(graphicsContext)
+    retainedRim.release(graphicsContext)
     RetainedGlassReleaseOrder.forEach { kind ->
       releaseLayer(get(kind), owners[kind.ordinal] ?: graphicsContext)
     }

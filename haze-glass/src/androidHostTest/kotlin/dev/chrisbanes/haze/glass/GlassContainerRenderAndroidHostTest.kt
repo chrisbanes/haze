@@ -89,10 +89,11 @@ class GlassContainerRenderAndroidHostTest : ScreenshotTest() {
     assertThat((runtime.delegate as RuntimeShaderGlassDelegate).fusedInputKey?.cornerShader?.isContinuous).isEqualTo(continuous)
     assertThat(params.coordinates.scaleFactor).isEqualTo(HazePerformanceMode.Balanced.resolveGlassInputScale())
     assertThat((runtime.delegate as RuntimeShaderGlassDelegate).layers.source?.isReleased).isEqualTo(false)
-    // The directly drawn merged rim is rasterized once and retained between frames.
-    val rim = checkNotNull((runtime.delegate as RuntimeShaderGlassDelegate).layers.rim)
-    assertThat(rim.renderEffect).isNull()
-    assertThat(rim.compositingStrategy).isEqualTo(CompositingStrategy.Offscreen)
+    // The directly drawn merged rim is rasterized at node resolution once and retained between frames.
+    val layers = (runtime.delegate as RuntimeShaderGlassDelegate).layers
+    assertThat(checkNotNull(layers.rim).renderEffect).isNull()
+    assertThat(checkNotNull(layers.rim).compositingStrategy).isEqualTo(CompositingStrategy.Auto)
+    assertThat(checkNotNull(layers.retainedRim.layer).compositingStrategy).isEqualTo(CompositingStrategy.Offscreen)
   }
 
   @Test
