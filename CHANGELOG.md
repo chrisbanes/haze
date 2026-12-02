@@ -12,9 +12,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Merged `hazeGlassContainer` surfaces with circular corners take their refraction and lighting
   direction from the merged shape's exact gradient instead of sampling the shape four times, which
   lowers their GPU cost. Refraction into the bridge between members is slightly sharper.
-- On Android, merged `hazeGlassContainer` surfaces draw their rim into a layer that is kept between
-  frames and redrawn only when the rim changes, which lowers their GPU cost. Each container holds
-  one more layer the size of its bounds.
+- On Android, merged `hazeGlassContainer` surfaces keep their rim in a screen-resolution layer once
+  it stops changing, instead of drawing it again every frame, which lowers their GPU cost. Each
+  merged cluster holds one more layer the size of its on-screen bounds.
 
 ## 2.2.0 <small>2026-12-02</small> { id="2.2.0" }
 
