@@ -69,7 +69,7 @@ class GlassShadersGoldenTest {
       mapOf(
         "fused" to "a9776aa7fd021d3f757b274a9cdf0def06293fe512c499438b0cb44e2ab43587",
         "fused-merged" to "d043ed0113c0e841fed1ada342ed6b31debe19f4eb1a5f7411ec2bf6c6c56cac",
-        "fused-merged-circular-optics" to "78e12e8d9d0fd48889fa49371e5e8af5e846d73a85f3e6bd268e40bcec8707a3",
+        "fused-merged-circular-optics" to "8c8bb8a4d75f5f2528fb98334f6d1e9b693eba490e2bc2de43da8146748c16d8",
         "optical-merged" to "47c93aaeda450cc805a1b1bffde02628e103417daccdcb54d4fd964e425b01be",
         "rim-merged" to "161776dffe3e59b03af307991f4e6c88e15ab1f79860cb0b0738ea2422bff25e",
         "merged-background" to "2e0d41190f67ca6edfdcae389fd0a591f4c7ae487d03c9eb3aa1bb9b1096083d",
@@ -92,12 +92,12 @@ class GlassShadersGoldenTest {
     // were re-recorded when their Fresnel term clamped its dot product (#1916). The merged sources
     // were re-recorded when circular fields took their exact gradient instead of central differences.
     val ADDITIONAL_RECORDED = mapOf(
-      "fused-merged" to "cf6157cb792dedcad96db396b1998d82ba7a80a3148b90a3e9795b3c939eb012",
-      "fused-merged-no-detail" to "223b180768b72ca1b6b0f9f588b4988e6e9a6e93f4ee060a0ef78b496860d610",
-      "optical-merged" to "087713ceda08122f792be3a67ed7efdbfe69ee9db4e9e5a9c21d6e81a8ff5a27",
-      "detail-merged" to "a16cc8bba07fcb6544be6962de0c350b34931b86831339686398d0578e4ad0de",
-      "detail-merged-coverage" to "41b24b27e3b20efdab9aee3e423ceea0b3274360811e0199064f94c4b90f8e46",
-      "rim-merged" to "cdfbedfc2a207dbedb28b6395133a5801e472a37e1f8ab27384039ef643778e0",
+      "fused-merged" to "360e504d9064835400885271b74c3f5aa0cdf38e25a474bcadd86a158c5ef24b",
+      "fused-merged-no-detail" to "9dc9139f10bd5e17624b9c9af4eb4d70d3eeb5d5a10c0070debad2f374250d8b",
+      "optical-merged" to "1a5c697dae2ee6db799838d5084c52019ffa21f49e4570ea4f10b35eda079a03",
+      "detail-merged" to "ed879b05c7a8f499323596f6bc3215b253d2201f5eff37ea96f20d7e41cc0d49",
+      "detail-merged-coverage" to "23aae59fb564209084a4d18a8bc19a9a5ba531638726d40669233b8758d21ccf",
+      "rim-merged" to "2c4a21d595329f64f44e50f620cd4f4a1ba35650224de8f3bf6aecb0417b8318",
       "lighting" to "d956b1c8f406d634b73f8d3db694422582afe99427ae71a354073dcb06e53e24",
       "lighting-merged" to "fb4070698512ad824e538a4b657eb5661e58e853f959f10ee397d83e5e8a06ec",
       "merged-background" to "b55ffc3933f7106cf7cdcc47a50cfd41dc07d2c86e207baa979b0e28255d8ee5",

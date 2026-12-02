@@ -1977,6 +1977,12 @@ ${ifContinuous(continuous, "    uniform float4 memberCornerExponents[4];\n")}   
    * each member's exact rounded-rectangle gradient, folded with the smooth minimum's own shares.
    */
   private const val EXACT_SHAPE_GRADIENT = """
+    // Keeps the larger of result and a corner arc's distance, with that distance's gradient.
+    vec3 withCorner(vec3 result, vec2 p, vec2 center, float radius) {
+      float cornerDistance = length(p - center) - radius;
+      return cornerDistance > result.z ? vec3(safeNormalize(p - center, result.xy), cornerDistance) : result;
+    }
+
     // A member's signed distance (z) and its gradient (xy), following sdRoundedRect.
     vec3 memberSdGradient(vec2 localCoord, vec4 rect, vec4 radii) {
       vec2 p = localCoord - rect.xy;
@@ -1992,25 +1998,11 @@ ${ifContinuous(continuous, "    uniform float4 memberCornerExponents[4];\n")}   
       } else {
         result = e.x > e.y ? vec3(s.x, 0.0, e.x) : vec3(0.0, s.y, e.y);
       }
-      vec2 center = vec2(0.0);
-      float radius = 0.0;
-      if (p.x < radii.x && p.y < radii.x) {
-        center = vec2(radii.x);
-        radius = radii.x;
-      } else if (p.x > size.x - radii.y && p.y < radii.y) {
-        center = vec2(size.x - radii.y, radii.y);
-        radius = radii.y;
-      } else if (p.x > size.x - radii.z && p.y > size.y - radii.z) {
-        center = size - vec2(radii.z);
-        radius = radii.z;
-      } else if (p.x < radii.w && p.y > size.y - radii.w) {
-        center = vec2(radii.w, size.y - radii.w);
-        radius = radii.w;
-      }
-      if (radius > 0.0) {
-        float cornerDistance = length(p - center) - radius;
-        if (cornerDistance > result.z) result = vec3(safeNormalize(p - center, result.xy), cornerDistance);
-      }
+      // Diagonal corner boxes can overlap, so every applicable corner competes, as in sdRoundedRect.
+      if (p.x < radii.x && p.y < radii.x) result = withCorner(result, p, vec2(radii.x), radii.x);
+      if (p.x > size.x - radii.y && p.y < radii.y) result = withCorner(result, p, vec2(size.x - radii.y, radii.y), radii.y);
+      if (p.x > size.x - radii.z && p.y > size.y - radii.z) result = withCorner(result, p, size - vec2(radii.z), radii.z);
+      if (p.x < radii.w && p.y > size.y - radii.w) result = withCorner(result, p, vec2(radii.w, size.y - radii.w), radii.w);
       return result;
     }
 
