@@ -45,7 +45,7 @@ external fun onLoadFinished()
 external fun queryParameter(name: String): String?
 
 private fun sampleEmbedQuery(): Map<String, String> = buildMap {
-  listOf("embed", "sample", "effect", "theme").forEach { name ->
+  listOf("embed", "sample", "effect", "theme", "style").forEach { name ->
     queryParameter(name)?.let { put(name, it) }
   }
 }
@@ -60,7 +60,7 @@ private fun InvalidSampleEmbed() {
         modifier = Modifier.fillMaxSize(),
       ) {
         Text("Invalid sample link")
-        Text("Check the sample and effect query parameters.")
+        Text("Check the sample's query parameters.")
       }
     }
   }

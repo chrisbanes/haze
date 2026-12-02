@@ -20,7 +20,7 @@ import dev.chrisbanes.haze.sample.resolveSampleLaunch
 fun main() {
   // Optionally open one sample at a fixed 16:9 size, for consistent screen recordings. See
   // sample/desktop/build.gradle.kts for the Gradle properties that set these.
-  val query = listOf("embed", "sample", "effect", "theme")
+  val query = listOf("embed", "sample", "effect", "theme", "style")
     .mapNotNull { name -> System.getProperty("haze.$name")?.let { name to it } }
     .toMap()
   val request = resolveSampleLaunch(query, Samples)
