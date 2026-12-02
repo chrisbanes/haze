@@ -453,18 +453,12 @@ jobs:
           distribution: 'zulu'
           java-version: 21
 
+      # deploy runs once per main push, off the PR path. Its own ~1.6 GB of Gradle and Kotlin/Native
+      # entries pushed the Actions cache past 10 GB and evicted mac_build's ~/.konan entry, which
+      # costs every following mac_build about 18 minutes.
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
         with:
-          cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
-          cache-read-only: ${{ github.ref != 'refs/heads/main' && github.ref != 'refs/heads/v1' }}
-          gradle-home-cache-excludes: |
-            caches/build-cache-1
-
-      - name: Cache Kotlin/Native
-        uses: actions/cache@v6
-        with:
-          path: ~/.konan
-          key: konan-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('gradle/libs.versions.toml') }}-${{ github.job }}
+          cache-disabled: true
 
       - name: Deploy to Sonatype
         run: ./gradlew publish --no-configuration-cache
