@@ -24,3 +24,12 @@ internal Glass runtime), follow these conventions:
   property it uses on every draw, because a retained layer keeps what the previous draw set. It
   releases the layer when a draw stops using it and on detach, trim memory (`MODERATE` and above)
   and retained-output clears.
+- Inside `GraphicsLayer.record { }`, `DrawScope.size` is the recording's size, not the node's.
+  `drawScaledContent(offset, scaledSize)` derives its scale from `size`, so replaying a surface
+  that is not pixel-aligned into a layer larger than the node stretches it. Record through
+  `inset(...)` to restore the node's origin and size, as the retained Glass rim does.
+- In Robolectric host tests, `captureRootPixels()` draws on a canvas that is not hardware
+  accelerated. `supportsGlassRimBrush()` is then false on Android, so a capture switches the rim
+  to its `RenderEffect` path and cannot observe directly drawn rim pixels. Robolectric's SDK 35
+  runtime also draws no further frame after a capture; SDK 37 does. Check direct-draw pixels on a
+  device.
