@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+## 2.2.0 <small>2026-12-02</small> { id="2.2.0" }
+
 ### Added
 
 - `GlassDefaults.continuousShape` exposes the default continuous 16 dp shape for clips, borders and
