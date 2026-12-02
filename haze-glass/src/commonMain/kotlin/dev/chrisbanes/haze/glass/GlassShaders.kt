@@ -131,12 +131,12 @@ internal object GlassShaders {
       float opticalDistance =
         opticalDistanceFromSignedDistance(localCoord, outputSd, fieldWeight);
       float heightNorm = surfaceHeightNormFromOpticalDistance(opticalDistance);
-      ${mergedSampleDeclarations(merged)}vec2 displacement = refractionDisplacement(
+      ${mergedSampleDeclarations(merged, continuous)}vec2 displacement = refractionDisplacement(
         localCoord,
         heightNorm,
         edgeRefractionWidth >= 0.0 ? outputDistToEdge : opticalDistance,
         ${if (interactionOptics || merged) "localizedRefractionMultiplier" else "1.0"},
-        fieldWeight${sampleDisplacementArgument(merged)}
+        fieldWeight${sampleDisplacementArgument(merged, continuous)}
       );
       vec2 refractCoord = clampSample(${refractedSample(merged)});
 
@@ -153,7 +153,7 @@ internal object GlassShaders {
         if (fresnelExponent == 0.0) {
           ambient = 1.0 + clampedAmbientResponse;
         } else {
-          vec2 gradient = surfaceLightingGradient(localCoord, outputSd, fieldWeight${if (merged) ", w" else ""});
+          vec2 gradient = surfaceLightingGradient(localCoord, outputSd, fieldWeight${if (merged) ", w" else ""}${sharedGradientArgument(merged, continuous)});
           vec3 shapeNormal = normalize(vec3(-gradient.x, -gradient.y, 1.0));
           vec3 normal = shapeNormal;
           if (contentNormalBlend > 0.0) {
@@ -460,12 +460,12 @@ internal object GlassShaders {
       float opticalDistance =
         opticalDistanceFromSignedDistance(localCoord, sd, fieldWeight);
       float heightNorm = surfaceHeightNormFromOpticalDistance(opticalDistance);
-      ${mergedSampleDeclarations(merged)}vec2 displacement = refractionDisplacement(
+      ${mergedSampleDeclarations(merged, continuous)}vec2 displacement = refractionDisplacement(
         localCoord,
         heightNorm,
         edgeRefractionWidth >= 0.0 ? distToEdge : opticalDistance,
         ${if (interactive || merged) "localizedRefractionMultiplier" else "1.0"},
-        fieldWeight${sampleDisplacementArgument(merged)}
+        fieldWeight${sampleDisplacementArgument(merged, continuous)}
       );
       vec2 refractCoord = clampSample(${refractedSample(merged)});
 
@@ -481,7 +481,7 @@ internal object GlassShaders {
         if (fresnelExponent == 0.0) {
           ambient = 1.0 + clampedAmbientResponse;
         } else {
-          vec2 gradient = surfaceLightingGradient(localCoord, sd, fieldWeight${if (merged) ", w" else ""});
+          vec2 gradient = surfaceLightingGradient(localCoord, sd, fieldWeight${if (merged) ", w" else ""}${sharedGradientArgument(merged, continuous)});
           vec3 shapeNormal = normalize(vec3(-gradient.x, -gradient.y, 1.0));
           vec3 normal = shapeNormal;
           if (contentNormalBlend > 0.0) {
@@ -596,12 +596,12 @@ internal object GlassShaders {
       float opticalDistance =
         opticalDistanceFromSignedDistance(localCoord, outputSd, fieldWeight);
       float heightNorm = surfaceHeightNormFromOpticalDistance(opticalDistance);
-      ${mergedSampleDeclarations(merged, sampling = !coverageOnly)}vec2 displacement = refractionDisplacement(
+      ${mergedSampleDeclarations(merged, continuous, sampling = !coverageOnly)}vec2 displacement = refractionDisplacement(
         localCoord,
         heightNorm,
         edgeRefractionWidth >= 0.0 ? outputDistToEdge : opticalDistance,
         ${if (interactive || merged) "localizedRefractionMultiplier" else "1.0"},
-        fieldWeight${sampleDisplacementArgument(merged)}
+        fieldWeight${sampleDisplacementArgument(merged, continuous)}
       );
       ${if (coverageOnly) "" else "vec2 refractCoord = clampSample(${refractedSample(merged)});"}
       vec2 refractedLocalCoord = localCoord + displacement;
@@ -1026,8 +1026,8 @@ ${if (merged) MERGED_STATIC_SPECULAR else STATIC_SPECULAR}
       return mix(boundary, dome, weight);
     }
 
-    vec2 opticalSurfaceGradient(vec2 p, float weight) {
-      return ${if (merged) "shapeGradient(p)" else "rectOpticalGradient(p, materialSize, cornerRadii, ${ifContinuous(continuous, "cornerExponents, ")}refractionHeight, weight)"};
+${if (sharesFieldGradient(merged, continuous)) SHARED_SHAPE_GRADIENT else ""}    vec2 opticalSurfaceGradient(vec2 p, float weight${sharedGradientArgument(merged, continuous, declaration = true)}) {
+      return ${if (sharesFieldGradient(merged, continuous)) "sharedShapeGradient(p, fieldGradient)" else if (merged) "shapeGradient(p)" else "rectOpticalGradient(p, materialSize, cornerRadii, ${ifContinuous(continuous, "cornerExponents, ")}refractionHeight, weight)"};
     }
 
     float refractionFoldEnvelope(float opticalDistance, float height) {
@@ -1056,9 +1056,9 @@ ${if (merged) MERGED_STATIC_SPECULAR else STATIC_SPECULAR}
     else -> CIRCULAR_EDGE_REFRACTION_GRADIENT
   }}
 
-    ${if (merged) mergedRefractionGradient(continuous) else ""}${evaluateRefraction(merged, continuous)}${standaloneRefraction(merged, overlapping)}    vec2 refractionDisplacement(vec2 p, float heightNorm, float distance, float multiplier, float weight${sampleDisplacementArgument(merged, declaration = true)}) {
+    ${if (merged) mergedRefractionGradient(continuous) else ""}${evaluateRefraction(merged, continuous)}${standaloneRefraction(merged, overlapping)}    vec2 refractionDisplacement(vec2 p, float heightNorm, float distance, float multiplier, float weight${sampleDisplacementArgument(merged, continuous, declaration = true)}) {
       vec2 mergedResult = evaluateRefraction(
-        p, heightNorm, distance, multiplier, weight, materialSize, cornerRadii, ${ifContinuous(continuous, "cornerExponents, ")}refractionHeight, $merged${if (merged) ", w" else ""}
+        p, heightNorm, distance, multiplier, weight, materialSize, cornerRadii, ${ifContinuous(continuous, "cornerExponents, ")}refractionHeight, $merged${if (merged) ", w" else ""}${sharedGradientArgument(merged, continuous)}
       );
       ${if (merged) {
     """
@@ -1081,7 +1081,7 @@ ${ifContinuous(continuous, "        vec4 exponents = memberCornerExponents[i];\n
         float height = surfaceHeightNormFromOpticalDistance(optical);
         vec2 standalone = ${if (overlapping) "evaluateStandaloneRefraction" else "evaluateRefraction"}(
           local, height, edgeRefractionWidth >= 0.0 ? max(-sd, 0.0) : optical,
-          multiplier, field, size, radii, ${ifContinuous(continuous, "exponents, ")}refractionHeight, false${if (overlapping) "" else ", w"}
+          multiplier, field, size, radii, ${ifContinuous(continuous, "exponents, ")}refractionHeight, false${if (overlapping) "" else ", w${sharedGradientArgument(merged, continuous)}"}
         );
         // Sampling reads through the press transform, so it keeps the unpressed displacement.
         sampleDisplacement += shares[i] * (standalone - mergedResult);
@@ -1105,7 +1105,7 @@ ${ifContinuous(continuous, "        vec4 exponents = memberCornerExponents[i];\n
       vec2 size,
       vec4 radii,
       ${ifContinuous(continuous, "vec4 exponents,\n      ")}float height,
-      bool mergedField${if (merged) ",\n      vec4 w" else ""}
+      bool mergedField${if (merged) ",\n      vec4 w" else ""}${sharedGradientArgument(merged, continuous, declaration = true)}
     ) {
       float effectiveRefractionStrength =
         clamp(refractionStrength * refractionMultiplier, 0.0, 1.0);
@@ -1122,7 +1122,7 @@ ${ifContinuous(continuous, "        vec4 exponents = memberCornerExponents[i];\n
         ${if (merged) {
     """vec2 gradient;
         if (mergedField) {
-          gradient = shapeRefractionGradient(localCoord);
+          gradient = ${if (sharesFieldGradient(merged, continuous)) "sharedShapeGradient(localCoord, fieldGradient)" else "shapeRefractionGradient(localCoord)"};
           magnitude *= shapeThicknessWeight(localCoord, gradient);
         } else {
           gradient = edgeRefractionGradient(localCoord, size, radii${ifContinuous(continuous, ", exponents")});
@@ -1139,7 +1139,7 @@ ${ifContinuous(continuous, "        vec4 exponents = memberCornerExponents[i];\n
         foldedRefractionHeightNorm(heightNorm, opticalDistance, height);
       float displacementMagnitude =
         effectiveHeightNorm * effectiveRefractionStrength * refractionScale;
-      vec2 opticalGradient = ${if (merged) "mergedField ? shapeGradient(localCoord) :" else ""}
+      vec2 opticalGradient = ${if (merged) "mergedField ? ${if (sharesFieldGradient(merged, continuous)) "sharedShapeGradient(localCoord, fieldGradient)" else "shapeGradient(localCoord)"} :" else ""}
         rectOpticalGradient(localCoord, size, radii, ${ifContinuous(continuous, "exponents, ")}height, fieldWeight);
       vec2 displacementGradient = opticalGradient;
       if (fieldWeight < 1.0) {
@@ -1165,12 +1165,12 @@ ${ifContinuous(continuous, "        vec4 exponents = memberCornerExponents[i];\n
   // A merged field's height depends only on its distance, so its gradient is the height's slope
   // across one sample step times the field's exact gradient, instead of four field samples.
   private const val MERGED_FIELD_SURFACE_GRADIENT = """
-    vec2 mergedFieldSurfaceGradient(vec2 localCoord, float sd) {
+    vec2 mergedFieldSurfaceGradient(vec2 localCoord, float sd, inout vec3 fieldGradient) {
       float distance = max(-sd, 0.0);
       float lower = max(distance - sampleStep, 0.0);
       float slope = (surfaceHeightFromOpticalDistance(distance + sampleStep) - surfaceHeightFromOpticalDistance(lower)) /
         max(distance + sampleStep - lower, 0.0001);
-      return -slope * shapeGradient(localCoord);
+      return -slope * sharedShapeGradient(localCoord, fieldGradient);
     }
 """
 
@@ -1195,19 +1195,19 @@ ${ifContinuous(continuous, "        vec4 exponents = memberCornerExponents[i];\n
       return vec2(right - left, down - up) * (0.5 / max(sampleStep, 0.0001));
     }
 
-${if (merged && !continuous) MERGED_FIELD_SURFACE_GRADIENT else ""}    vec2 mergedSurfaceLightingGradient(vec2 localCoord, float sd, float fieldWeight) {
+${if (merged && !continuous) MERGED_FIELD_SURFACE_GRADIENT else ""}    vec2 mergedSurfaceLightingGradient(vec2 localCoord, float sd, float fieldWeight${sharedGradientArgument(merged, continuous, declaration = true)}) {
       if (surfaceProfile == 1) {
         float refractionZone = max(refractionHeight, 0.0001);
         float opticalDistance = opticalDistanceFromSignedDistance(localCoord, sd, fieldWeight);
         float t = clamp(opticalDistance / refractionZone, 0.0, 1.0);
         float lightingSlope = 2.0 * (1.0 - smootherstep(t));
-        return opticalSurfaceGradient(localCoord, fieldWeight) * lightingSlope;
+        return opticalSurfaceGradient(localCoord, fieldWeight${sharedGradientArgument(merged, continuous)}) * lightingSlope;
       }${if (continuous) "" else FLAT_INTERIOR_LIGHTING_GRADIENT}
-      return ${if (merged && !continuous) "mergedFieldSurfaceGradient(localCoord, sd)" else "surfaceGradient(localCoord, fieldWeight)"};
+      return ${if (merged && !continuous) "mergedFieldSurfaceGradient(localCoord, sd, fieldGradient)" else "surfaceGradient(localCoord, fieldWeight)"};
     }
 
-    vec2 surfaceLightingGradient(vec2 p, float sd, float weight${if (merged) ", vec4 w" else ""}) {
-      vec2 result = mergedSurfaceLightingGradient(p, sd, weight);
+    vec2 surfaceLightingGradient(vec2 p, float sd, float weight${if (merged) ", vec4 w" else ""}${sharedGradientArgument(merged, continuous, declaration = true)}) {
+      vec2 result = mergedSurfaceLightingGradient(p, sd, weight${sharedGradientArgument(merged, continuous)});
       ${if (merged) {
     """
       if (dot(memberStandaloneWeights, vec4(1.0)) <= 0.0) return result;
@@ -1366,16 +1366,28 @@ ${ifContinuous(continuous, "        vec4 exponents = memberCornerExponents[i];\n
 
   // A merged field samples through each pressed member's press transform (mergedSampleOffset), with
   // the unpressed refraction displacement; coverage keeps the pressed-space displacement.
-  private fun mergedSampleDeclarations(merged: Boolean, sampling: Boolean = true): String = when {
+  private fun mergedSampleDeclarations(merged: Boolean, continuous: Boolean, sampling: Boolean = true): String = when {
     !merged -> ""
     sampling -> "vec2 sampleOffset = mergedSampleOffset(localCoord, w);\n      vec2 sampleDisplacement;\n      "
     else -> "vec2 sampleDisplacement;\n      "
-  }
+  } + if (sharesFieldGradient(merged, continuous)) "vec3 fieldGradient = vec3(0.0);\n      " else ""
 
-  private fun sampleDisplacementArgument(merged: Boolean, declaration: Boolean = false): String = when {
+  private fun sampleDisplacementArgument(merged: Boolean, continuous: Boolean, declaration: Boolean = false): String = when {
     !merged -> ""
     declaration -> ", vec4 w, out vec2 sampleDisplacement"
     else -> ", w, sampleDisplacement"
+  } + sharedGradientArgument(merged, continuous, declaration)
+
+  /**
+   * Circular merged fields compute their exact gradient at most once per fragment: refraction and
+   * lighting read it at the same coordinate, through [SHARED_SHAPE_GRADIENT]'s cache.
+   */
+  private fun sharesFieldGradient(merged: Boolean, continuous: Boolean): Boolean = merged && !continuous
+
+  private fun sharedGradientArgument(merged: Boolean, continuous: Boolean, declaration: Boolean = false): String = when {
+    !sharesFieldGradient(merged, continuous) -> ""
+    declaration -> ", inout vec3 fieldGradient"
+    else -> ", fieldGradient"
   }
 
   private fun sampledDisplacement(merged: Boolean): String = if (merged) "sampleDisplacement" else "displacement"
@@ -1405,10 +1417,22 @@ ${ifContinuous(continuous, "        vec4 exponents = memberCornerExponents[i];\n
 
   // Continuous fields take a central difference over half the refraction width, which also smooths
   // the direction where it turns across a bridge's saddle; circular fields take the exact gradient.
-  private fun mergedRefractionGradient(continuous: Boolean): String = """vec2 shapeRefractionGradient(vec2 localCoord) {
-      return ${if (continuous) "shapeGradientOver(localCoord, max(sampleStep, edgeRefractionWidth * 0.5))" else "shapeGradient(localCoord)"};
+  private fun mergedRefractionGradient(continuous: Boolean): String = if (continuous) {
+    """vec2 shapeRefractionGradient(vec2 localCoord) {
+      return shapeGradientOver(localCoord, max(sampleStep, edgeRefractionWidth * 0.5));
     }
 """ + MERGED_THICKNESS_WEIGHT
+  } else {
+    MERGED_THICKNESS_WEIGHT
+  }
+
+  // z marks a computed gradient; refraction and lighting both read the field's at localCoord.
+  private const val SHARED_SHAPE_GRADIENT = """    vec2 sharedShapeGradient(vec2 localCoord, inout vec3 fieldGradient) {
+      if (fieldGradient.z == 0.0) fieldGradient = vec3(shapeGradient(localCoord), 1.0);
+      return fieldGradient.xy;
+    }
+
+"""
 
   private const val MERGED_THICKNESS_WEIGHT = """
     // 1 where the glass is at least a refraction width deep along the inward normal, falling to 0

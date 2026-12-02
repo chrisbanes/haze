@@ -12,7 +12,8 @@ import kotlin.test.Test
  * Pins the circular shader sources, which must stay identical to those before continuous corners,
  * apart from the rim sources, which gained the rim highlight and edge outline afterwards, the
  * fused and optical sources, which skip the flat interior lighting gradient (#1766), and the
- * merged sources, whose field skips far members (#1766) and takes its exact gradient. The fused
+ * merged sources, whose field skips far members (#1766) and takes its exact gradient once per
+ * fragment. The fused
  * and optical sources were re-recorded when their Fresnel term clamped its dot product (#1916).
  * Pixel and profile regressions cover their rendering behavior.
  */
@@ -64,12 +65,12 @@ class GlassShadersGoldenTest {
     // Recorded from cac1ddea5, before overlapping corners changed the continuous programs. The fused
     // and optical sources were re-recorded when their Fresnel term clamped its dot product (#1916).
     // The circular-optics source, built from the circular one, was re-recorded when circular fields
-    // took their exact gradient.
+    // took their exact gradient, and again when refraction and lighting shared it.
     assertThat(sources.mapValues { (_, source) -> source.sha256() }).isEqualTo(
       mapOf(
         "fused" to "a9776aa7fd021d3f757b274a9cdf0def06293fe512c499438b0cb44e2ab43587",
         "fused-merged" to "d043ed0113c0e841fed1ada342ed6b31debe19f4eb1a5f7411ec2bf6c6c56cac",
-        "fused-merged-circular-optics" to "8c8bb8a4d75f5f2528fb98334f6d1e9b693eba490e2bc2de43da8146748c16d8",
+        "fused-merged-circular-optics" to "732cecdb95e08e42d71e093475e1de661ffae8a319bff2ba086897ca0e8056aa",
         "optical-merged" to "47c93aaeda450cc805a1b1bffde02628e103417daccdcb54d4fd964e425b01be",
         "rim-merged" to "161776dffe3e59b03af307991f4e6c88e15ab1f79860cb0b0738ea2422bff25e",
         "merged-background" to "2e0d41190f67ca6edfdcae389fd0a591f4c7ae487d03c9eb3aa1bb9b1096083d",
@@ -90,13 +91,14 @@ class GlassShadersGoldenTest {
     // when its straight outlines gained centered outer-edge coverage. Both rim sources were
     // re-recorded when the outline gained topAndBottomStrength (#1755). The fused and optical sources
     // were re-recorded when their Fresnel term clamped its dot product (#1916). The merged sources
-    // were re-recorded when circular fields took their exact gradient instead of central differences.
+    // were re-recorded when circular fields took their exact gradient instead of central differences,
+    // and again when refraction and lighting shared it.
     val ADDITIONAL_RECORDED = mapOf(
-      "fused-merged" to "360e504d9064835400885271b74c3f5aa0cdf38e25a474bcadd86a158c5ef24b",
-      "fused-merged-no-detail" to "9dc9139f10bd5e17624b9c9af4eb4d70d3eeb5d5a10c0070debad2f374250d8b",
-      "optical-merged" to "1a5c697dae2ee6db799838d5084c52019ffa21f49e4570ea4f10b35eda079a03",
-      "detail-merged" to "ed879b05c7a8f499323596f6bc3215b253d2201f5eff37ea96f20d7e41cc0d49",
-      "detail-merged-coverage" to "23aae59fb564209084a4d18a8bc19a9a5ba531638726d40669233b8758d21ccf",
+      "fused-merged" to "c2a43531813234f3235ae4bb0912db503699e259ee415c6a154df1084d41e50f",
+      "fused-merged-no-detail" to "664fc0a4eca36a0f568c0dab25179b32ea3a5136966a9308543908106b933e4a",
+      "optical-merged" to "76cd2d25417f926632f54f6f1987e7dadd536ca600d73f3e2ed0574c819c1949",
+      "detail-merged" to "24357150a5a474ea299b88cdb9f211ada054060a013a670c2e36bcc9a9832199",
+      "detail-merged-coverage" to "983d0f3facc7e0422dbfa7b24b615007da473884753508f9361534e6eeb15fa4",
       "rim-merged" to "2c4a21d595329f64f44e50f620cd4f4a1ba35650224de8f3bf6aecb0417b8318",
       "lighting" to "d956b1c8f406d634b73f8d3db694422582afe99427ae71a354073dcb06e53e24",
       "lighting-merged" to "fb4070698512ad824e538a4b657eb5661e58e853f959f10ee397d83e5e8a06ec",
