@@ -890,7 +890,7 @@ delegate. It counts UI-thread recording, not rendered frames: with source input,
 re-renders retained Glass layers on the RenderThread, so use `graphicsLayerDrawCount` for per-frame
 layer rendering. The no-Glass control intentionally omits that metric.
 
-Glass rows also report GPU cost, which CPU frame timing cannot see:
+Glass profiling, gallery and feed rows also report GPU cost, which CPU frame timing cannot see:
 
 - `gpuCompletionWaitSumMs` and `gpuCompletionWaitCount` cover the `waitForever` section on HWUI's
   `GPU completion` thread, one per frame. Divide the sum by the count for the GPU wait per frame.

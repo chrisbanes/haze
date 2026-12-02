@@ -133,7 +133,7 @@ class GlassFeedBenchmark {
             mode = TraceSectionMetric.Mode.Count,
             label = "graphicsLayerDraw",
           ),
-        ),
+        ) + gpuMetrics(),
         compilationMode = CompilationMode.Full(),
         startupMode = StartupMode.WARM,
         iterations = BENCHMARK_ITERATIONS,

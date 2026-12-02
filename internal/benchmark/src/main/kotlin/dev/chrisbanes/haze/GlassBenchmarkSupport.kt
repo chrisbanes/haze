@@ -97,7 +97,7 @@ private fun glassMemoryMetric() = MemoryUsageMetric(
  * newer). Shader work shows here; a faster GPU clock can hide it from frame timing.
  */
 @OptIn(ExperimentalMetricApi::class)
-private fun gpuMetrics(): List<Metric> = buildList {
+internal fun gpuMetrics(): List<Metric> = buildList {
   // Sum also reports the section count.
   add(TraceSectionMetric(sectionName = GPU_COMPLETION_WAIT_SECTION, mode = TraceSectionMetric.Mode.Sum, label = "gpuCompletionWait"))
   if (PowerMetric.deviceSupportsHighPrecisionTracking()) {
