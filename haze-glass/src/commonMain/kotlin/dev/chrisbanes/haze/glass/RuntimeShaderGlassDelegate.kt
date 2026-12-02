@@ -151,7 +151,6 @@ internal class RuntimeShaderGlassDelegate(
   private var retainedRimLayer: GraphicsLayer? = null
   private var previousRimKey: RetainedRimKey? = null
   private var presentedRimFollowUpPending = false
-  private var presentedRimFollowUps = 0
   internal val layers = GlassLayers()
   private var graphicsContext: GraphicsContext? = null
   private var preparedRender: GlassPreparedRender? = null
@@ -965,10 +964,9 @@ internal class RuntimeShaderGlassDelegate(
     if (!fits || (!recorded && !settled)) {
       drawCompletedLayer(rim, context, params, alpha = alpha, clipOutsetPx = clipOutsetPx)
       // An invalidation during this draw would be cleared when its recording ends, so ask after it.
-      // A placement that keeps changing without other frames gets a few follow-ups, not endless ones.
-      if (fits && !presentedRimFollowUpPending && presentedRimFollowUps < MAX_PRESENTED_RIM_FOLLOW_UPS) {
+      // The follow-up repeats this placement unless something else moves it again.
+      if (fits && !presentedRimFollowUpPending) {
         presentedRimFollowUpPending = true
-        presentedRimFollowUps++
         context.coroutineScope.launch {
           presentedRimFollowUpPending = false
           context.invalidateDraw()
@@ -993,7 +991,6 @@ internal class RuntimeShaderGlassDelegate(
         }
         retainedRimKey = key
         retainedRimLayer = layer
-        presentedRimFollowUps = 0
       }
     }
     layer.clip = clip
@@ -1176,7 +1173,6 @@ internal class RuntimeShaderGlassDelegate(
     retainedRimLayer = null
     previousRimKey = null
     presentedRimFollowUpPending = false
-    presentedRimFollowUps = 0
   }
 
   override fun release() {
@@ -2654,8 +2650,6 @@ internal expect val supportsFusedGlassRenderEffect: Boolean
 
 /** Whether an offscreen [GraphicsLayer] keeps its pixels between frames until it is re-recorded. */
 internal expect val retainsOffscreenGlassLayers: Boolean
-
-private const val MAX_PRESENTED_RIM_FOLLOW_UPS = 2
 
 /** What a retained rim recording depends on besides the rim's own recording. */
 private data class RetainedRimKey(

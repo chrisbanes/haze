@@ -28,6 +28,7 @@ import assertk.assertions.isEqualTo
 import assertk.assertions.isGreaterThan
 import assertk.assertions.isLessThan
 import assertk.assertions.isNull
+import assertk.assertions.isTrue
 import dev.chrisbanes.haze.HazeEffectFactory
 import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.HazeLogger
@@ -58,6 +59,40 @@ class GlassContainerRenderAndroidHostTest : ScreenshotTest() {
   @Test
   @Config(sdk = [37])
   fun sdk37_continuousClusterUsesOneRuntimeAndRetainsBridge() = assertCluster(continuous = true)
+
+  // A smaller plan releases the larger presented rim instead of holding it until the rim settles.
+  @Test
+  @Config(sdk = [37])
+  fun sdk37_shrinkingCluster_releasesLargerPresentedRim() = runScreenshotTest(size = Size(360f, 240f)) {
+    val state = HazeState()
+    val effects = List(2) { GlassRuntimeEffect() }
+    val memberHeight = mutableStateOf(80.dp)
+    setContent {
+      Box(Modifier.size(360.dp, 240.dp).testTag("root").background(Color.White)) {
+        Box(Modifier.size(360.dp, 240.dp).hazeSource(state).background(Color.White))
+        Box(Modifier.size(360.dp, 240.dp).hazeGlassContainer(40.dp)) {
+          effects.forEachIndexed { index, effect ->
+            Box(
+              Modifier.offset((40 + index * 110).dp, 60.dp).size(100.dp, memberHeight.value)
+                .hazeGlass(HazeEffectFactory { effect }, HazeInput.Sources(state), style(Color.Green), HazePerformanceMode.Balanced, true, null),
+            )
+          }
+        }
+      }
+    }
+    waitForIdle()
+    val owner = checkNotNull(effects.first().memberBindingForTest?.node?.container)
+    val delegate = owner.renderer.runtimeSurfaces.single().delegate as RuntimeShaderGlassDelegate
+    val large = checkNotNull(delegate.layers.presentedRim)
+    assertThat(large.compositingStrategy).isEqualTo(CompositingStrategy.Offscreen)
+
+    memberHeight.value = 40.dp
+    waitForIdle()
+
+    assertThat(large.isReleased).isTrue()
+    val small = checkNotNull(delegate.layers.presentedRim)
+    assertThat(small.size.height).isLessThan(large.size.height)
+  }
 
   private fun assertCluster(continuous: Boolean = false) = runScreenshotTest(size = Size(360f, 240f)) {
     val state = HazeState()
