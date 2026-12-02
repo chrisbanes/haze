@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+### Changed
+
+- Merged `hazeGlassContainer` surfaces with circular corners take their refraction and lighting
+  direction from the merged shape's exact gradient instead of sampling the shape four times, which
+  lowers their GPU cost. Refraction into the bridge between members is slightly sharper.
+
 ## 2.2.0 <small>2026-12-02</small> { id="2.2.0" }
 
 ### Added

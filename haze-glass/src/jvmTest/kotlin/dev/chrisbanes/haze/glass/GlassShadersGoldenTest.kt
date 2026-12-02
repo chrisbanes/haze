@@ -12,8 +12,8 @@ import kotlin.test.Test
  * Pins the circular shader sources, which must stay identical to those before continuous corners,
  * apart from the rim sources, which gained the rim highlight and edge outline afterwards, the
  * fused and optical sources, which skip the flat interior lighting gradient (#1766), and the
- * merged sources, whose field skips far members (#1766). The fused and optical sources were
- * re-recorded when their Fresnel term clamped its dot product (#1916).
+ * merged sources, whose field skips far members (#1766) and takes its exact gradient. The fused
+ * and optical sources were re-recorded when their Fresnel term clamped its dot product (#1916).
  * Pixel and profile regressions cover their rendering behavior.
  */
 class GlassShadersGoldenTest {
@@ -63,11 +63,13 @@ class GlassShadersGoldenTest {
     )
     // Recorded from cac1ddea5, before overlapping corners changed the continuous programs. The fused
     // and optical sources were re-recorded when their Fresnel term clamped its dot product (#1916).
+    // The circular-optics source, built from the circular one, was re-recorded when circular fields
+    // took their exact gradient.
     assertThat(sources.mapValues { (_, source) -> source.sha256() }).isEqualTo(
       mapOf(
         "fused" to "a9776aa7fd021d3f757b274a9cdf0def06293fe512c499438b0cb44e2ab43587",
         "fused-merged" to "d043ed0113c0e841fed1ada342ed6b31debe19f4eb1a5f7411ec2bf6c6c56cac",
-        "fused-merged-circular-optics" to "d4e9b05ad255bc7dea6e453ce87f7e8679c0773042dd7e43c80f85746a5e8ab8",
+        "fused-merged-circular-optics" to "78e12e8d9d0fd48889fa49371e5e8af5e846d73a85f3e6bd268e40bcec8707a3",
         "optical-merged" to "47c93aaeda450cc805a1b1bffde02628e103417daccdcb54d4fd964e425b01be",
         "rim-merged" to "161776dffe3e59b03af307991f4e6c88e15ab1f79860cb0b0738ea2422bff25e",
         "merged-background" to "2e0d41190f67ca6edfdcae389fd0a591f4c7ae487d03c9eb3aa1bb9b1096083d",
@@ -87,14 +89,15 @@ class GlassShadersGoldenTest {
     // when they gained node-bound edge coverage (#1798), and the standalone rim was re-recorded
     // when its straight outlines gained centered outer-edge coverage. Both rim sources were
     // re-recorded when the outline gained topAndBottomStrength (#1755). The fused and optical sources
-    // were re-recorded when their Fresnel term clamped its dot product (#1916).
+    // were re-recorded when their Fresnel term clamped its dot product (#1916). The merged sources
+    // were re-recorded when circular fields took their exact gradient instead of central differences.
     val ADDITIONAL_RECORDED = mapOf(
-      "fused-merged" to "e49200ea52330a1f1ddb502e918f2f5031e7cf707b8fd1ec207d4bf2783005d7",
-      "fused-merged-no-detail" to "4cb50af7436e5a6a16d2b81293dd5bae2140262ecc41f465e979c1232a861672",
-      "optical-merged" to "fda1424e43135ce8b97ff334c6b885f4e1385b782148af851ea940df3908b528",
-      "detail-merged" to "cfb63dc5bbe3775548bab65eb082dc2f3b2eee3e3e254503e135a006f43a6c44",
-      "detail-merged-coverage" to "df2ab0fda95fe2d1e0347d97941959237d6918d7b3a12de9c939f22d7962bf02",
-      "rim-merged" to "66a4af06befb4dde704b650627ce539d463c50ff9c51a08612216c08df6e652c",
+      "fused-merged" to "cf6157cb792dedcad96db396b1998d82ba7a80a3148b90a3e9795b3c939eb012",
+      "fused-merged-no-detail" to "223b180768b72ca1b6b0f9f588b4988e6e9a6e93f4ee060a0ef78b496860d610",
+      "optical-merged" to "087713ceda08122f792be3a67ed7efdbfe69ee9db4e9e5a9c21d6e81a8ff5a27",
+      "detail-merged" to "a16cc8bba07fcb6544be6962de0c350b34931b86831339686398d0578e4ad0de",
+      "detail-merged-coverage" to "41b24b27e3b20efdab9aee3e423ceea0b3274360811e0199064f94c4b90f8e46",
+      "rim-merged" to "cdfbedfc2a207dbedb28b6395133a5801e472a37e1f8ab27384039ef643778e0",
       "lighting" to "d956b1c8f406d634b73f8d3db694422582afe99427ae71a354073dcb06e53e24",
       "lighting-merged" to "fb4070698512ad824e538a4b657eb5661e58e853f959f10ee397d83e5e8a06ec",
       "merged-background" to "b55ffc3933f7106cf7cdcc47a50cfd41dc07d2c86e207baa979b0e28255d8ee5",
