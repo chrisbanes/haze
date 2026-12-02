@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.inset
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.layer.CompositingStrategy
 import androidx.compose.ui.graphics.layer.GraphicsLayer
@@ -939,8 +940,15 @@ internal class RuntimeShaderGlassDelegate(
     val bounds = retainedRimBounds(params, context, clip)
     if (key != retainedRimKey) {
       layer.compositingStrategy = CompositingStrategy.Offscreen
+      val nodeSize = size
       recordGlassLayer(layer, IntSize(bounds.width, bounds.height)) {
-        translate(Offset(-bounds.left.toFloat(), -bounds.top.toFloat())) {
+        // Restores the node's origin and size, which the presentation transform and clips read.
+        inset(
+          left = -bounds.left.toFloat(),
+          top = -bounds.top.toFloat(),
+          right = bounds.right - nodeSize.width,
+          bottom = bounds.bottom - nodeSize.height,
+        ) {
           drawCompletedLayer(rim, context, params, alpha = 1f, clipOutsetPx = clipOutsetPx)
         }
       }
