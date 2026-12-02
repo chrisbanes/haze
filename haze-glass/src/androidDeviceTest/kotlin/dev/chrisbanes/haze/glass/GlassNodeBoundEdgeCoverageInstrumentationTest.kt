@@ -26,16 +26,20 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.test.filters.SdkSuppress
 import assertk.assertThat
 import assertk.assertions.isGreaterThan
 import assertk.assertions.isLessThan
+import assertk.assertions.isNotEmpty
 import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.HazePerformanceMode
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import kotlin.math.abs
 import kotlin.math.ceil
+import kotlin.math.roundToInt
 import org.junit.Rule
 import org.junit.Test
 
@@ -125,6 +129,25 @@ class GlassNodeBoundEdgeCoverageInstrumentationTest {
       composeTestRule.waitForIdle()
       return composeTestRule.onNodeWithTag("glass").captureToImage().toPixelMap()
     }
+    // Tappable system bars, such as 3-button navigation, draw their contrast scrim inside the
+    // window, so a capture shows the scrim instead of the bar's pixels there. Gesture navigation's
+    // handle area draws no scrim, so it stays tested.
+    composeTestRule.waitForIdle()
+    val nodeBounds = composeTestRule.onNodeWithTag("glass").fetchSemanticsNode().boundsInWindow
+    val (windowSize, bars) = composeTestRule.runOnIdle {
+      val decorView = composeTestRule.activity.window.decorView
+      val insets = ViewCompat.getRootWindowInsets(decorView)!!.getInsets(WindowInsetsCompat.Type.tappableElement())
+      (decorView.width to decorView.height) to insets
+    }
+
+    // One extra pixel per bar absorbs rounding between the node bounds and the captured rectangle.
+    fun Int.withMargin() = if (this > 0) this + 1 else 0
+    fun underSystemBar(x: Int, y: Int): Boolean {
+      val windowX = nodeBounds.left.roundToInt() + x
+      val windowY = nodeBounds.top.roundToInt() + y
+      return windowX < bars.left.withMargin() || windowX >= windowSize.first - bars.right.withMargin() ||
+        windowY < bars.top.withMargin() || windowY >= windowSize.second - bars.bottom.withMargin()
+    }
     // A continuous corner eases into its edges beyond its radius, by continuousCornerExtent.
     val cornerBox = ceil(with(composeTestRule.density) { (CORNER * 1.6f).toPx() }).toInt()
     for (continuous in listOf(false, true)) {
@@ -134,10 +157,12 @@ class GlassNodeBoundEdgeCoverageInstrumentationTest {
           // A fully covered edge cannot depend on what lies beneath the bar.
           val overMagenta = capture(Configuration(continuous, outlined, softness, Color.Magenta))
           val overGreen = capture(Configuration(continuous, outlined, softness, Color.Green))
-          val variant = "mode=$performanceMode expand=$expandLayerBounds continuous=$continuous outlined=$outlined softness=$softness"
+          val variant = "mode=$performanceMode expand=$expandLayerBounds continuous=$continuous outlined=$outlined softness=$softness bars=$bars"
+          val edgePixels = overMagenta.nodeBoundEdgePixels(cornerBox).filterNot { (x, y) -> underSystemBar(x, y) }
+          assertThat(edgePixels, "$variant edge pixels outside system bars").isNotEmpty()
           fun shown(x: Int, y: Int) =
             abs(overMagenta[x, y].red - overGreen[x, y].red) + abs(overMagenta[x, y].green - overGreen[x, y].green)
-          for ((x, y) in overMagenta.nodeBoundEdgePixels(cornerBox)) {
+          for ((x, y) in edgePixels) {
             assertThat(shown(x, y), "$variant underlay shows at ($x, $y): ${overMagenta[x, y]} vs ${overGreen[x, y]}")
               .isLessThan(4f / 255f)
           }
@@ -147,7 +172,7 @@ class GlassNodeBoundEdgeCoverageInstrumentationTest {
           if (bare == null) {
             withoutOutline = overMagenta
           } else {
-            for ((x, y) in overMagenta.nodeBoundEdgePixels(cornerBox)) {
+            for ((x, y) in edgePixels) {
               val tint = abs(overMagenta[x, y].red - bare[x, y].red) +
                 abs(overMagenta[x, y].green - bare[x, y].green) +
                 abs(overMagenta[x, y].blue - bare[x, y].blue)
@@ -155,14 +180,18 @@ class GlassNodeBoundEdgeCoverageInstrumentationTest {
                 .isLessThan(4f / 255f)
             }
           }
-          // Coverage only falls from the bottom edge into its corner, where the underlay shows.
-          var previous = 0f
-          for (x in overMagenta.width / 2 downTo 0) {
-            val current = shown(x, overMagenta.height - 1)
-            assertThat(current, "$variant coverage rises again at ($x, ${overMagenta.height - 1})").isGreaterThan(previous - 2f / 255f)
-            previous = maxOf(previous, current)
+          // Coverage only falls from the top and bottom edges into their corners, where the underlay shows.
+          val rows = listOf(0, overMagenta.height - 1).filter { y -> (0..overMagenta.width / 2).none { x -> underSystemBar(x, y) } }
+          assertThat(rows, "$variant edge rows outside system bars").isNotEmpty()
+          for (y in rows) {
+            var previous = 0f
+            for (x in overMagenta.width / 2 downTo 0) {
+              val current = shown(x, y)
+              assertThat(current, "$variant coverage rises again at ($x, $y)").isGreaterThan(previous - 2f / 255f)
+              previous = maxOf(previous, current)
+            }
+            assertThat(previous, "$variant the corner beyond the arc at row $y shows the underlay").isGreaterThan(1.9f)
           }
-          assertThat(previous, "$variant the corner beyond the arc shows the underlay").isGreaterThan(1.9f)
         }
       }
     }
