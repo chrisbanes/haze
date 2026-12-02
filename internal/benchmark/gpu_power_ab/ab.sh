@@ -15,8 +15,8 @@
 #   While running, the Google app is disabled and fixed-performance mode is on. On every
 #   exit path, including INT and TERM, fixed-performance is turned off and the Google app
 #   is re-enabled only if it was enabled before the run.
-#   Exit codes: 3 keyguard showing, 4 Google app running, 5 instrument failure,
-#   130 INT, 143 TERM.
+#   Exit codes: 2 an APK is missing, 3 keyguard showing, 4 Google app running,
+#   5 instrument failure, 130 INT, 143 TERM.
 # Resumable: invocations whose <outdir>/<label>/<method> directory exists are skipped, so
 #   rerun with the same arguments after a failure.
 set -euo pipefail
