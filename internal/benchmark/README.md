@@ -890,6 +890,21 @@ delegate. It counts UI-thread recording, not rendered frames: with source input,
 re-renders retained Glass layers on the RenderThread, so use `graphicsLayerDrawCount` for per-frame
 layer rendering. The no-Glass control intentionally omits that metric.
 
+Glass profiling, gallery and feed rows also report GPU cost, which CPU frame timing cannot see:
+
+- `gpuCompletionWaitSumMs` and `gpuCompletionWaitCount` cover the `waitForever` section on HWUI's
+  `GPU completion` thread, one per frame. Divide the sum by the count for the GPU wait per frame.
+- `powerComponentGpuUw` and `powerComponentGpuL2Uw` give the average power of the GPU and GPU L2
+  rails over the measured block, on devices with power rails (Pixel 6 and newer). Despite the `Uw`
+  suffix, AndroidX reports these values in milliwatts. `powerTotalUw` and `powerUnselectedUw` add
+  the remaining rails.
+
+Compare GPU power only between invocations in one session, with fixed-performance mode on. The
+GPU governor raises the clock for heavier shaders, so extra shader work can show up as power and
+GPU wait while CPU frame timing and `frameOverrunMs` stay unchanged. On a Pixel 8a (Android 17
+DP11, 60 Hz), a two-member Glass container drew about 100 mW against 43 mW for the same two members
+drawn independently, with similar CPU frame duration (P50 2.8 ms against 2.6 ms).
+
 Open representative traces in Android Studio or Perfetto. Application markers describe CPU-side
 preparation, recording, and submission; they do not directly measure GPU shader duration. Inspect
 system frame-timeline and GPU data when attributing GPU cost.
