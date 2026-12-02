@@ -13,8 +13,8 @@ import kotlin.test.Test
  * apart from the rim sources, which gained the rim highlight and edge outline afterwards, the
  * fused and optical sources, which skip the flat interior lighting gradient (#1766), and the
  * merged sources, whose field skips far members (#1766) and takes its exact gradient once per
- * fragment. The fused
- * and optical sources were re-recorded when their Fresnel term clamped its dot product (#1916).
+ * fragment. The fused and optical sources were re-recorded when their Fresnel term clamped its dot
+ * product (#1916).
  * Pixel and profile regressions cover their rendering behavior.
  */
 class GlassShadersGoldenTest {

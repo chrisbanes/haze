@@ -76,8 +76,19 @@ class GlassShaderShortcutExactnessTest {
   }
 
   @Test
-  fun sharedFieldGradient_mergedCircular_matchesRecomputation() {
-    val scene = scene(RoundedCornerShape(RADIUS.dp), merged = true)
+  fun sharedFieldGradient_mergedCircular_matchesRecomputation() =
+    assertSharedFieldGradientIsExact()
+
+  // Surface refraction reads the gradient through its optical branch, and Squircle lighting through
+  // opticalSurfaceGradient.
+  @Test
+  fun sharedFieldGradient_mergedCircularSurfaceProfiles_matchesRecomputation() = assertSharedFieldGradientIsExact {
+    optics { copy(refractionProfile = RefractionProfile.Surface) }
+    surfaceProfile(SurfaceProfile.Squircle)
+  }
+
+  private fun assertSharedFieldGradientIsExact(style: GlassStyleScope.() -> Unit = {}) {
+    val scene = scene(RoundedCornerShape(RADIUS.dp), merged = true, style)
     val source = scene.source()
     // Recomputes the gradient on every read, as before refraction and lighting shared it.
     val neverShares = source.replace(SHARED_GRADIENT_TEST, "if (true)")
@@ -125,8 +136,13 @@ class GlassShaderShortcutExactnessTest {
     }
   }
 
-  private fun scene(shape: RoundedCornerShape, merged: Boolean): Scene {
-    val effect = GlassRuntimeEffect().apply { style = GlassStyle { shape(shape) } }
+  private fun scene(shape: RoundedCornerShape, merged: Boolean, style: GlassStyleScope.() -> Unit = {}): Scene {
+    val effect = GlassRuntimeEffect().apply {
+      this.style = GlassStyle {
+        shape(shape)
+        style()
+      }
+    }
     val density = Density(1f)
     val resolved = resolveGlassStyle(effect, SCENE_SIZE, density, LayoutDirection.Ltr)
     val key = buildGlassRenderParams(resolved, GlassCoordinates(SCENE_SIZE, Offset.Zero, SCENE_SIZE, 1f))
