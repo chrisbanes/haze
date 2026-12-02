@@ -1,6 +1,7 @@
 """Picks the targeted Gradle checks for the current branch and runs them. See preflight.sh."""
 
 import re
+import shlex
 import subprocess
 import sys
 import time
@@ -205,22 +206,33 @@ def changed_paths():
 
 def main(argv):
     dry_run = "--dry-run" in argv
-    unknown = [a for a in argv if a != "--dry-run"]
+    print_commands = "--print-commands" in argv
+    unknown = [a for a in argv if a not in ("--dry-run", "--print-commands")]
     if unknown:
-        print(f"usage: scripts/preflight.sh [--dry-run]\nunknown arguments: {' '.join(unknown)}", file=sys.stderr)
+        print(
+            f"usage: scripts/preflight.sh [--dry-run | --print-commands]\nunknown arguments: {' '.join(unknown)}",
+            file=sys.stderr,
+        )
         return 2
 
     paths, base = changed_paths()
-    print(f"preflight: {len(paths)} changed path(s) since {base[:12]} (merge-base with origin/main)")
+    if not print_commands:
+        print(f"preflight: {len(paths)} changed path(s) since {base[:12]} (merge-base with origin/main)")
     if not paths:
-        print("No changes.")
+        if not print_commands:
+            print("No changes.")
         return 0
     runs, python_dirs, notes = plan(paths)
-    for note in notes:
-        print(f"note: {note}")
+    if not print_commands:
+        for note in notes:
+            print(f"note: {note}")
 
     commands = [["python3", "-m", "unittest", "discover", "-s", d, "-p", "test_*.py"] for d in python_dirs]
     commands += [["./gradlew", *tasks, *GRADLE_FLAGS] for tasks in runs]
+    if print_commands:
+        for command in commands:
+            print(shlex.join(command))
+        return 0
     for command in commands:
         print("$ " + " ".join(command), flush=True)
         if dry_run:
