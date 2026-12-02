@@ -9,7 +9,8 @@ ROOT = Path(__file__).resolve().parent.parent
 
 class PreflightPlanTest(unittest.TestCase):
     def plan(self, *paths):
-        return preflight.plan(list(paths))
+        runs, python_dirs, notes = preflight.plan(list(paths))
+        return [task for run in runs for task in run], python_dirs, notes
 
     def test_docs_only_runs_nothing(self):
         tasks, python_dirs, notes = self.plan("README.md", "docs/performance.md", "haze/README.md")
@@ -57,15 +58,29 @@ class PreflightPlanTest(unittest.TestCase):
             "some-new-dir/Foo.kt",
         ):
             with self.subTest(path=path):
-                tasks, _, notes = self.plan(path, "haze-blur/src/commonMain/kotlin/Foo.kt")
-                self.assertEqual(tasks, preflight.FULL_TASKS)
+                runs, _, notes = preflight.plan([path, "haze-blur/src/commonMain/kotlin/Foo.kt"])
+                self.assertEqual(runs, preflight.FULL_RUNS)
                 self.assertIn(path, notes[0])
 
-    def test_full_tasks_match_ci_checks_shard(self):
+    def test_full_runs_match_ci_linux_jobs(self):
         workflow = (ROOT / ".github/workflows/build.yml").read_text()
-        match = re.search(r"- shard: checks\n.*?tasks: >-\n(.*?)\n\s+- shard:", workflow, re.S)
-        ci_tasks = [line.split("#")[0] for line in match.group(1).splitlines()]
-        self.assertEqual(" ".join(" ".join(ci_tasks).split()), " ".join(preflight.FULL_TASKS))
+        shards = workflow.split("linux_build_shards:", 1)[1].split("runs-on:", 1)[0]
+        ci_runs = [
+            (block or inline).split()
+            for block, inline in re.findall(r"tasks: (?:>-\n((?:[ ]{14}\S.*\n)+)|(\S.*)\n)", shards)
+        ]
+        self.assertEqual(ci_runs, preflight.FULL_RUNS[:-1])
+        self.assertIn("./gradlew " + " ".join(preflight.FULL_RUNS[-1]), workflow)
+
+    def test_deleted_module_with_device_tests_falls_back(self):
+        runs, _, _ = preflight.plan(["removed-module/src/androidDeviceTest/kotlin/FooTest.kt"])
+        self.assertEqual(runs, preflight.FULL_RUNS)
+
+    def test_haze_change_notes_desktop_window_tests(self):
+        _, _, notes = self.plan("haze/src/jvmTest/kotlin/dev/chrisbanes/haze/HazeDesktopWindowRenderingTest.kt")
+        self.assertIn(preflight.DESKTOP_WINDOW_NOTE, notes)
+        _, _, notes = self.plan("haze-blur/src/androidMain/kotlin/Foo.kt")
+        self.assertNotIn(preflight.DESKTOP_WINDOW_NOTE, notes)
 
     def test_python_changes_run_their_suites(self):
         tasks, python_dirs, _ = self.plan("scripts/is_docs_only_push.sh", "internal/benchmark/compare.py")

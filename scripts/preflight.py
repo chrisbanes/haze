@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parent.parent
 GRADLE_FLAGS = ["--no-scan", "-Phaze.disableAppleTargets", "-Pandroidx.baselineprofile.skipgeneration"]
 
 # CI's `linux_build (checks)` shard in .github/workflows/build.yml; test_preflight.py keeps them equal.
-FULL_TASKS = [
+CHECKS_TASKS = [
     "check", "assembleDebug",
     "-x", ":haze-glass:jvmTest",
     "-x", ":haze-screenshot-tests:jvmTest",
@@ -25,6 +25,26 @@ FULL_TASKS = [
     "-x", ":sample:web:check",
     "--max-workers=3",
 ]
+
+# Every Linux Gradle job in .github/workflows/build.yml, run separately as CI does: one combined
+# invocation would let the checks shard's `-x` exclusions skip the other jobs' tasks.
+FULL_RUNS = [
+    CHECKS_TASKS,
+    [
+        ":sample:android:check", ":sample:android:assembleDebug", ":sample:desktop:check",
+        ":sample:screenshot-tests:check", ":sample:shared:check", ":sample:web:check",
+        "-x", ":sample:screenshot-tests:jvmTest",
+    ],
+    [":haze-glass:jvmTest"],
+    [":haze-screenshot-tests:verifyScreenshotMatrixJvm", ":sample:screenshot-tests:jvmTest"],
+    [":haze-screenshot-tests:verifyScreenshotMatrixAndroid"],
+]
+
+DESKTOP_WINDOW_NOTE = (
+    ":haze's real-window Desktop tests are not run (they need a display); CI runs them. Locally on "
+    "Linux: SKIKO_RENDER_API=SOFTWARE xvfb-run -a ./gradlew :haze:verifyDesktopWindowTests "
+    "-Phaze.disableAppleTargets --no-scan (see docs/agents/desktop-window-tests.md)."
+)
 
 # Tasks for a module whose own files changed. Default: `check` (Spotless, Metalava, JVM and
 # Android host tests; JS tests are disabled and Apple targets are off).
@@ -108,7 +128,7 @@ def owning_project(path, root=ROOT):
 
 
 def plan(paths, root=ROOT):
-    """Returns (Gradle tasks, Python test dirs, notes) for the changed repo-relative paths."""
+    """Returns (Gradle task lists, one per invocation; Python test dirs; notes) for the changed paths."""
     notes = []
     code = [p for p in paths if not is_docs(p)]
     if not code:
@@ -132,10 +152,14 @@ def plan(paths, root=ROOT):
         else:
             changed.add(project)
 
-    device_modules = sorted({owning_project(p, root) for p in code if any(d in "/" + p for d in DEVICE_TEST_DIRS)})
+    # A deleted or renamed module has no owner in the current settings; full_reasons covers it.
+    device_modules = sorted({
+        project for p in code if any(d in "/" + p for d in DEVICE_TEST_DIRS)
+        if (project := owning_project(p, root)) is not None
+    })
     for project in device_modules:
         build_file = root / project[1:].replace(":", "/") / "build.gradle.kts"
-        if "dev.chrisbanes.android.managed-devices" in build_file.read_text():
+        if build_file.exists() and "dev.chrisbanes.android.managed-devices" in build_file.read_text():
             notes.append(f"Device tests changed in {project}: not run; CI's emulator matrix covers them. "
                          f"Locally: ./gradlew {project}:pixel6Api31Check --no-scan")
         else:
@@ -146,8 +170,9 @@ def plan(paths, root=ROOT):
     notes.append("Apple targets and emulator tests stay in CI.")
 
     if full_reasons:
-        notes[:0] = [f"Running CI's linux checks shard: {r}." for r in full_reasons]
-        return list(FULL_TASKS), python_dirs, notes
+        notes[:0] = [f"Running every CI Linux Gradle job: {r}." for r in full_reasons]
+        notes.append(DESKTOP_WINDOW_NOTE)
+        return [list(run) for run in FULL_RUNS], python_dirs, notes
 
     graph = dependents(root)
     affected, queue = set(), list(changed)
@@ -163,7 +188,9 @@ def plan(paths, root=ROOT):
     for project in sorted(affected):
         tasks += [f"{project}:{t}" for t in DEPENDENT_TASKS.get(project, ["allTests"])]
     tasks = [t for t in tasks if not t.startswith(":sample:macos:")]
-    return tasks, python_dirs, notes
+    if ":haze" in changed or ":haze" in affected:
+        notes.append(DESKTOP_WINDOW_NOTE)
+    return ([tasks] if tasks else []), python_dirs, notes
 
 
 def changed_paths():
@@ -188,13 +215,12 @@ def main(argv):
     if not paths:
         print("No changes.")
         return 0
-    tasks, python_dirs, notes = plan(paths)
+    runs, python_dirs, notes = plan(paths)
     for note in notes:
         print(f"note: {note}")
 
     commands = [["python3", "-m", "unittest", "discover", "-s", d, "-p", "test_*.py"] for d in python_dirs]
-    if tasks:
-        commands.append(["./gradlew", *tasks, *GRADLE_FLAGS])
+    commands += [["./gradlew", *tasks, *GRADLE_FLAGS] for tasks in runs]
     for command in commands:
         print("$ " + " ".join(command), flush=True)
         if dry_run:
