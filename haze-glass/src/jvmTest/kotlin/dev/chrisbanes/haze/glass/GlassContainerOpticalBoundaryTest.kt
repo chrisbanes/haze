@@ -274,7 +274,7 @@ class GlassContainerOpticalBoundaryTest {
     GlassShaders.buildOptical(merged = true).let { source ->
       val fieldWeight = Regex("float fieldWeight = ([^;]+);").find(source)!!.groupValues[1]
       val output = if (lighting) {
-        "surfaceLightingGradient(probe, sd, fieldWeight, memberWeights(probe))"
+        "surfaceLightingGradient(probe, sd, fieldWeight, memberWeights(probe), fieldGradient)"
       } else {
         """
           refractionDisplacement(
@@ -284,7 +284,8 @@ class GlassContainerOpticalBoundaryTest {
             1.0,
             fieldWeight,
             memberWeights(probe),
-            sampleDisplacement
+            sampleDisplacement,
+            fieldGradient
           )
         """.trimIndent()
       }
@@ -293,6 +294,7 @@ class GlassContainerOpticalBoundaryTest {
         uniform float2 probe;
         vec4 main(vec2 coord) {
           vec2 sampleDisplacement;
+          vec3 fieldGradient = vec3(0.0);
           float sd = shapeSd(probe);
           float fieldWeight = $fieldWeight;
           float distance = opticalDistanceFromSignedDistance(probe, sd, fieldWeight);
@@ -380,7 +382,7 @@ class GlassContainerOpticalBoundaryTest {
           val fieldWeight = Regex("float fieldWeight = ([^;]+);").find(source)!!.groupValues[1]
           val sd = if (merged) "shapeSd(probe)" else "sdRoundedRect(probe, materialSize, cornerRadii)"
           val output = if (lighting) {
-            "surfaceLightingGradient(probe, sd, fieldWeight${if (merged) ", memberWeights(probe)" else ""})"
+            "surfaceLightingGradient(probe, sd, fieldWeight${if (merged) ", memberWeights(probe), fieldGradient" else ""})"
           } else {
             """
               refractionDisplacement(
@@ -388,7 +390,7 @@ class GlassContainerOpticalBoundaryTest {
                 height,
                 edgeRefractionWidth >= 0.0 ? max(-sd, 0.0) : distance,
                 1.0,
-                fieldWeight${if (merged) ", memberWeights(probe), sampleDisplacement" else ""}
+                fieldWeight${if (merged) ", memberWeights(probe), sampleDisplacement, fieldGradient" else ""}
               )
             """.trimIndent()
           }
@@ -399,6 +401,7 @@ class GlassContainerOpticalBoundaryTest {
           uniform float2 probe;
           vec4 main(vec2 coord) {
             vec2 sampleDisplacement;
+            vec3 fieldGradient = vec3(0.0);
             float sd = $sd;
             float fieldWeight = $fieldWeight;
             float distance = opticalDistanceFromSignedDistance(probe, sd, fieldWeight);
