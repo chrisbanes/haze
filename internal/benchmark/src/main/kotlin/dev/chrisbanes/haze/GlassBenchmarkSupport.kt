@@ -8,6 +8,9 @@ import androidx.benchmark.macro.ExperimentalMetricApi
 import androidx.benchmark.macro.FrameTimingMetric
 import androidx.benchmark.macro.MemoryUsageMetric
 import androidx.benchmark.macro.Metric
+import androidx.benchmark.macro.PowerCategory
+import androidx.benchmark.macro.PowerCategoryDisplayLevel
+import androidx.benchmark.macro.PowerMetric
 import androidx.benchmark.macro.TraceSectionMetric
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assume.assumeFalse
@@ -22,6 +25,9 @@ internal const val GLASS_PREPARE_LAYERS_SECTION = "HazeGlass.prepareLayers"
 internal const val HAZE_BACKDROP_DRAW_SECTION = "HazeBackdrop.draw"
 internal const val HAZE_SOURCE_RECORD_SECTION = "HazeSource.record"
 internal const val HWUI_GRAPHICS_LAYER_DRAW_SECTION = "drawLayer [graphicsLayer]%"
+
+// HWUI's "GPU completion" thread waits on each frame's GPU fence in this section.
+internal const val GPU_COMPLETION_WAIT_SECTION = "waitForever"
 private val CONTAINER_TRACE_SECTIONS = listOf(
   "Choreographer#doFrame%" to "doFrame",
   "HazeGlass.containerLayoutOrder" to "containerLayoutOrder",
@@ -85,6 +91,20 @@ private fun glassMemoryMetric() = MemoryUsageMetric(
   ),
 )
 
+/**
+ * GPU cost, which CPU frame timing cannot see: HWUI's per-frame wait for GPU completion, and
+ * average GPU rail power over the measured block where the device has power rails (Pixel 6 and
+ * newer). Shader work shows here; a faster GPU clock can hide it from frame timing.
+ */
+@OptIn(ExperimentalMetricApi::class)
+private fun gpuMetrics(): List<Metric> = buildList {
+  // Sum also reports the section count.
+  add(TraceSectionMetric(sectionName = GPU_COMPLETION_WAIT_SECTION, mode = TraceSectionMetric.Mode.Sum, label = "gpuCompletionWait"))
+  if (PowerMetric.deviceSupportsHighPrecisionTracking()) {
+    add(PowerMetric(PowerMetric.Power(mapOf(PowerCategory.GPU to PowerCategoryDisplayLevel.BREAKDOWN))))
+  }
+}
+
 @OptIn(ExperimentalMetricApi::class)
 private fun backdropTraceMetrics(
   requireBackdropDraw: Boolean,
@@ -116,6 +136,7 @@ internal fun glassMetrics(
     "includeRedrawMetrics already records HazeSource.record; do not combine it with backdrop comparison metrics"
   }
   add(FrameTimingMetric())
+  addAll(gpuMetrics())
   if (requireRuntimeMarker) {
     add(
       TraceSectionMetric(
