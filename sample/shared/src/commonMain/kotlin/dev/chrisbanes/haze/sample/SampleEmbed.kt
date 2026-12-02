@@ -35,6 +35,7 @@ public sealed interface SampleLaunchRequest {
     val effect: SampleEffect,
     val theme: SampleEmbedTheme,
     val embedded: Boolean = true,
+    val playgroundStyle: GlassPlaygroundStyle? = null,
   ) : SampleLaunchRequest
 
   @Poko
@@ -69,10 +70,21 @@ public fun resolveSampleLaunch(
     ?: return SampleLaunchRequest.Invalid("sample is invalid")
   if (effect !in sample.effects) return SampleLaunchRequest.Invalid("effect is unsupported for sample")
 
-  return SampleLaunchRequest.Selected(sample, effect, theme, embedded)
+  val playgroundStyle = if (sample == Sample.GlassPlayground) {
+    when (query["style"]) {
+      null -> null
+      "regular" -> GlassPlaygroundStyle.Regular
+      "clear" -> GlassPlaygroundStyle.Clear
+      else -> return SampleLaunchRequest.Invalid("style is invalid")
+    }
+  } else {
+    null
+  }
+  return SampleLaunchRequest.Selected(sample, effect, theme, embedded, playgroundStyle)
 }
 
 internal val LocalSampleNavigationEnabled = staticCompositionLocalOf { true }
+internal val LocalInitialPlaygroundStyle = staticCompositionLocalOf { GlassPlaygroundStyle.Regular }
 
 @Composable
 public fun EmbeddedSample(
@@ -91,6 +103,7 @@ public fun EmbeddedSample(
     CompositionLocalProvider(
       LocalHazeBlurStyle provides localBlurStyle,
       LocalSampleNavigationEnabled provides false,
+      LocalInitialPlaygroundStyle provides (request.playgroundStyle ?: GlassPlaygroundStyle.Regular),
     ) {
       Box(
         modifier = modifier
