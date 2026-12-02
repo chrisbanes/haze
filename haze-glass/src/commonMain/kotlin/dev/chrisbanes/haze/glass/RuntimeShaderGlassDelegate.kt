@@ -947,7 +947,7 @@ internal class RuntimeShaderGlassDelegate(
     }
     // Whole node pixels covering what the rim can draw: its presented bounds, trimmed as drawn.
     val bounds = retainedRimBounds(params, context, clip)
-    if (key != retainedRimKey) {
+    if (key != retainedRimKey) trace(GlassTraceSection.RetainedRim) {
       layer.compositingStrategy = CompositingStrategy.Offscreen
       val nodeSize = size
       recordGlassLayer(layer, IntSize(bounds.width, bounds.height)) {

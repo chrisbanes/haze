@@ -25,6 +25,7 @@ internal object GlassTraceSection {
   const val Optical = "HazeGlass.optical"
   const val Detail = "HazeGlass.detail"
   const val Rim = "HazeGlass.rim"
+  const val RetainedRim = "HazeGlass.retainedRim"
   const val InteractionOptical = "HazeGlass.interactionOptical"
   const val InteractionDetail = "HazeGlass.interactionDetail"
   const val InteractionLighting = "HazeGlass.interactionLighting"
@@ -54,6 +55,7 @@ internal object GlassTraceSection {
     Optical,
     Detail,
     Rim,
+    RetainedRim,
     InteractionOptical,
     InteractionDetail,
     InteractionLighting,
