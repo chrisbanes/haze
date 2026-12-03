@@ -39,7 +39,8 @@ For managed-device profile collection and artifact checks, use
 - Release-like, non-debuggable target build.
 - Device sufficiently charged and cool before measurement.
 - Display fixed at 60 Hz when supported; otherwise use one fixed supported rate.
-- Android fixed-performance mode enabled for stable CPU and GPU clocks.
+- Android fixed-performance mode enabled. It does not fix the GPU clock: on a Pixel 8a the GPU
+  governor still ranged from about 77 to 373 MHz with load and refresh rate.
 - Debugger detached and unrelated background work minimized.
 
 Record the device model, API level, and selected refresh rate with saved results.
