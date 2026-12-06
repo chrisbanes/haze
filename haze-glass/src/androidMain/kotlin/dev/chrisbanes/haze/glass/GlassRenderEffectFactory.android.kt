@@ -56,6 +56,9 @@ internal actual fun createGlassDepthInputRenderEffect(
 
 internal actual val supportsFusedGlassRenderEffect: Boolean = true
 
+// HWUI keeps a RenderNode's compositing layer until its display list changes.
+internal actual val retainsOffscreenGlassLayers: Boolean = true
+
 internal actual fun DrawScope.supportsGlassRimBrush(): Boolean =
   drawContext.canvas.nativeCanvas.isHardwareAccelerated
 

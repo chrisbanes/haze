@@ -12,9 +12,14 @@ import kotlin.test.Test
  * Pins the circular shader sources, which must stay identical to those before continuous corners,
  * apart from the rim sources, which gained the rim highlight and edge outline afterwards, the
  * fused and optical sources, which skip the flat interior lighting gradient (#1766), and the
- * merged sources, whose field skips far members (#1766). The fused and optical sources were
- * re-recorded when their Fresnel term clamped its dot product (#1916).
+ * merged sources, whose field skips far members (#1766) and takes its exact gradient once per
+ * fragment. The fused and optical sources were re-recorded when their Fresnel term clamped its dot
+ * product (#1916).
  * Pixel and profile regressions cover their rendering behavior.
+ *
+ * To re-record after an intended source change, run
+ * `./gradlew :haze-glass:jvmTest --tests '*GlassShadersGoldenTest*' -Phaze.recordShaderDigests=true --no-scan`,
+ * then the same command without the property, and add the reason to this history.
  */
 class GlassShadersGoldenTest {
   @Test
@@ -32,7 +37,7 @@ class GlassShadersGoldenTest {
       "detail-interactive-coverage" to GlassShaders.buildRefractionDetail(interactive = true, coverageOnly = true, continuous = false),
       "rim" to GlassShaders.buildRim(continuous = false),
     )
-    assertThat(sources.mapValues { (_, source) -> source.sha256() }).isEqualTo(RECORDED)
+    assertDigests("single", sources)
   }
 
   @Test
@@ -48,7 +53,7 @@ class GlassShadersGoldenTest {
       "lighting-merged" to GlassShaders.buildInteractionLighting(merged = true, continuous = false),
       "merged-background" to GlassShaders.buildMergedBackground(continuous = false),
     )
-    assertThat(sources.mapValues { (_, source) -> source.sha256() }).isEqualTo(ADDITIONAL_RECORDED)
+    assertDigests("additional", sources)
   }
 
   @Test
@@ -63,23 +68,33 @@ class GlassShadersGoldenTest {
     )
     // Recorded from cac1ddea5, before overlapping corners changed the continuous programs. The fused
     // and optical sources were re-recorded when their Fresnel term clamped its dot product (#1916).
-    assertThat(sources.mapValues { (_, source) -> source.sha256() }).isEqualTo(
-      mapOf(
-        "fused" to "a9776aa7fd021d3f757b274a9cdf0def06293fe512c499438b0cb44e2ab43587",
-        "fused-merged" to "d043ed0113c0e841fed1ada342ed6b31debe19f4eb1a5f7411ec2bf6c6c56cac",
-        "fused-merged-circular-optics" to "d4e9b05ad255bc7dea6e453ce87f7e8679c0773042dd7e43c80f85746a5e8ab8",
-        "optical-merged" to "47c93aaeda450cc805a1b1bffde02628e103417daccdcb54d4fd964e425b01be",
-        "rim-merged" to "161776dffe3e59b03af307991f4e6c88e15ab1f79860cb0b0738ea2422bff25e",
-        "merged-background" to "2e0d41190f67ca6edfdcae389fd0a591f4c7ae487d03c9eb3aa1bb9b1096083d",
-      ),
-    )
+    // The circular-optics source, built from the circular one, was re-recorded when circular fields
+    // took their exact gradient, and again when refraction and lighting shared it.
+    assertDigests("continuous", sources)
   }
 
   private fun String.sha256(): String = MessageDigest.getInstance("SHA-256")
     .digest(encodeToByteArray())
     .joinToString("") { "%02x".format(it) }
 
+  private fun assertDigests(group: String, sources: Map<String, String>) {
+    val actual = sources.mapValues { (_, source) -> source.sha256() }
+    if (RECORD) {
+      record(group, actual)
+    } else {
+      assertThat(actual).isEqualTo(load().filterGroup(group))
+    }
+  }
+
+  private fun Map<String, String>.filterGroup(group: String): Map<String, String> = entries
+    .filter { it.key.startsWith("$group.") }
+    .associate { it.key.removePrefix("$group.") to it.value }
+
   private companion object {
+    val RECORD = System.getProperty("haze.recordShaderDigests") == "true"
+    val LOCK = Any()
+
+    // Digests live in glass-shader-digests.txt as `<group>.<key>=<sha256>` lines.
     // Recorded from the circular sources of main, before continuous corners were added. The rim
     // sources were re-recorded when the rim highlight and edge outline were added, the fused and
     // optical sources when the flat interior lighting gradient was skipped (#1766), and the merged
@@ -87,31 +102,31 @@ class GlassShadersGoldenTest {
     // when they gained node-bound edge coverage (#1798), and the standalone rim was re-recorded
     // when its straight outlines gained centered outer-edge coverage. Both rim sources were
     // re-recorded when the outline gained topAndBottomStrength (#1755). The fused and optical sources
-    // were re-recorded when their Fresnel term clamped its dot product (#1916).
-    val ADDITIONAL_RECORDED = mapOf(
-      "fused-merged" to "e49200ea52330a1f1ddb502e918f2f5031e7cf707b8fd1ec207d4bf2783005d7",
-      "fused-merged-no-detail" to "4cb50af7436e5a6a16d2b81293dd5bae2140262ecc41f465e979c1232a861672",
-      "optical-merged" to "fda1424e43135ce8b97ff334c6b885f4e1385b782148af851ea940df3908b528",
-      "detail-merged" to "cfb63dc5bbe3775548bab65eb082dc2f3b2eee3e3e254503e135a006f43a6c44",
-      "detail-merged-coverage" to "df2ab0fda95fe2d1e0347d97941959237d6918d7b3a12de9c939f22d7962bf02",
-      "rim-merged" to "66a4af06befb4dde704b650627ce539d463c50ff9c51a08612216c08df6e652c",
-      "lighting" to "d956b1c8f406d634b73f8d3db694422582afe99427ae71a354073dcb06e53e24",
-      "lighting-merged" to "fb4070698512ad824e538a4b657eb5661e58e853f959f10ee397d83e5e8a06ec",
-      "merged-background" to "b55ffc3933f7106cf7cdcc47a50cfd41dc07d2c86e207baa979b0e28255d8ee5",
-    )
+    // were re-recorded when their Fresnel term clamped its dot product (#1916). The merged sources
+    // were re-recorded when circular fields took their exact gradient instead of central differences,
+    // and again when refraction and lighting shared it.
+    fun load(): Map<String, String> {
+      val url = checkNotNull(GlassShadersGoldenTest::class.java.getResource("/glass-shader-digests.txt")) {
+        "glass-shader-digests.txt is missing from the test classpath"
+      }
+      return url.readText().lineSequence()
+        .filter { it.isNotBlank() && !it.startsWith("#") }
+        .associate { it.substringBefore('=') to it.substringAfter('=') }
+    }
 
-    val RECORDED = mapOf(
-      "fused" to "cc7345e430be7c14027d8568c6f4efb3571c036490901a993f7911df16044da8",
-      "fused-no-detail" to "ea3dbbdc883a302013f8e8a607c017c93903ee18e5fd40a59e78f8879f911431",
-      "fused-interaction" to "f61dc1327ec7c7d67c3a502b09778b8c51f538a0e05109127138a4675401f6f9",
-      "fused-interaction-no-detail" to "914fd95338c6cc12a1f37908e8a5fcd263d9d6502a52080cdb5ebe53d244d0a5",
-      "optical" to "4c821b24b92176adbd4f28013815809eaa26b4807b57042b6d0734718e2810d0",
-      "optical-interactive" to "ae55d635792f7f8463f05d5631e22cb7d515552382992fce03f1d1f733c30507",
-      "detail" to "c608bf4734727c99432fb016ad5be44c23099060d2e50748d73d78faadcca091",
-      "detail-coverage" to "4d835b4c6039dff868a024c3bccc9edb4ac28135830b757dac690e942b1fb950",
-      "detail-interactive" to "16052b1e27e9494c1d7c3596074682e5f16cc4a1fc743151e804d8dedebd4972",
-      "detail-interactive-coverage" to "03d2bde609e92cf53438759b90a99ecfa4597df91610be182e81c7a77d0b9d35",
-      "rim" to "758691b6ead4918e9c7b5fb24f483aadff0e9c73dfa2d5a5a18804adcfbbe623",
-    )
+    fun record(group: String, actual: Map<String, String>) {
+      val path = checkNotNull(System.getProperty("haze.shaderDigestsFile")) {
+        "Record mode needs haze.shaderDigestsFile; run ./gradlew :haze-glass:jvmTest " +
+          "--tests '*GlassShadersGoldenTest*' -Phaze.recordShaderDigests=true --no-scan"
+      }
+      synchronized(LOCK) {
+        val file = java.io.File(path)
+        val kept = file.readLines().filter { it.isNotBlank() && !it.startsWith("#") }
+          .filterNot { it.startsWith("$group.") }
+        val entries = (kept + actual.map { (k, v) -> "$group.$k=$v" }).sortedBy { it.substringBefore('=') }
+        val header = file.readLines().takeWhile { it.startsWith("#") }
+        file.writeText((header + entries).joinToString("\n", postfix = "\n"))
+      }
+    }
   }
 }

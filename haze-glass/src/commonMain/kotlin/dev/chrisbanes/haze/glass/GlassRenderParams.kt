@@ -30,6 +30,7 @@ import dev.chrisbanes.haze.scaledContentScale
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor
+import kotlin.math.min
 
 private const val MAX_REFRACTION_DISPLACEMENT_PX = 16_384f
 
@@ -874,6 +875,21 @@ internal fun resolveGlassInteractionPatchSize(
   )
 }
 
+/**
+ * The node-space pixels a merged rim's retained presentation can cover, or null where the rim is
+ * not retained: the sample bounds at presentation scale, rounded out a pixel either side.
+ */
+internal fun GlassRenderParams.presentedRimSize(): IntSize? {
+  if (!retainsOffscreenGlassLayers || mergedField == null) return null
+  val coordinates = coordinates
+  val scaleX = 1f / min(coordinates.captureScale.scaleX, coordinates.scaleFactor)
+  val scaleY = 1f / min(coordinates.captureScale.scaleY, coordinates.scaleFactor)
+  return IntSize(
+    ceil(coordinates.sampleSize.width * scaleX).toInt() + 2,
+    ceil(coordinates.sampleSize.height * scaleY).toInt() + 2,
+  )
+}
+
 internal fun buildGlassLayerPlan(
   sampleSize: IntSize,
   groupCompositeSize: IntSize? = null,
@@ -886,11 +902,12 @@ internal fun buildGlassLayerPlan(
   interactionOpticsActive: Boolean,
   interactionLightingActive: Boolean,
   layerBlurSize: IntSize? = null,
+  presentedRimSize: IntSize? = null,
 ): GlassRetainedLayerPlan {
   val interactionLayersActive =
     interactionPatchSize.width > 0 && interactionPatchSize.height > 0
   if (supportsFusedGlassRenderEffect) {
-    return buildGlassFusedLayerPlan(
+    val plan = buildGlassFusedLayerPlan(
       sampleSize = sampleSize,
       layerBlurSize = layerBlurSize,
       rimActive = rimActive,
@@ -898,6 +915,13 @@ internal fun buildGlassLayerPlan(
       interactionLightingActive = interactionLayersActive && interactionLightingActive,
       groupCompositeSize = groupCompositeSize,
     )
+    if (!rimActive || presentedRimSize == null) return plan
+    // The presented rim is an optional cache: plan it only where the surface still fits with it.
+    val withPresentedRim = GlassRetainedLayerPlan(
+      plan.layers + GlassRetainedLayer(GlassRetainedLayerKind.PresentedRim, presentedRimSize),
+      plan.allowsEmpty,
+    )
+    return if (withPresentedRim.fitsGlassRenderBudget()) withPresentedRim else plan
   }
   val blurActive = depth > 0f && blurRadiusPx > 0f
   val nativeBlurActive = blurActive && allowNativeWideBlur &&
@@ -1135,6 +1159,7 @@ internal fun buildGlassPreparedRender(
       interactionOpticsActive = topology.hasOptics,
       interactionLightingActive = topology.hasLighting,
       layerBlurSize = layerBlurSize,
+      presentedRimSize = params.presentedRimSize(),
     )
   }
 
@@ -1250,6 +1275,7 @@ private fun GlassPreparedRender.hasSameRetainedLayerPlanInputs(
   layerBlurSize: IntSize?,
 ): Boolean =
   this.params.coordinates.sampleSize == params.coordinates.sampleSize &&
+    this.params.presentedRimSize() == params.presentedRimSize() &&
     this.params.layerBlurSize(this.blurKey?.plan, this.refractionDetailKey != null) == layerBlurSize &&
     this.blurKey?.plan?.usesNativeWideBlur == blurKey?.plan?.usesNativeWideBlur &&
     (this.blurKey != null && this.params.depth < 1f) ==

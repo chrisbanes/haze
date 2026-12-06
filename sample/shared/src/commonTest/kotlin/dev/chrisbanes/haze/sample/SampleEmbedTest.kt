@@ -11,6 +11,23 @@ import kotlin.test.Test
 
 class SampleEmbedTest : ContextTest() {
   @Test
+  fun resolver_acceptsPlaygroundStylesInBothLaunchModes() {
+    val query = mapOf("sample" to "glass-playground", "effect" to "glass")
+    listOf(false, true).forEach { embedded ->
+      val launch = query + ("embed" to embedded.toString())
+      val defaults = SampleLaunchRequest.Selected(Sample.GlassPlayground, SampleEffect.Glass, SampleEmbedTheme.System, embedded)
+      assertThat(resolveSampleLaunch(launch, CommonSamples)).isEqualTo(defaults)
+      GlassPlaygroundStyle.entries.forEach { style ->
+        assertThat(resolveSampleLaunch(launch + ("style" to style.name.lowercase()), CommonSamples)).isEqualTo(
+          SampleLaunchRequest.Selected(Sample.GlassPlayground, SampleEffect.Glass, SampleEmbedTheme.System, embedded, style),
+        )
+      }
+      assertThat(resolveSampleLaunch(launch + ("style" to "unknown"), CommonSamples))
+        .isInstanceOf<SampleLaunchRequest.Invalid>()
+    }
+  }
+
+  @Test
   fun resolver_withoutEmbedFlag_startsTheNormalApp() {
     assertThat(resolveSampleLaunch(emptyMap(), CommonSamples)).isEqualTo(SampleLaunchRequest.Normal)
     assertThat(resolveSampleLaunch(mapOf("embed" to "false"), CommonSamples))

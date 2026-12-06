@@ -33,6 +33,7 @@ class GlassTraceSectionTest {
         "HazeGlass.optical",
         "HazeGlass.detail",
         "HazeGlass.rim",
+        "HazeGlass.presentedRim",
         "HazeGlass.interactionOptical",
         "HazeGlass.interactionDetail",
         "HazeGlass.interactionLighting",
