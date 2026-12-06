@@ -58,6 +58,8 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
+import androidx.savedstate.read
 import coil3.SingletonImageLoader
 import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
@@ -68,6 +70,7 @@ import dev.chrisbanes.haze.blur.LocalHazeBlurStyle
 expect val Samples: List<Sample>
 
 private const val SAMPLES_ROUTE = "samples"
+private const val PLAYGROUND_STYLE_ARGUMENT = "style"
 
 internal val LocalInitialProfilingScenarioId = staticCompositionLocalOf<String?> { null }
 
@@ -101,6 +104,7 @@ val CommonSamples: List<Sample> = listOf(
   Sample.LayerTransformations,
   Sample.GlassProduct,
   Sample.GlassPlayground,
+  Sample.GlassPressToGrow,
   Sample.GlassMusicPlayer,
   Sample.GlassShapeMorph,
   Sample.GlassContainer,
@@ -259,6 +263,14 @@ class Sample(
       GlassPlaygroundSample(navController = navController)
     }
 
+    val GlassPressToGrow = Sample(
+      route = "glass-press-to-grow",
+      title = "Glass — Press to Grow",
+      effects = listOf(SampleEffect.Glass),
+    ) { navController, _ ->
+      GlassPressToGrowSample(onBack = navController::navigateUp)
+    }
+
     val GlassMusicPlayer = Sample(
       route = "glass-music-player",
       title = "Glass — Music Player",
@@ -397,26 +409,39 @@ fun Samples(
 
           samples.forEach { sample ->
             sample.effects.forEach { effect ->
-              composable(sample.route(effect)) {
+              val route = sample.route(effect)
+              val playground = sample == Sample.GlassPlayground
+              composable(
+                route = if (playground) "$route?$PLAYGROUND_STYLE_ARGUMENT={$PLAYGROUND_STYLE_ARGUMENT}" else route,
+                arguments = if (playground) {
+                  listOf(navArgument(PLAYGROUND_STYLE_ARGUMENT) { defaultValue = GlassPlaygroundStyle.Regular.name })
+                } else {
+                  emptyList()
+                },
+              ) { entry ->
                 val effectSamples = remember(samples, effect) {
                   samples.forEffect(effect).sortedBy(Sample::title)
                 }
-                SamplesListDetail(
-                  appTitle = "$appTitle — ${effect.label}",
-                  navController = navController,
-                  effect = effect,
-                  samples = effectSamples,
-                  selectedSample = sample,
-                  onListNavigateUp = {
-                    navController.popBackStack(SAMPLES_ROUTE, inclusive = false)
-                  },
-                  onSampleSelected = { selected ->
-                    navController.navigate(selected.route(effect)) {
-                      popUpTo(effect.route())
-                      launchSingleTop = true
-                    }
-                  },
-                )
+                val initialStyle = entry.arguments?.read { getStringOrNull(PLAYGROUND_STYLE_ARGUMENT) }
+                  ?.let(GlassPlaygroundStyle::valueOf) ?: GlassPlaygroundStyle.Regular
+                CompositionLocalProvider(LocalInitialPlaygroundStyle provides initialStyle) {
+                  SamplesListDetail(
+                    appTitle = "$appTitle — ${effect.label}",
+                    navController = navController,
+                    effect = effect,
+                    samples = effectSamples,
+                    selectedSample = sample,
+                    onListNavigateUp = {
+                      navController.popBackStack(SAMPLES_ROUTE, inclusive = false)
+                    },
+                    onSampleSelected = { selected ->
+                      navController.navigate(selected.route(effect)) {
+                        popUpTo(effect.route())
+                        launchSingleTop = true
+                      }
+                    },
+                  )
+                }
               }
             }
           }
@@ -457,7 +482,9 @@ fun Samples(
         if (!initialSelectionApplied) {
           initialSelection?.let { selection ->
             navController.navigate(selection.effect.route())
-            navController.navigate(selection.sample.route(selection.effect))
+            val route = selection.sample.route(selection.effect)
+            val style = selection.playgroundStyle
+            navController.navigate(if (style == null) route else "$route?$PLAYGROUND_STYLE_ARGUMENT=${style.name}")
           }
           initialSelectionApplied = true
         }

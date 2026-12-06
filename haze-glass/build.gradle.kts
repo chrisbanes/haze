@@ -3,6 +3,7 @@
 
 
 import dev.chrisbanes.gradle.addDefaultHazeTargets
+import dev.chrisbanes.gradle.checkPublishedDependencies
 import org.gradle.api.tasks.testing.Test
 
 plugins {
@@ -16,6 +17,8 @@ plugins {
   id("dev.drewhamilton.poko")
   id("io.github.takahirom.roborazzi")
 }
+
+checkPublishedDependencies()
 
 kotlin {
   android {
@@ -101,6 +104,17 @@ tasks.withType<Test>().matching { it.name == "testAndroidHostTest" }.configureEa
 // The CPU-bound Skiko Desktop suite ran as a single 17-minute fork on CI's critical path.
 tasks.withType<Test>().matching { it.name == "jvmTest" }.configureEach {
   maxParallelForks = 4
+
+  // Record mode for GlassShadersGoldenTest. Set only when requested, so normal runs keep their cache keys.
+  if (providers.gradleProperty("haze.recordShaderDigests").orNull == "true") {
+    systemProperty("haze.recordShaderDigests", "true")
+    systemProperty(
+      "haze.shaderDigestsFile",
+      layout.projectDirectory.file("src/jvmTest/resources/glass-shader-digests.txt").asFile.absolutePath,
+    )
+    outputs.upToDateWhen { false }
+    outputs.cacheIf { false }
+  }
 }
 
 // Classpath for the Metal profiling launcher GlassMetalProfileScene (#1766). Run it with `java -cp`

@@ -32,14 +32,18 @@ member's glass behind its own children. A member's own style still sets its shap
 - A cluster merges at most four members, because shapes reach the shader as fixed-size uniform
   arrays. Beyond four, the extra members draw on their own without a bridge, in a deterministic
   order. Where an extra member overlaps the cluster, blur and tint apply twice in the overlap,
-  which is the visible cost of the cap.
+  which is the visible cost of the cap. (The cap applies to each drawn surface, a run of
+  consecutive compatible members, after the layout-order split below; see the
+  [amendment](#amendment-cap-each-layout-order-run-and-compare-the-full-merge-key-for-optical-size-2026-11-26).)
 - A cluster draws at one z-position, so only members next to each other in layout order share a
   surface. A member between two compatible neighbours in that order splits them, even when it is far
   away, so merging never reorders members.
 - Members can merge only when their input, performance mode and material values are equal:
   optics, surface profile, specular and edge response, chromatic aberration, tone, light position
   and alpha. Values that belong to each member are excluded from that comparison: `shape`,
-  `tint`, `backgroundColor` and interaction responses. Each member keeps its own shape, colours
+  `tint`, `backgroundColor` and interaction responses. (Light position has since left the
+  comparison; see the
+  [amendment](#amendment-each-member-keeps-its-own-static-light-2026-11-29).) Each member keeps its own shape, colours
   and interaction response, and the colours blend across the bridge. As a result, Regular and
   Clear surfaces never merge.
 - The container resolves one optical size: the largest shortest side among all its members. Every
@@ -190,7 +194,9 @@ order draw as one Glass shape over the bounding box of their rects:
 - **Proximity.** A group counts as one member for `mergeDistance` clustering, measured from its
   bounds, and for the four-member cap.
 - **Optical size.** The group's bounds count as one member in the container-wide optical size. A
-  member whose input, `expandLayerBounds`, optics or authored alpha differ counts on its own.
+  member whose merge key differs from the first member's, apart from optics resolved at the optical
+  size and transition alpha, counts on its own. (This first compared only input,
+  `expandLayerBounds`, optics and authored alpha; see the [amendment](#amendment-cap-each-layout-order-run-and-compare-the-full-merge-key-for-optical-size-2026-11-26).)
 - **Transitions.** Members of the same group are transition neighbours at any distance, so a
   `MatchedGeometry` member that attaches or detaches animates the group's bounds through
   `transitionSpec`. A fading member leaves the group while it fades. Another member is a neighbour
@@ -226,3 +232,47 @@ scaling is opt-in. Author a pressed scale below 1 to shrink the member or above 
   group merges by its drawn group rect: its layout union scaled about the pressed member's pivot,
   mapped into the group.
 - **Transitions.** Transition-neighbour checks keep using rest (layout) geometry.
+
+## Amendment: cap each layout-order run and compare the full merge key for optical size (2026-11-26)
+
+Both follow decisions 3 and 4 of [#1902](https://github.com/chrisbanes/haze/issues/1902), fixed in
+[#1915](https://github.com/chrisbanes/haze/issues/1915).
+
+- **Cap per drawn surface.** A component of compatible members is split into runs of consecutive
+  members in layout order first, and then each run is capped at four. The cap exists because each
+  drawn surface takes fixed-size uniform arrays, so it counts the members of one surface. Capping
+  the component before the split left later members of a run unmerged and reported an overflow
+  that no surface had. The first four members of an over-long run still merge, its extra members
+  draw on their own in registration order, and the reported excess is the sum over the runs.
+- **Full merge key for optical size.** A group member counts with its group's bounds only when
+  its whole merge key equals the first member's, ignoring the optics resolved at the optical size
+  and the transition part of alpha. Any value that keeps the member from drawing with its group,
+  such as contrast, now also keeps it from widening the group's optical size. Fading and pressed
+  members still count with their group. Ignoring the resolved optics keeps the optical size from
+  feeding back into the comparison.
+
+## Amendment: each member keeps its own static light (2026-11-29)
+
+From [#1474](https://github.com/chrisbanes/haze/issues/1474). A merged surface resolved one static
+light, from the first member's `lightPosition`, at the merged surface's size. Differently sized
+members with the same alignment were lit from the merged surface's corner rather than their own,
+so a member's lighting jumped as it merged or split.
+
+- **Per-member light.** Each member's `lightPosition` is resolved at that member's own size and
+  placed in the field, so a merged member is lit as it is on its own. The rim shader takes one
+  light per member and blends the specular across a bridge with the member weights that blend
+  colours. Interaction lights were already per member and are unchanged.
+- **Merge key.** Light position leaves the merge key, joining `shape`, `tint`,
+  `backgroundColor` and interaction responses, so members with different light positions merge.
+- **Groups.** A `groupKey` group still draws as one shape and takes its first member's light,
+  resolved at the group's size, as it takes the first member's colours. A member whose light
+  position differs now joins the group.
+- **Fallback.** The fallback renderer draws one static highlight per member, centred on that
+  member's light and sized to it, with the overlap owned by the earlier member as for interaction
+  lights. Its edge sweep keeps the first member's light; that sweep is already an approximation.
+- **Cost.** It adds shader arithmetic to the rim, up to four specular terms per pixel, and no
+  render pass. On a Pixel 8a (Android 17 beta, 60 Hz, fixed-performance mode, eight iterations in
+  each of two passes with the run order reversed), CPU frame time was unchanged. The app's
+  per-frame wait for GPU completion, a latency proxy rather than pure GPU time, rose about 0.11 ms
+  (1.3%) for a two-member cluster and showed no detectable change for four members, whose
+  iterations varied by more than 1 ms. Other devices, iOS and desktop were not measured.

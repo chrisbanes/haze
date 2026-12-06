@@ -22,7 +22,6 @@ import androidx.compose.ui.unit.takeOrElse
 import androidx.compose.ui.unit.toSize
 import dev.chrisbanes.haze.HazeEffectRuntimeDrawScope
 import dev.chrisbanes.haze.HazeProgressive
-import dev.chrisbanes.haze.Poko
 import dev.chrisbanes.haze.drawScaledContent
 import dev.chrisbanes.haze.scaledContentScale
 
@@ -34,19 +33,7 @@ internal actual fun RenderEffectBlurVisualEffectDelegate.drawLogicalCustomStyle(
 ): Boolean {
   if (Build.VERSION.SDK_INT !in 31..32 && !runtimeShaderFallback) return false
   val effect = blurVisualEffect
-  val progressiveBrush = (effect.progressive as? HazeProgressive.Brush)?.brush
-  val custom = effect.mask?.isCustomShaderBrush() == true ||
-    progressiveBrush?.isCustomShaderBrush() == true ||
-    effect.colorEffects.orEmpty().any { it is TintBrushHazeColorEffect && it.brush.isCustomShaderBrush() }
-  if (!custom) return false
-  val style = LogicalStyle(
-    mask = effect.mask,
-    progressive = effect.progressive,
-    progressiveBrush = effect.progressiveBrush,
-    colorEffects = effect.colorEffects.orEmpty(),
-    noiseFactor = effect.noiseFactor,
-    alpha = effect.alpha,
-  )
+  if (!effect.hasCustomShaderBrush()) return false
 
   if (!logicalPathActive) {
     effectSlot.apply(contentLayer, null)
@@ -100,21 +87,22 @@ internal actual fun RenderEffectBlurVisualEffectDelegate.drawLogicalCustomStyle(
   fun DrawScope.mask(brush: Brush) = drawLogicalRect(brush, 1f, BlendMode.DstIn)
 
   fun DrawScope.style(layer: GraphicsLayer, intensity: Float) {
-    val effects = style.colorEffects
+    val effects = effect.colorEffects
     val canvas = drawContext.canvas
 
     // shortcut: stacked color filters replay prior draws exponentially; retain stages if this becomes common.
     fun DrawScope.drawStack(count: Int) {
       if (count == 0) {
         present(layer)
-        if (style.noiseFactor.hasVisibleNoise()) {
+        val noiseFactor = effect.noiseFactor * intensity
+        if (noiseFactor.hasVisibleNoise()) {
           PaintPool.usePaint { paint ->
             paint.blendMode = BlendMode.Softlight
             canvas.withSaveLayer(bounds, paint) {
               // Presentation space, so the grain does not follow the capture scale.
               val noise = ShaderBrush(LogicalNoiseShaders.get(context.requirePlatformContext()))
               translate(-offset.x, -offset.y) {
-                drawRect(brush = noise, size = expandedSize, alpha = style.noiseFactor.coerceIn(0f, 1f))
+                drawRect(brush = noise, size = expandedSize, alpha = noiseFactor.coerceIn(0f, 1f))
               }
             }
           }
@@ -122,9 +110,7 @@ internal actual fun RenderEffectBlurVisualEffectDelegate.drawLogicalCustomStyle(
         return
       }
       drawStack(count - 1)
-      val effect = effects[count - 1]
-      val colorEffect = (effect as? TintBrushHazeColorEffect)?.asColorTintOrNull() ?: effect
-      when (colorEffect) {
+      when (val colorEffect = effects[count - 1]) {
         is TintBrushHazeColorEffect ->
           drawLogicalRect(colorEffect.brush, intensity.coerceIn(0f, 1f), colorEffect.blendMode)
         is TintColorHazeColorEffect -> {
@@ -134,6 +120,8 @@ internal actual fun RenderEffectBlurVisualEffectDelegate.drawLogicalCustomStyle(
         }
         is ColorFilterHazeColorEffect -> PaintPool.usePaint { blend ->
           blend.blendMode = colorEffect.blendMode
+          // The composite, not the filtered layer, fades, as the RenderEffect route's DstIn does.
+          blend.alpha = intensity
           canvas.withSaveLayer(bounds, blend) {
             PaintPool.usePaint { filter ->
               filter.colorFilter = colorEffect.colorFilter
@@ -149,9 +137,9 @@ internal actual fun RenderEffectBlurVisualEffectDelegate.drawLogicalCustomStyle(
   fun DrawScope.drawOutput() {
     val canvas = drawContext.canvas
     PaintPool.usePaint { alpha ->
-      alpha.alpha = style.alpha
+      alpha.alpha = effect.alpha
       canvas.withSaveLayer(bounds, alpha) {
-        val progressive = style.progressive
+        val progressive = effect.progressive
         if (progressive is HazeProgressive.LinearGradient && shouldDrawProgressiveWithLayers(progressive, inputScale)) {
           logicalSlot.reset()
           logicalLayer.release()
@@ -174,13 +162,13 @@ internal actual fun RenderEffectBlurVisualEffectDelegate.drawLogicalCustomStyle(
           if (progressive != null) {
             canvas.withSaveLayer(bounds, LogicalLayerPaint) {
               style(layer, 1f)
-              style.progressiveBrush?.let { mask(it) }
+              effect.progressiveBrush?.let { mask(it) }
             }
           } else {
             style(layer, 1f)
           }
         }
-        style.mask?.let { mask(it) }
+        effect.mask?.let { mask(it) }
       }
     }
   }
@@ -195,13 +183,3 @@ internal actual fun RenderEffectBlurVisualEffectDelegate.drawLogicalCustomStyle(
 private val LogicalLayerPaint = Paint()
 private val LogicalRectPaint = Paint()
 internal val LogicalNoiseShaders = NoiseShaderCache()
-
-@Poko
-private class LogicalStyle(
-  val mask: Brush?,
-  val progressive: HazeProgressive?,
-  val progressiveBrush: Brush?,
-  val colorEffects: List<HazeColorEffect>,
-  val noiseFactor: Float,
-  val alpha: Float,
-)

@@ -95,6 +95,7 @@ internal class HazeEffectNode(
         val previousSources = resolvedSourcesInput()
         field = value
         surfaceInputsChanged = true
+        hasSurfaceNativeCapture = false
         if (previousInput is HazeInput.Backdrop && value !is HazeInput.Backdrop) {
           releaseBackdropRenderer()
           if (surfaceBudgetFallback) {
@@ -117,6 +118,7 @@ internal class HazeEffectNode(
   private var backdropRenderer: HazeBackdropRenderer? = null
   private val captureConsumer = Any()
   private var captureDemandAreas: List<HazeArea> = emptyList()
+  private var preDrawListenerAreas: List<HazeArea> = emptyList()
 
   private fun resolvedSourcesInput(): HazeInput.Sources? = when (val input = explicitInput) {
     is HazeInput.Sources -> input
@@ -164,6 +166,13 @@ internal class HazeEffectNode(
   private var preparedSurfaceBackdrop: HazeEffectBackdrop? = null
   private var surfaceBudgetFallback = false
 
+  // Whether the last native preparation produced a capture, so a member over the composition budget
+  // can report its capture without preparing again.
+  private var hasSurfaceNativeCapture = false
+
+  // True once this owner pass's footprint has called backdropEffect, so its draw does not call it again.
+  private var surfaceBackdropPrepared = false
+
   // Set while a parent has stopped calling place(); the node stays attached with stale coordinates.
   private var isUnplaced = false
 
@@ -177,7 +186,6 @@ internal class HazeEffectNode(
   // Source movement re-runs only the geometry pass, through its own read scope (#1456).
   private val geometryObserver = delegate(
     HazeEffectGeometryObserverNode {
-      dirtyTracker += DirtyFields.AreaPositionReads
       refreshGeometry(fromObserver = true)
     },
   )
@@ -227,7 +235,6 @@ internal class HazeEffectNode(
     set(value) {
       if (value != field) {
         HazeLogger.d(TAG) { "position changed. Current: $field. New: $value" }
-        dirtyTracker += DirtyFields.Position
         field = value
       }
     }
@@ -238,7 +245,6 @@ internal class HazeEffectNode(
     set(value) {
       if (value != field) {
         HazeLogger.d(TAG) { "rootBounds changed. Current: $field. New: $value" }
-        dirtyTracker += DirtyFields.Position
         field = value
       }
     }
@@ -307,7 +313,6 @@ internal class HazeEffectNode(
     set(value) {
       if (value != field) {
         HazeLogger.d(TAG) { "resolvedPositionStrategy changed. Current: $field. New: $value" }
-        dirtyTracker += DirtyFields.Position
         field = value
       }
     }
@@ -325,15 +330,6 @@ internal class HazeEffectNode(
       if (value != field) {
         HazeLogger.d(TAG) { "backgroundAreas changed. Current $field. New: $value" }
         dirtyTracker += DirtyFields.Areas
-
-        // Remove the pre-draw listener from the current areas
-        for (area in field) {
-          area.preDrawListeners -= areaPreDrawListener
-        }
-        // Add the pre-draw listener to all of the new areas
-        for (area in value) {
-          area.preDrawListeners += areaPreDrawListener
-        }
         field = value
         surfaceInputsChanged = true
         syncCaptureDemand()
@@ -341,6 +337,18 @@ internal class HazeEffectNode(
     }
 
   internal val areas: List<HazeArea> get() = _areas
+
+  private fun syncPreDrawListeners() {
+    val desiredAreas = if (isAttached && shouldUsePreDrawListener()) _areas else emptyList()
+    if (desiredAreas === preDrawListenerAreas) return
+    for (area in preDrawListenerAreas) {
+      if (area !in desiredAreas) area.preDrawListeners -= areaPreDrawListener
+    }
+    for (area in desiredAreas) {
+      if (area !in preDrawListenerAreas) area.preDrawListeners += areaPreDrawListener
+    }
+    preDrawListenerAreas = desiredAreas
+  }
 
   private fun syncCaptureDemand() {
     val desiredAreas = if (resolvedSourcesInput() != null) _areas else emptyList()
@@ -353,7 +361,11 @@ internal class HazeEffectNode(
     captureDemandAreas = desiredAreas
   }
 
-  private val contentDrawArea by lazy { HazeArea() }
+  private val lazyContentDrawArea = lazy { HazeArea() }
+  private val contentDrawArea by lazyContentDrawArea
+
+  /** Whether the content [HazeArea] exists; only [HazeInput.Content] needs one. */
+  internal val hasContentDrawArea: Boolean get() = lazyContentDrawArea.isInitialized()
 
   private var typedEffectFactory: Any? = null
   private var typedEffectStyle: Any? = null
@@ -494,7 +506,8 @@ internal class HazeEffectNode(
   private var trimMemoryCallbackDisposable: DisposableHandle? = null
 
   override fun onAttach() {
-    updateLifecycle(currentValueOf(LocalLifecycleOwner).lifecycle)
+    // The trim-memory callback is bound below, once the renderer is attached.
+    lifecycle = currentValueOf(LocalLifecycleOwner).lifecycle
     val previousSources = resolvedSourcesInput()
     backdropEnabledAtAttach = HazeFeatureFlags.isPlatformBackdropEnabled
     backdropBackendState.attach(backdropEnabledAtAttach)
@@ -531,9 +544,10 @@ internal class HazeEffectNode(
     lifecycle = null
     resetPendingInvalidations()
     _areas = emptyList()
+    syncPreDrawListeners()
     areaTransforms.clear()
     lastSeenStateAreas = emptyList()
-    contentDrawArea.releaseContentLayer(requireGraphicsContext())
+    if (hasContentDrawArea) contentDrawArea.releaseContentLayer(requireGraphicsContext())
     clearRetainedOutput()
     pointerInputDelegate?.let { delegate ->
       val renderer = typedEffectRenderer as? HazeEffectRendererInteraction
@@ -554,6 +568,7 @@ internal class HazeEffectNode(
     releaseBackdropRenderer()
     backdropBackendState.reset()
     surfaceBudgetFallback = false
+    hasSurfaceNativeCapture = false
     disposeTypedRenderer()
     typedEffectRenderer = null
   }
@@ -574,7 +589,6 @@ internal class HazeEffectNode(
   }
 
   override fun onObservedReadsChanged() {
-    dirtyTracker += DirtyFields.AreaPositionReads
     refreshObservedReads()
   }
 
@@ -617,8 +631,6 @@ internal class HazeEffectNode(
   /** Runs [updateGeometry] in its own read scope, outside any enclosing observation. */
   private fun observeGeometry(): Boolean {
     var completed = false
-    // Each pass replaces the observer's read scope, so it must re-read all source geometry.
-    dirtyTracker += DirtyFields.AreaPositionReads
     Snapshot.withoutReadObservation {
       geometryObserver.observe { completed = updateGeometry() }
     }
@@ -719,9 +731,6 @@ internal class HazeEffectNode(
       coordinates = coordinates,
       source = if (fromPlacement) "onPlaced" else "onGloballyPositioned",
     )
-    // Sources placed earlier in this pass have not notified observers yet (#1437), so the geometry
-    // pass always re-reads them.
-    dirtyTracker += DirtyFields.AreaPositionReads
     // Glass resolves its style against the effect size (ADR-0011). A pending refresh also needs the
     // configuration reads that an early exit dropped.
     if (!observedUpdateCompleted || _size != previousSize) {
@@ -824,12 +833,7 @@ internal class HazeEffectNode(
       clearRetainedOutput()
     }
 
-    val shouldDrawEffect = shouldPrepareDraw && if (retainOutputWhenSourceUnavailable) {
-      areas.isNotEmpty() || shouldDrawRetainedOutput()
-    } else {
-      hasDrawableSourceLayers
-    }
-    val scope = if (shouldDrawEffect) effectDrawScope() else null
+    val scope = if (shouldDrawEffect(shouldPrepareDraw, hasDrawableSourceLayers)) effectDrawScope() else null
     if (scope != null) {
       prepareEffectDraw(scope)
     }
@@ -846,6 +850,15 @@ internal class HazeEffectNode(
       }
     }
   }
+
+  /** Whether a draw prepares and draws the effect. Inputs without a source state are not gated on sources. */
+  private fun shouldDrawEffect(shouldPrepareDraw: Boolean, hasDrawableSourceLayers: Boolean = hasDrawableSourceLayers()): Boolean =
+    shouldPrepareDraw &&
+      when {
+        state == null -> true
+        retainOutputWhenSourceUnavailable -> areas.isNotEmpty() || shouldDrawRetainedOutput()
+        else -> hasDrawableSourceLayers
+      }
 
   private fun ContentDrawScope.drawContentEffect() {
     recordSurfaceContent()
@@ -931,7 +944,7 @@ internal class HazeEffectNode(
 
     val scope = effectDrawScope()
     val backdrop = try {
-      preparedSurfaceBackdrop ?: with(capability) { scope.backdropEffect(typedEffectStyle) }
+      preparedSurfaceBackdrop ?: if (surfaceBackdropPrepared) null else with(capability) { scope.backdropEffect(typedEffectStyle) }
     } catch (exception: Exception) {
       HazeLogger.d(TAG, exception) { "Backdrop effect preparation failed" }
       activateBackdropFallback(failed = true)
@@ -1089,27 +1102,21 @@ internal class HazeEffectNode(
       }
 
       if (DirtyFields.Areas in dirtyTracker) {
-        _areas.forEach { area ->
-          // Remove our pre draw listener from the current areas
-          area.preDrawListeners -= areaPreDrawListener
-        }
-
         val unfilteredAreas = stateAreas.orEmpty()
         val selection = checkNotNull(resolvedSourcesInput()).selection
-        val ancestorSourceNode = if (selection.baseSelection() == HazeSourceSelection.Behind) {
-          var result: HazeSourceNode? = null
+        // Behind: the nearest same-state ancestor sets the z threshold, and every same-state
+        // ancestor is excluded because it records this effect.
+        var nearestAncestorZIndex: Float? = null
+        val ancestorAreas = mutableListOf<HazeArea>()
+        if (selection.baseSelection() == HazeSourceSelection.Behind) {
           traverseAncestors(HazeTraversableNodeKeys.Source) { node ->
             val sourceNode = node as? HazeSourceNode
             if (sourceNode?.state === state) {
-              result = sourceNode
-              false
-            } else {
-              true
+              if (nearestAncestorZIndex == null) nearestAncestorZIndex = sourceNode.zIndex
+              ancestorAreas += sourceNode.area
             }
+            true
           }
-          result
-        } else {
-          null
         }
 
         HazeLogger.d(TAG) { "Background Areas observing: $unfilteredAreas" }
@@ -1118,7 +1125,8 @@ internal class HazeEffectNode(
           val relationshipMatches = when (selection.baseSelection()) {
             HazeSourceSelection.All -> true
             HazeSourceSelection.Behind -> {
-              ancestorSourceNode == null || metadata.zIndex < ancestorSourceNode.zIndex
+              area !in ancestorAreas &&
+                (nearestAncestorZIndex == null || metadata.zIndex < nearestAncestorZIndex)
             }
             else -> error("Unexpected base HazeSourceSelection")
           }
@@ -1184,6 +1192,7 @@ internal class HazeEffectNode(
       contentDrawArea.coordinates.screenPosition = position
       contentDrawArea.windowId = windowId
     }
+    syncPreDrawListeners()
     val state = this.state
 
     // Different Compose roots can share one window but cannot share root-local coordinates.
@@ -1212,112 +1221,94 @@ internal class HazeEffectNode(
       }
     }
 
-    // Resolved lazily on first use; layout cannot re-root the effect during an update.
-    // The configuration pass's updateTypedRenderer can dirty the layer bounds alone, so that block
-    // resolves it if needed.
-    var effectRoot: LayoutCoordinates? = null
-    if (dirtyTracker.any(AreaTransformsDirtyFields)) {
-      effectRoot = localEffectRoot()
-      updateAreaTransforms(effectRoot)
-    }
+    // Every pass re-reads all source geometry: each replaces the observer's read scope, and sources
+    // placed earlier in a layout pass have not notified observers yet (#1437).
+    // Layout cannot re-root the effect during an update.
+    val effectRoot = localEffectRoot()
+    updateAreaTransforms(effectRoot)
 
-    if (shouldUsePreDrawListener()) {
+    // Requests made before this point are consumed by the calculation below.
+    layerBoundsRefreshPending = false
+    val rootInEffect = rootBoundsInEffect(effectRoot)
+    val canUseSources = state != null && size.isSpecified && position.isSpecified
+    var left = Float.POSITIVE_INFINITY
+    var top = Float.POSITIVE_INFINITY
+    var right = Float.NEGATIVE_INFINITY
+    var bottom = Float.NEGATIVE_INFINITY
+    // Keep reading every area's size here so placing a source re-runs geometry.
+    if (canUseSources) {
       for (area in areas) {
-        area.preDrawListeners += areaPreDrawListener
-      }
-    } else {
-      // Always remove the listener when it should no longer be active,
-      // even if DirtyFields.Areas was not set this frame.
-      for (area in areas) {
-        area.preDrawListeners -= areaPreDrawListener
+        val bounds = areaBoundsInEffect(area) ?: continue
+        left = min(left, bounds.left)
+        top = min(top, bounds.top)
+        right = max(right, bounds.right)
+        bottom = max(bottom, bounds.bottom)
       }
     }
-
-    if (dirtyTracker.any(LayerBoundsDirtyFields)) {
-      // Requests made before this point are consumed by the calculation below.
-      layerBoundsRefreshPending = false
-      if (effectRoot == null) effectRoot = localEffectRoot()
-      val rootInEffect = rootBoundsInEffect(effectRoot)
-      val canUseSources = state != null && size.isSpecified && position.isSpecified
-      var left = Float.POSITIVE_INFINITY
-      var top = Float.POSITIVE_INFINITY
-      var right = Float.NEGATIVE_INFINITY
-      var bottom = Float.NEGATIVE_INFINITY
-      // Keep reading every area's size here so placing a source re-runs geometry.
-      if (canUseSources) {
-        for (area in areas) {
-          val bounds = areaBoundsInEffect(area) ?: continue
-          left = min(left, bounds.left)
-          top = min(top, bounds.top)
-          right = max(right, bounds.right)
-          bottom = max(bottom, bounds.bottom)
-        }
-      }
-      // An inverted union means every selected source is unpositioned: treat it as no sources.
-      if (canUseSources && left <= right && top <= bottom) {
-        val nodeRect = Rect(Offset.Zero, size)
-        val expanded = if (shouldExpandLayer()) {
-          calculateEffectLayerBounds(nodeRect, requireDensity())
-        } else {
-          nodeRect.inflate(nodeClipOutsetPx())
-        }
-        val clippedLayerBounds = expanded
-          .letIf(shouldClipToAreaBounds()) { rect ->
-            rect.intersect(left, top, right, bottom)
-          }
-          .intersect(rootInEffect.extendedToAreas(left, top, right, bottom))
-
-        _layerSize = Size(
-          width = clippedLayerBounds.width.coerceAtLeast(0f),
-          height = clippedLayerBounds.height.coerceAtLeast(0f),
-        )
-        _layerOffset = Offset.Zero - clippedLayerBounds.topLeft
-      } else if (shouldDrawRetainedOutput()) {
-        // Keep the previous layer bounds for source transition gaps. Recomputing
-        // bounds with no areas collapses to the node size and clears the retained layer.
-      } else if (
-        explicitInput is HazeInput.Backdrop &&
-        size.isSpecified
-      ) {
-        val rect = size.toRect()
-        val expanded = if (shouldExpandLayer()) {
-          calculateEffectLayerBounds(rect, requireDensity())
-        } else {
-          rect.inflate(nodeClipOutsetPx())
-        }
-        val clippedLayerBounds = expanded.intersect(rootInEffect)
-        _layerSize = Size(
-          width = clippedLayerBounds.width.coerceAtLeast(0f),
-          height = clippedLayerBounds.height.coerceAtLeast(0f),
-        )
-        _layerOffset = rect.topLeft - clippedLayerBounds.topLeft
-      } else if (
-        explicitInput === HazeInput.Content &&
-        size.isSpecified &&
-        !shouldClipEffectToNodeBounds() &&
-        shouldExpandLayer()
-      ) {
-        val rect = size.toRect()
-        val expanded = calculateEffectLayerBounds(rect, requireDensity())
-        _layerSize = expanded.size
-        _layerOffset = rect.topLeft - expanded.topLeft
-      } else if (
-        explicitInput === HazeInput.Content &&
-        size.isSpecified &&
-        nodeClipOutsetPx() > 0f
-      ) {
-        // Clipping or not, a layer that does not expand still reaches the draw outset.
-        val expanded = size.toRect().inflate(nodeClipOutsetPx())
-        _layerSize = expanded.size
-        _layerOffset = -expanded.topLeft
+    // An inverted union means every selected source is unpositioned: treat it as no sources.
+    if (canUseSources && left <= right && top <= bottom) {
+      val nodeRect = Rect(Offset.Zero, size)
+      val expanded = if (shouldExpandLayer()) {
+        calculateEffectLayerBounds(nodeRect, requireDensity())
       } else {
-        _layerSize = size
-        _layerOffset = Offset.Zero
+        nodeRect.inflate(nodeClipOutsetPx())
       }
-      if (_layerSize.isSpecified) {
-        val visible = Rect(Offset.Zero - _layerOffset, _layerSize).intersect(rootInEffect)
-        visibleLayerBounds = if (visible.isEmpty) Rect.Zero else visible
+      val clippedLayerBounds = expanded
+        .letIf(shouldClipToAreaBounds()) { rect ->
+          rect.intersect(left, top, right, bottom)
+        }
+        .intersect(rootInEffect.extendedToAreas(left, top, right, bottom))
+
+      _layerSize = Size(
+        width = clippedLayerBounds.width.coerceAtLeast(0f),
+        height = clippedLayerBounds.height.coerceAtLeast(0f),
+      )
+      _layerOffset = Offset.Zero - clippedLayerBounds.topLeft
+    } else if (shouldDrawRetainedOutput()) {
+      // Keep the previous layer bounds for source transition gaps. Recomputing
+      // bounds with no areas collapses to the node size and clears the retained layer.
+    } else if (
+      explicitInput is HazeInput.Backdrop &&
+      size.isSpecified
+    ) {
+      val rect = size.toRect()
+      val expanded = if (shouldExpandLayer()) {
+        calculateEffectLayerBounds(rect, requireDensity())
+      } else {
+        rect.inflate(nodeClipOutsetPx())
       }
+      val clippedLayerBounds = expanded.intersect(rootInEffect)
+      _layerSize = Size(
+        width = clippedLayerBounds.width.coerceAtLeast(0f),
+        height = clippedLayerBounds.height.coerceAtLeast(0f),
+      )
+      _layerOffset = rect.topLeft - clippedLayerBounds.topLeft
+    } else if (
+      explicitInput === HazeInput.Content &&
+      size.isSpecified &&
+      !shouldClipEffectToNodeBounds() &&
+      shouldExpandLayer()
+    ) {
+      val rect = size.toRect()
+      val expanded = calculateEffectLayerBounds(rect, requireDensity())
+      _layerSize = expanded.size
+      _layerOffset = rect.topLeft - expanded.topLeft
+    } else if (
+      explicitInput === HazeInput.Content &&
+      size.isSpecified &&
+      nodeClipOutsetPx() > 0f
+    ) {
+      // Clipping or not, a layer that does not expand still reaches the draw outset.
+      val expanded = size.toRect().inflate(nodeClipOutsetPx())
+      _layerSize = expanded.size
+      _layerOffset = -expanded.topLeft
+    } else {
+      _layerSize = size
+      _layerOffset = Offset.Zero
+    }
+    if (_layerSize.isSpecified) {
+      val visible = Rect(Offset.Zero - _layerOffset, _layerSize).intersect(rootInEffect)
+      visibleLayerBounds = if (visible.isEmpty) Rect.Zero else visible
     }
 
     invalidateIfNeeded()
@@ -1748,13 +1739,14 @@ internal class HazeEffectNode(
     val matrix = surfaceDrawTransform ?: return false
     if (layerBoundsRefreshPending || (isAttached && typedLifecycleScope.localsChanged())) refreshObservedReads(notifySurface = false)
     if (!layerSize.isSpecified || layerSize.minDimension <= 0f) return false
-    if (shouldPrepareEffectDraw()) {
+    if (shouldDrawEffect(shouldPrepareEffectDraw())) {
       withSurfaceScope(scope, matrix) { prepareEffectDraw(effectDrawScope()) }
     }
     return true
   }
 
   internal fun surfaceFootprint(scope: DrawScope, owner: LayoutCoordinates?): HazeSurfaceFootprint? {
+    surfaceBackdropPrepared = false
     // Layout cannot change before the owner draws this member in the same pass. Stored before any
     // early return, so a draw never reuses a previous pass's transform.
     surfaceDrawTransform = surfaceTransform(owner)
@@ -1774,17 +1766,24 @@ internal class HazeEffectNode(
         val renderer = backdropRenderer ?: createBackdropRenderer()?.also { backdropRenderer = it }
         if (renderer?.isSupported(scope.drawContext.canvas) != true || typedEffectRenderer !is HazeEffectRendererBackdrop<*>) {
           surfaceBudgetFallback = false
+          hasSurfaceNativeCapture = false
           activateBackdropFallback(failed = false)
           native = false
         }
       } catch (exception: Exception) {
         surfaceBudgetFallback = false
+        hasSurfaceNativeCapture = false
         HazeLogger.d(TAG, exception) { "Relocated backdrop support check failed" }
         activateBackdropFallback(failed = true)
         native = false
       }
     }
-    if (native) {
+    // A temporarily rejected member keeps drawing its portable fallback until the owner restores
+    // native, so it measures its capture with the material's current transform instead of preparing
+    // the effect again.
+    val awaitingNative = native && surfaceBudgetFallback && hasSurfaceNativeCapture
+    if (native && !awaitingNative) {
+      surfaceBackdropPrepared = true
       preparedSurfaceBackdrop = try {
         withSurfaceScope(scope, matrix) {
           val capability = typedEffectRenderer as? HazeEffectRendererBackdrop<Any?>
@@ -1797,33 +1796,36 @@ internal class HazeEffectNode(
         native = false
         null
       }
-      preparedSurfaceBackdrop?.let { material = material.transformedBy(it.materialTransform) }
+      hasSurfaceNativeCapture = preparedSurfaceBackdrop != null
     }
-    if (!native && shouldPrepareEffectDraw()) {
+    val captureTransform = if (awaitingNative) {
+      withSurfaceScope(scope, matrix) {
+        val capability = typedEffectRenderer as HazeEffectRendererBackdrop<Any?>
+        with(capability) { HazeEffectDrawScopeImpl(this@withSurfaceScope, this@HazeEffectNode, typedEffectSampling).backdropMaterialTransform(typedEffectStyle) }
+      }
+    } else {
+      preparedSurfaceBackdrop?.materialTransform
+    }
+    captureTransform?.let { material = material.scaledByContentTransform(it) }
+    if (!native && shouldDrawEffect(shouldPrepareEffectDraw())) {
       withSurfaceScope(scope, matrix) { prepareEffectDraw(effectDrawScope()) }
     }
-    val output = matrix.map(layer.transformedBy(interaction))
-    val capture = if (native) {
+    val output = matrix.map(layer.scaledByContentTransform(interaction))
+    // A declined effect reports no capture: its draw falls back to content for this frame.
+    val capture = if (native && captureTransform != null) {
       // HWUI snapshots the transformed node subset with roundOut(), then filters only that image.
       // Convert that pixel-rounded root footprint back to owner coordinates, including affine scale.
-      val inRoot = checkNotNull(lastKnownCoordinates).transformToRoot().map(material.transformedBy(interaction))
+      val inRoot = checkNotNull(lastKnownCoordinates).transformToRoot().map(material.scaledByContentTransform(interaction))
       val rounded = Rect(floor(inRoot.left), floor(inRoot.top), ceil(inRoot.right), ceil(inRoot.bottom))
       checkNotNull(owner).transformToRoot().also { it.invert() }.map(rounded)
     } else {
       null
     }
     return HazeSurfaceFootprint(
-      output = if (capture != null) Rect(minOf(output.left, capture.left), minOf(output.top, capture.top), maxOf(output.right, capture.right), maxOf(output.bottom, capture.bottom)) else output,
+      output = if (capture != null) unionSurfaceBounds(output, capture) else output,
       nativeCapture = capture,
     )
   }
-
-  private fun Rect.transformedBy(transform: HazeEffectContentTransform): Rect = Rect(
-    transform.pivot.x + (left - transform.pivot.x) * transform.scaleX,
-    transform.pivot.y + (top - transform.pivot.y) * transform.scaleY,
-    transform.pivot.x + (right - transform.pivot.x) * transform.scaleX,
-    transform.pivot.y + (bottom - transform.pivot.y) * transform.scaleY,
-  )
 
   internal fun usePortableSurfaceInput(failed: Boolean = false, temporary: Boolean = true) {
     if (explicitInput is HazeInput.Backdrop) {
@@ -1835,8 +1837,10 @@ internal class HazeEffectNode(
         activateBackdropFallback(failed = failed)
       }
       surfaceBudgetFallback = recoverable
+      if (!recoverable) hasSurfaceNativeCapture = false
     }
     preparedSurfaceBackdrop = null
+    surfaceBackdropPrepared = false
   }
 
   internal fun restoreSurfaceInput() {
@@ -1847,7 +1851,6 @@ internal class HazeEffectNode(
     backdropBackendState.attach(backdropEnabledAtAttach)
     refreshResolvedSourcesInput(previousSources)
     // Reached while the owner draws its surfaces, so it is not notified here.
-    dirtyTracker += DirtyFields.AreaPositionReads
     refreshObservedReads(notifySurface = false)
   }
 
@@ -1878,6 +1881,7 @@ internal class HazeEffectNode(
       }
     } finally {
       preparedSurfaceBackdrop = null
+      surfaceBackdropPrepared = false
       surfaceDrawTransform = null
       isDrawing = false
     }
@@ -2064,10 +2068,8 @@ internal fun HazeEffectNode.shouldUsePreDrawListener(): Boolean {
 
 @Suppress("ConstPropertyName", "ktlint:standard:property-naming")
 internal object DirtyFields {
-  const val Position: Int = 0b1
-  const val AreaTransforms: Int = Position shl 1
-  const val AreaPositionReads: Int = AreaTransforms shl 1
-  const val Size: Int = AreaPositionReads shl 1
+  const val AreaTransforms: Int = 0b1
+  const val Size: Int = AreaTransforms shl 1
   const val Areas: Int = Size shl 1
   const val LayerSize: Int = Areas shl 1
   const val LayerOffset: Int = LayerSize shl 1
@@ -2087,9 +2089,7 @@ internal object DirtyFields {
 
   fun stringify(dirtyTracker: Bitmask): String {
     val params = buildList {
-      if (Position in dirtyTracker) add("Position")
       if (AreaTransforms in dirtyTracker) add("AreaTransforms")
-      if (AreaPositionReads in dirtyTracker) add("AreaPositionReads")
       if (Size in dirtyTracker) add("Size")
       if (LayerSize in dirtyTracker) add("LayerSize")
       if (LayerOffset in dirtyTracker) add("LayerOffset")
@@ -2101,22 +2101,6 @@ internal object DirtyFields {
     return params.joinToString(separator = ", ", prefix = "[", postfix = "]")
   }
 }
-
-/** Dirty fields that warrant recomputing area transforms. */
-internal val AreaTransformsDirtyFields: Int =
-  DirtyFields.Position or
-    DirtyFields.Areas or
-    DirtyFields.AreaPositionReads
-
-/** Dirty fields that warrant recomputing layer bounds. */
-internal val LayerBoundsDirtyFields: Int =
-  DirtyFields.Position or
-    DirtyFields.AreaTransforms or
-    DirtyFields.AreaPositionReads or
-    DirtyFields.Size or
-    DirtyFields.Areas or
-    DirtyFields.ExpandLayer or
-    DirtyFields.VisualEffectLayerBounds
 
 /** Whether this matrix only translates in x and y, by its [Matrix.TranslateX] and [Matrix.TranslateY] values. */
 internal fun Matrix.isTranslationOnly(): Boolean {

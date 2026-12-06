@@ -9,6 +9,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.GraphicsContext
@@ -16,13 +17,16 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.RenderEffect
 import androidx.compose.ui.graphics.Shader
 import androidx.compose.ui.graphics.ShaderBrush
+import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.inset
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.layer.CompositingStrategy
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.roundToIntSize
 import dev.chrisbanes.haze.ExperimentalHazeApi
@@ -48,6 +52,9 @@ import dev.chrisbanes.haze.trace
 import dev.chrisbanes.haze.translate
 import dev.chrisbanes.haze.wrapRuntimeShaderConstruction
 import kotlin.math.ceil
+import kotlin.math.floor
+import kotlin.math.max
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalHazeApi::class, InternalHazeApi::class)
 internal class RuntimeShaderGlassDelegate(
@@ -140,6 +147,10 @@ internal class RuntimeShaderGlassDelegate(
   private var recordedRimLayer: GraphicsLayer? = null
   private var recordedRimKey: GlassRimEffectKey? = null
   private var recordedRimSupportsDirectDrawing = false
+  private var retainedRimKey: RetainedRimKey? = null
+  private var retainedRimLayer: GraphicsLayer? = null
+  private var previousRimKey: RetainedRimKey? = null
+  private var presentedRimFollowUpPending = false
   internal val layers = GlassLayers()
   private var graphicsContext: GraphicsContext? = null
   private var preparedRender: GlassPreparedRender? = null
@@ -164,6 +175,11 @@ internal class RuntimeShaderGlassDelegate(
     private set
   internal var opticalRecordCount: Int = 0
     private set
+
+  // What the last fused record drew, for canReuseFusedRecording.
+  private var fusedRecordLayerBlurFactor: Float = Float.NaN
+  private var fusedRecordCoordinates: GlassCoordinates? = null
+  private var fusedRecordBlurred: GraphicsLayer? = null
   internal var detailRecordCount: Int = 0
     private set
   internal var rimRecordCount: Int = 0
@@ -227,6 +243,9 @@ internal class RuntimeShaderGlassDelegate(
       refreshPreparedAvailability(params, currentRenderEffects)
 
       val blurRequired = !supportsFusedGlassRenderEffect && shouldBlur(params, currentRenderEffects)
+      // A fused layer blur holds its reduced copy in the blurred slot, which the fused path
+      // otherwise leaves empty, and draws its sharp share straight from the source.
+      val layerBlurRequired = supportsFusedGlassRenderEffect && currentPreparedRender.layerBlurFactor > 0f
       val depthMixRequired =
         !supportsFusedGlassRenderEffect && shouldDepthMix(params, currentRenderEffects)
       val refractionDetailRequired = !supportsFusedGlassRenderEffect &&
@@ -244,7 +263,7 @@ internal class RuntimeShaderGlassDelegate(
         if (blurEffects.native != null) {
           layers.releaseBlurIntermediates(currentGraphicsContext)
         }
-      } else {
+      } else if (!layerBlurRequired) {
         layers.releaseBlurred(currentGraphicsContext)
       }
       if (!depthMixRequired) {
@@ -279,6 +298,9 @@ internal class RuntimeShaderGlassDelegate(
       if (depthMixRequired) {
         layers.ensureDepthMixed(currentGraphicsContext)
       }
+      if (layerBlurRequired) {
+        layers.ensureBlurred(currentGraphicsContext)
+      }
       layers.ensureOptical(currentGraphicsContext)
       if (refractionDetailRequired) {
         layers.ensureRefractionDetail(currentGraphicsContext)
@@ -287,6 +309,19 @@ internal class RuntimeShaderGlassDelegate(
       }
       if (rimRequired) {
         layers.ensureRim(currentGraphicsContext)
+      }
+      val presentedRimSize = currentPreparedRender.plan.layers.firstOrNull { it.kind == GlassRetainedLayerKind.PresentedRim }?.size
+      if (rimRequired && presentedRimSize != null) {
+        // A recording larger than the new plan would outlive it until the rim settles again.
+        val held = layers.presentedRim?.size
+        if (held != null && (held.width > presentedRimSize.width || held.height > presentedRimSize.height)) {
+          layers.releasePresentedRim(currentGraphicsContext)
+          clearPresentedRimMetadata()
+        }
+        layers.ensurePresentedRim(currentGraphicsContext)
+      } else {
+        layers.releasePresentedRim(currentGraphicsContext)
+        clearPresentedRimMetadata()
       }
       layers.prepareInteraction(
         optics = interactionOpticsRequired,
@@ -530,21 +565,24 @@ internal class RuntimeShaderGlassDelegate(
         )
         if (supportsFusedGlassRenderEffect) {
           val baseInputsChanged = previousInputs == null || !previousInputs.hasSameBaseAs(currentInputs)
+          val reuseRecording = !shouldRecordSource && retainedOutputAvailable && previousInputs != null && (
+            !baseInputsChanged ||
+              canReuseFusedRecording(previousInputs, currentInputs, render.layerBlurFactor, params.coordinates)
+            )
           val completedOptical = requireRetainedStage(
-            if (
-              shouldRecordSource ||
-              baseInputsChanged ||
-              !retainedOutputAvailable
-            ) {
+            if (reuseRecording) {
+              layers.optical?.takeUnless { it.isReleased }?.also { optical ->
+                if (baseInputsChanged) optical.renderEffect = effects.optical.asComposeRenderEffect()
+              }
+            } else {
               trace(GlassTraceSection.Optical) {
                 recordFusedOutput(
                   source = source,
                   params = params,
                   renderEffect = effects.optical,
+                  layerBlurFactor = render.layerBlurFactor,
                 )
               }
-            } else {
-              layers.optical?.takeUnless { it.isReleased }
             },
             ::clearRetainedOutput,
           ) ?: return
@@ -883,9 +921,111 @@ internal class RuntimeShaderGlassDelegate(
           recordRimIfNeeded(render, effects) ?: return
         }
         // Whole pixels, so the trim does not thin the outline's own anti-aliased edge.
-        drawCompletedLayer(rim, context, params, alpha = render.alpha, clipOutsetPx = ceil(effect.nodeClipOutsetPx()))
+        val clipOutsetPx = ceil(effect.nodeClipOutsetPx())
+        // A RenderEffect rim is already rasterized offscreen, so only a direct draw is retained.
+        val presented = layers.presentedRim?.takeUnless { it.isReleased || rim.renderEffect != null }
+        val plannedSize = render.plan.layers.firstOrNull { it.kind == GlassRetainedLayerKind.PresentedRim }?.size
+        if (presented != null && plannedSize != null) {
+          drawRetainedRim(presented, rim, context, params, plannedSize, alpha = render.alpha, clipOutsetPx = clipOutsetPx)
+        } else {
+          drawCompletedLayer(rim, context, params, alpha = render.alpha, clipOutsetPx = clipOutsetPx)
+        }
       }
     }
+
+  /**
+   * Draws a merged [rim] through [layer], which HWUI keeps between frames. A merged rim's direct
+   * draw evaluates the field over its whole bounds, which replayed every frame costs about a tenth
+   * of a container's GPU power. [layer] records exactly what [drawCompletedLayer] would draw, in
+   * this node's space and at its resolution, so it composites without resampling and only
+   * rasterizes again when the rim or its placement changes.
+   */
+  private fun DrawScope.drawRetainedRim(
+    layer: GraphicsLayer,
+    rim: GraphicsLayer,
+    context: HazeEffectRuntimeDrawScope,
+    params: GlassRenderParams,
+    plannedSize: IntSize,
+    alpha: Float,
+    clipOutsetPx: Float,
+  ) {
+    val clip = effect.shouldClipToNodeBounds()
+    val key = RetainedRimKey(rimRecordCount, size, params.coordinates, context.layerOffset, effect.nodeClipOutsetPx(), clip)
+    // Whole node pixels covering what the rim can draw: its presented bounds, trimmed as drawn.
+    val bounds = retainedRimBounds(params, context, clip)
+    // Only within the pixels the budget planned for it, so the optional cache never exceeds it.
+    val fits = bounds.width in 1..plannedSize.width && bounds.height in 1..plannedSize.height
+    // While the rim or its placement changes every frame, as when scrolling, recording it again
+    // each frame would add work, so it draws directly until a frame repeats the previous one. The
+    // follow-up frame covers a change that is the last one.
+    val settled = key == previousRimKey
+    previousRimKey = key
+    val recorded = key == retainedRimKey && layer === retainedRimLayer
+    if (!fits || (!recorded && !settled)) {
+      drawCompletedLayer(rim, context, params, alpha = alpha, clipOutsetPx = clipOutsetPx)
+      // An invalidation during this draw would be cleared when its recording ends, so ask after it.
+      // The follow-up repeats this placement unless something else moves it again.
+      if (fits && !presentedRimFollowUpPending) {
+        presentedRimFollowUpPending = true
+        context.coroutineScope.launch {
+          presentedRimFollowUpPending = false
+          context.invalidateDraw()
+        }
+      }
+      return
+    }
+    if (!recorded) {
+      trace(GlassTraceSection.PresentedRim) {
+        layer.compositingStrategy = CompositingStrategy.Offscreen
+        val nodeSize = size
+        recordGlassLayer(layer, IntSize(bounds.width, bounds.height)) {
+          // Restores the node's origin and size, which the presentation transform and clips read.
+          inset(
+            left = -bounds.left.toFloat(),
+            top = -bounds.top.toFloat(),
+            right = bounds.right - nodeSize.width,
+            bottom = bounds.bottom - nodeSize.height,
+          ) {
+            drawCompletedLayer(rim, context, params, alpha = 1f, clipOutsetPx = clipOutsetPx)
+          }
+        }
+        retainedRimKey = key
+        retainedRimLayer = layer
+      }
+    }
+    layer.clip = clip
+    layer.alpha = alpha
+    translate(Offset(bounds.left.toFloat(), bounds.top.toFloat())) { drawLayer(layer) }
+  }
+
+  /** The node-space pixels [drawPresented] maps the rim's sample bounds onto, clipped as drawn. */
+  private fun DrawScope.retainedRimBounds(
+    params: GlassRenderParams,
+    context: HazeEffectRuntimeDrawScope,
+    clip: Boolean,
+  ): IntRect {
+    val coordinates = params.coordinates
+    val sample = coordinates.sampleSize
+    var presented = if (coordinates.pixelAligned) {
+      Rect(
+        coordinates.presentationOffset(),
+        Size(sample.width / coordinates.captureScale.scaleX, sample.height / coordinates.captureScale.scaleY),
+      )
+    } else {
+      val scale = max(size.width / coordinates.materialSize.width, size.height / coordinates.materialSize.height)
+      Rect(-context.layerOffset, sample * scale)
+    }
+    if (clip) {
+      val outset = effect.nodeClipOutsetPx()
+      presented = presented.intersect(Rect(-outset, -outset, size.width + outset, size.height + outset))
+    }
+    return IntRect(
+      floor(presented.left).toInt(),
+      floor(presented.top).toInt(),
+      ceil(presented.right).toInt(),
+      ceil(presented.bottom).toInt(),
+    )
+  }
 
   override fun canDrawRetainedOutput(): Boolean {
     val fusedOutputAvailable = supportsFusedGlassRenderEffect
@@ -960,6 +1100,8 @@ internal class RuntimeShaderGlassDelegate(
     backdropOutputAvailable = false
     lastSuccessfulSourceSnapshot = null
     lastSuccessfulStageInputs = null
+    fusedRecordCoordinates = null
+    fusedRecordBlurred = null
   }
 
   private fun clearInteractionLayerMetadata() {
@@ -1023,10 +1165,14 @@ internal class RuntimeShaderGlassDelegate(
     recordedRimLayer = null
     recordedRimKey = null
     recordedRimSupportsDirectDrawing = false
+    clearPresentedRimMetadata()
   }
 
-  override fun detach() {
-    releaseRetainedResources(releaseShaderHandles = false)
+  private fun clearPresentedRimMetadata() {
+    retainedRimKey = null
+    retainedRimLayer = null
+    previousRimKey = null
+    presentedRimFollowUpPending = false
   }
 
   override fun release() {
@@ -1184,62 +1330,70 @@ internal class RuntimeShaderGlassDelegate(
     val coordinates = params.coordinates
     val sampleSize = coordinates.sampleSize.roundToIntSize()
     if (sampleSize.width <= 0 || sampleSize.height <= 0) return null
-    val layer = layers.source?.takeUnless { it.isReleased }
-      ?: context.requireGraphicsContext().createGraphicsLayer()
+    val existing = layers.source?.takeUnless { it.isReleased }
+    val created = existing == null
+    val layer = existing ?: context.requireGraphicsContext().createGraphicsLayer()
     // Only single surfaces are pixel-aligned, so there is never a merged background to draw.
     val backgroundColor = params.sourceBackgroundColor
     val shift = coordinates.captureShift(context.layerOffset)
     val captureScale = coordinates.captureScale
-    layer.record(size = sampleSize) {
-      if (backgroundColor.alpha > 0f) drawRect(backgroundColor)
-      fun drawInputAt(offset: Offset) = translate(offset) {
-        scale(scaleX = captureScale.scaleX, scaleY = captureScale.scaleY, pivot = Offset.Zero) {
-          with(context) { this@record.drawInput() }
+    try {
+      layer.record(size = sampleSize) {
+        if (backgroundColor.alpha > 0f) drawRect(backgroundColor)
+        fun drawInputAt(offset: Offset) = translate(offset) {
+          scale(scaleX = captureScale.scaleX, scaleY = captureScale.scaleY, pivot = Offset.Zero) {
+            with(context) { this@record.drawInput() }
+          }
+        }
+        // The coverage outset may reach beyond the captured layer. Each axis splits into the margin
+        // before the layer, the layer and the margin after it. The layer cell draws the source once,
+        // clipped so a translucent source is never composited twice; each margin cell copies the band
+        // just inside its edge, so blur and refraction there read content rather than transparency.
+        val cells = coordinates.captureCellBounds()
+        val left = cells.left
+        val top = cells.top
+        val right = cells.right
+        val bottom = cells.bottom
+        val width = sampleSize.width.toFloat()
+        val height = sampleSize.height.toFloat()
+
+        // Cell i of an axis spans bound(i) to bound(i + 1): margin, layer, margin.
+        fun bound(i: Int, start: Float, end: Float, extent: Float) = when (i) {
+          0 -> 0f
+          1 -> start
+          2 -> end
+          else -> extent
+        }
+
+        // How far a cell moves the source so the band just inside the layer edge fills it.
+        fun copyShift(i: Int, start: Float, end: Float, extent: Float) = when (i) {
+          0 -> -start
+          1 -> 0f
+          else -> extent - end
+        }
+
+        // Margin cells only exist where a margin was added; sub-pixel slivers at the far edge of the
+        // sample padding are out of the coverage outset's reach, so they are left as they are.
+        fun isCell(i: Int, from: Float, to: Float) = to > from && (i == 1 || to - from >= 1f)
+        for (column in 0..2) {
+          val x0 = bound(column, left, right, width)
+          val x1 = bound(column + 1, left, right, width)
+          if (!isCell(column, x0, x1)) continue
+          val dx = copyShift(column, left, right, width)
+          for (row in 0..2) {
+            val y0 = bound(row, top, bottom, height)
+            val y1 = bound(row + 1, top, bottom, height)
+            if (!isCell(row, y0, y1)) continue
+            val dy = copyShift(row, top, bottom, height)
+            clipRect(x0, y0, x1, y1) { drawInputAt(Offset(shift.x + dx, shift.y + dy)) }
+          }
         }
       }
-      // The coverage outset may reach beyond the captured layer. Each axis splits into the margin
-      // before the layer, the layer and the margin after it. The layer cell draws the source once,
-      // clipped so a translucent source is never composited twice; each margin cell copies the band
-      // just inside its edge, so blur and refraction there read content rather than transparency.
-      val cells = coordinates.captureCellBounds()
-      val left = cells.left
-      val top = cells.top
-      val right = cells.right
-      val bottom = cells.bottom
-      val width = sampleSize.width.toFloat()
-      val height = sampleSize.height.toFloat()
-
-      // Cell i of an axis spans bound(i) to bound(i + 1): margin, layer, margin.
-      fun bound(i: Int, start: Float, end: Float, extent: Float) = when (i) {
-        0 -> 0f
-        1 -> start
-        2 -> end
-        else -> extent
-      }
-
-      // How far a cell moves the source so the band just inside the layer edge fills it.
-      fun copyShift(i: Int, start: Float, end: Float, extent: Float) = when (i) {
-        0 -> -start
-        1 -> 0f
-        else -> extent - end
-      }
-
-      // Margin cells only exist where a margin was added; sub-pixel slivers at the far edge of the
-      // sample padding are out of the coverage outset's reach, so they are left as they are.
-      fun isCell(i: Int, from: Float, to: Float) = to > from && (i == 1 || to - from >= 1f)
-      for (column in 0..2) {
-        val x0 = bound(column, left, right, width)
-        val x1 = bound(column + 1, left, right, width)
-        if (!isCell(column, x0, x1)) continue
-        val dx = copyShift(column, left, right, width)
-        for (row in 0..2) {
-          val y0 = bound(row, top, bottom, height)
-          val y1 = bound(row + 1, top, bottom, height)
-          if (!isCell(row, y0, y1)) continue
-          val dy = copyShift(row, top, bottom, height)
-          clipRect(x0, y0, x1, y1) { drawInputAt(Offset(shift.x + dx, shift.y + dy)) }
-        }
-      }
+    } catch (t: Throwable) {
+      // A layer created here is never returned or adopted, so it is released here. A reused layer
+      // stays with its owner.
+      if (created) context.requireGraphicsContext().releaseGraphicsLayer(layer)
+      throw t
     }
     layer.setRectOutline(size = Size(sampleSize.width.toFloat(), sampleSize.height.toFloat()))
     layers.adoptSource(layer, context.requireGraphicsContext())
@@ -1355,18 +1509,56 @@ internal class RuntimeShaderGlassDelegate(
     source: GraphicsLayer,
     params: GlassRenderParams,
     renderEffect: PlatformRenderEffect,
-  ): GraphicsLayer? = layers.optical?.takeUnless { it.isReleased }?.also { layer ->
+    layerBlurFactor: Float,
+  ): GraphicsLayer? {
+    val layer = layers.optical?.takeUnless { it.isReleased } ?: return null
     source.alpha = 1f
     source.blendMode = BlendMode.SrcOver
     layer.alpha = 1f
     layer.blendMode = BlendMode.SrcOver
     layer.compositingStrategy = CompositingStrategy.Auto
     layer.renderEffect = renderEffect.asComposeRenderEffect()
-    recordGlassLayer(layer, params.coordinates.sampleSize.roundToIntSize()) {
-      drawLayer(source)
+    var blurred: GraphicsLayer? = null
+    if (layerBlurFactor > 0f) {
+      blurred = layers.blurred?.takeUnless { it.isReleased } ?: return null
+      recordLayerBlurDepthInput(
+        layer = layer,
+        source = source,
+        blurred = blurred,
+        params = params,
+        factor = layerBlurFactor,
+      )
+    } else {
+      recordGlassLayer(layer, params.coordinates.sampleSize.roundToIntSize()) {
+        drawLayer(source)
+      }
     }
     opticalRecordCount++
+    fusedRecordLayerBlurFactor = layerBlurFactor
+    fusedRecordCoordinates = params.coordinates
+    fusedRecordBlurred = blurred
+    return layer
   }
+
+  /**
+   * Whether a change of [current] from [previous] alters only the fused effect, so the last fused
+   * record stays valid and the optical layer needs only its new effect. HWUI then applies that
+   * effect to the retained layers without re-rendering them, which a re-record would force (#1918).
+   *
+   * The record draws the source, the depth and, through [layerBlurFactor], the reduced blurred copy
+   * at [coordinates], so each of those must match what it last drew.
+   */
+  private fun canReuseFusedRecording(
+    previous: GlassStageInputs,
+    current: GlassStageInputs,
+    layerBlurFactor: Float,
+    coordinates: GlassCoordinates,
+  ): Boolean = previous.blur == current.blur &&
+    previous.depth.compareTo(current.depth) == 0 &&
+    previous.detail == current.detail &&
+    fusedRecordLayerBlurFactor.compareTo(layerBlurFactor) == 0 &&
+    fusedRecordCoordinates == coordinates &&
+    (layerBlurFactor <= 0f || fusedRecordBlurred.let { it != null && it === layers.blurred && !it.isReleased })
 
   private fun DrawScope.recordOptical(
     input: GraphicsLayer,
@@ -1481,6 +1673,11 @@ internal class RuntimeShaderGlassDelegate(
       // The rim is procedural: supported canvases can draw it without an offscreen effect.
       // Keep the original RenderEffect path for canvases that cannot draw a RuntimeShader.
       layer.renderEffect = rimEffect.takeUnless { drawnDirectly }?.asComposeRenderEffect()
+      // A RenderEffect rim is never presented through the retained copy, so free its pixels.
+      if (!drawnDirectly) {
+        layers.releasePresentedRim(graphicsContext)
+        clearPresentedRimMetadata()
+      }
       recordedRimLayer = layer
       recordedRimKey = key
       recordedRimSupportsDirectDrawing = supportsDirectDrawing
@@ -1949,11 +2146,15 @@ internal class RuntimeShaderGlassDelegate(
     }
     val backdropMergedBackground = render.params.mergedBackground.takeIf { backdrop }
     val interaction = render.interactionUniforms.takeIf { render.interactionTopology.hasOptics }
+    // A layer blur draws the blur and depth mix as the optical layer's content: the effect has neither.
+    val layerBlur = !backdrop && render.layerBlurFactor > 0f
+    val blurKey = render.blurKey.takeUnless { layerBlur }
+    val depth = if (layerBlur) 0f else render.params.depth
     val currentFusedKey = fusedEffectKey
     // Compare the components first, so an unchanged frame does not build a key to throw away.
     val fusedKeyChanged = currentFusedKey == null || fusedEffect == null || !currentFusedKey.matches(
-      blur = render.blurKey,
-      depth = render.params.depth,
+      blur = blurKey,
+      depth = depth,
       optical = render.opticalKey,
       detail = render.refractionDetailKey,
       interaction = interaction,
@@ -1962,8 +2163,8 @@ internal class RuntimeShaderGlassDelegate(
     )
     if (fusedKeyChanged) {
       val nextFusedEffectKey = GlassFusedEffectKey(
-        blur = render.blurKey,
-        depth = render.params.depth,
+        blur = blurKey,
+        depth = depth,
         optical = render.opticalKey,
         detail = render.refractionDetailKey,
         interaction = interaction,
@@ -2447,6 +2648,20 @@ internal fun createGlassBlurRenderEffectWithInput(
 
 internal expect val supportsFusedGlassRenderEffect: Boolean
 
+/** Whether an offscreen [GraphicsLayer] keeps its pixels between frames until it is re-recorded. */
+internal expect val retainsOffscreenGlassLayers: Boolean
+
+/** What a retained rim recording depends on besides the rim's own recording. */
+@Poko
+private class RetainedRimKey(
+  val rimRecordCount: Int,
+  val size: Size,
+  val coordinates: GlassCoordinates,
+  val layerOffset: Offset,
+  val clipOutsetPx: Float,
+  val clip: Boolean,
+)
+
 internal fun createRetainedGlassOpticalRenderEffect(
   merged: Boolean = false,
   cornerShader: GlassCornerShader = GlassCornerShader.Circular,
@@ -2700,11 +2915,18 @@ internal fun RuntimeShaderUniformProvider.setRimUniforms(
   setFloatUniform("specularIntensity", key.specularIntensity)
   setColorUniform("edgeShadow", key.edgeShadow)
   setFloatUniform("specularExponent", key.specularExponent)
-  setFloatUniform(
-    "lightPosition",
-    key.lightPosition.x,
-    key.lightPosition.y,
-  )
+  val mergedField = key.mergedField
+  if (mergedField != null) {
+    // Each member lights its own part of the field.
+    val positions = scratch.floats(MergedFieldUniformScratch.STATIC_LIGHT_POSITIONS, MAX_GLASS_MERGED_MEMBERS * 2)
+    mergedField.members.forEachIndexed { index, member ->
+      positions[index * 2] = member.staticLightPosition.x
+      positions[index * 2 + 1] = member.staticLightPosition.y
+    }
+    setFloatUniform("memberStaticLightPositions", positions)
+  } else {
+    setFloatUniform("lightPosition", key.lightPosition.x, key.lightPosition.y)
+  }
   setFloatUniform("rimHighlightIntensity", key.rimHighlight.intensity)
   setFloatUniform("rimHighlightWidth", key.rimHighlight.widthPx)
   setFloatUniform("rimHighlightSides", key.rimHighlight.sides)
@@ -2712,7 +2934,6 @@ internal fun RuntimeShaderUniformProvider.setRimUniforms(
   setFloatUniform("edgeOutlineWidth", key.edgeOutline.widthPx)
   setFloatUniform("edgeOutlineTopAndBottomStrength", key.edgeOutline.topAndBottomStrength)
   setFloatUniform("coversNodeBoundEdges", if (key.coordinates.pixelAligned) 1f else 0f)
-  val mergedField = key.mergedField
   if (mergedField != null) {
     setMergedFieldUniforms(mergedField, scratch = scratch)
   } else {
@@ -2877,4 +3098,74 @@ internal inline fun requireDrawableMaterialSize(
     return null
   }
   return size
+}
+
+/**
+ * The scale factor at which this render blurs a reduced copy of its source, drawn by
+ * [recordLayerBlurDepthInput], or 0 to chain the platform blur and depth mix into the fused effect.
+ *
+ * Only a wide blur that the platform would itself downsample takes it: the platform blur halves its
+ * input until the blur is small, blurs, re-expands it and then mixes it with the sharp source, a pass
+ * each. Drawing a reduced copy, and the re-expansion and mix in the optical layer's own content pass,
+ * saves those passes.
+ */
+internal fun GlassPreparedRender.resolveLayerBlurFactor(): Float =
+  params.resolveLayerBlurFactor(blurKey?.plan, refractionDetailActive = refractionDetailKey != null)
+
+/** [GlassPreparedRender.resolveLayerBlurFactor] before the render is prepared, for its layer plan. */
+internal fun GlassRenderParams.resolveLayerBlurFactor(
+  blurPlan: SemanticBlurPlan?,
+  refractionDetailActive: Boolean,
+): Float {
+  val plan = blurPlan ?: return 0f
+  val targetSigma = layerBlurSigmaPx
+  if (targetSigma <= 0f || refractionDetailActive || depth <= 0.0001f) return 0f
+  if (plan.isIdentity || !plan.usesNativeWideBlur || progressive != null) return 0f
+  // Margin cells repeat the capture's edges inside the sample; keep the platform chain there.
+  if (!coordinates.capturesWholeSample()) return 0f
+  val factor = plan.sigmaPx / targetSigma
+  return if (factor > 1f) factor else 0f
+}
+
+/** The size of the reduced copy a [GlassPreparedRender.layerBlurFactor] render blurs. */
+internal fun IntSize.reducedForLayerBlur(factor: Float): IntSize = IntSize(
+  ceil(width / factor).toInt().coerceAtLeast(1),
+  ceil(height / factor).toInt().coerceAtLeast(1),
+)
+
+/**
+ * Records the depth input of a [GlassPreparedRender.layerBlurFactor] render as [layer]'s content: the
+ * sharp source at `1 - depth`, plus a copy of it reduced by [factor], blurred at the target sigma,
+ * scaled back up and added at `depth`. That sum is the platform depth mix, translucent sources too.
+ */
+private fun DrawScope.recordLayerBlurDepthInput(
+  layer: GraphicsLayer,
+  source: GraphicsLayer,
+  blurred: GraphicsLayer,
+  params: GlassRenderParams,
+  factor: Float,
+) {
+  val sampleSize = params.coordinates.sampleSize.roundToIntSize()
+  val reduced = sampleSize.reducedForLayerBlur(factor)
+  val radius = SemanticBlurKernel.sigmaToRadius(params.layerBlurSigmaPx)
+  val effect = BlurEffect(radius, radius, TileMode.Clamp)
+  // An equal effect leaves the layer's platform effect in place.
+  if (blurred.renderEffect != effect) blurred.renderEffect = effect
+  blurred.alpha = params.depth
+  blurred.blendMode = BlendMode.Plus
+  // Per-axis scales fill the whole rounded-up reduced layer, so its clamped edges repeat content.
+  val scaleX = reduced.width / sampleSize.width.toFloat()
+  val scaleY = reduced.height / sampleSize.height.toFloat()
+  recordGlassLayer(blurred, reduced) {
+    scale(scaleX, scaleY, pivot = Offset.Zero) { drawLayer(source) }
+  }
+  recordGlassLayer(layer, sampleSize) {
+    if (params.depth < 0.9999f) {
+      drawLayer(source)
+      // The fused effect renders this layer into its own empty target, so this scales just the
+      // source, without the offscreen pass or per-draw alpha a translucent source layer would need.
+      drawRect(Color.Black.copy(alpha = 1f - params.depth), blendMode = BlendMode.DstIn)
+    }
+    scale(1f / scaleX, 1f / scaleY, pivot = Offset.Zero) { drawLayer(blurred) }
+  }
 }

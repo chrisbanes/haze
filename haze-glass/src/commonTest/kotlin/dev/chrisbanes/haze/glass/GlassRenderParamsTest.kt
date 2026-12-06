@@ -193,6 +193,23 @@ class GlassRenderParamsTest {
   }
 
   @Test
+  fun resolveGlassStyle_invisibleRimHighlight_resolvesToNone() {
+    fun resolve(style: GlassStyle) = resolveGlassStyle(
+      effect = GlassRuntimeEffect().apply { this.style = style },
+      materialSizePx = Size(100f, 100f),
+      density = Density(2f),
+      layoutDirection = LayoutDirection.Ltr,
+    )
+
+    assertThat(resolve(GlassStyle { rimHighlight(0.8f, 3.dp, 0.5f) }).rimHighlight)
+      .isEqualTo(GlassRimHighlight(0.8f, 6f, 0.5f))
+    listOf(0f to 1.dp, 0.8f to 0.dp).forEach { (intensity, width) ->
+      val hidden = resolve(GlassStyle { rimHighlight(intensity, width, 0.5f) })
+      assertThat(hidden.rimHighlight, "$intensity $width").isEqualTo(GlassRimHighlight.None)
+    }
+  }
+
+  @Test
   fun buildGlassRenderParams_edgeOutline_scalesWidthAndKeepsRimForOutlineOnly() {
     val style = resolveGlassStyle(
       effect = GlassRuntimeEffect().apply {
@@ -979,11 +996,19 @@ class GlassRenderParamsTest {
 
   @Test
   fun retainedPlan_depthZeroOmitsBlurAndDepthLayers() {
-    val plan = buildGlassRetainedLayerPlan(
-      params = testRenderParams(depth = 0f, blurRadiusPx = 0f),
-      interaction = GlassInteractionUniforms(Offset.Zero, 0f, 0f, 1f, 0f),
+    val plan = buildGlassLayerPlan(
+      sampleSize = IntSize(100, 100),
+      blurRadiusPx = 0f,
+      depth = 0f,
+      allowNativeWideBlur = true,
+      refractionDetailActive = false,
+      rimActive = true,
+      interactionPatchSize = IntSize.Zero,
+      interactionOpticsActive = false,
+      interactionLightingActive = false,
     )
 
+    // Fused and multi-pass plans agree when there is no blur, detail or interaction.
     assertThat(plan.layers.map { it.kind }).isEqualTo(
       listOf(GlassRetainedLayerKind.Source, GlassRetainedLayerKind.Optical, GlassRetainedLayerKind.Rim),
     )
@@ -991,69 +1016,104 @@ class GlassRenderParamsTest {
 
   @Test
   fun retainedPlan_partialDepthCountsBlurAndDepthLayers() {
-    val params = testRenderParams(depth = 0.5f, blurRadiusPx = 12f)
-    val plan = buildGlassRetainedLayerPlan(
-      params = params,
-      interaction = GlassInteractionUniforms(Offset.Zero, 0f, 0f, 1f, 0f),
+    val layerBlurSize = IntSize(50, 50)
+    val plan = buildGlassLayerPlan(
+      sampleSize = IntSize(100, 100),
+      blurRadiusPx = 12f,
+      depth = 0.5f,
+      allowNativeWideBlur = true,
+      refractionDetailActive = false,
+      rimActive = true,
+      interactionPatchSize = IntSize.Zero,
+      interactionOpticsActive = false,
+      interactionLightingActive = false,
+      layerBlurSize = layerBlurSize,
     )
 
-    assertThat(plan.layers.map { it.kind }).isEqualTo(
-      listOf(
-        GlassRetainedLayerKind.Source,
-        GlassRetainedLayerKind.Blurred,
-        GlassRetainedLayerKind.DepthMixed,
-        GlassRetainedLayerKind.Optical,
-        GlassRetainedLayerKind.Rim,
-      ),
-    )
+    if (supportsFusedGlassRenderEffect) {
+      // The fused effect mixes depth itself and retains only the reduced layer blur.
+      assertThat(plan.layers).isEqualTo(
+        listOf(
+          GlassRetainedLayer(GlassRetainedLayerKind.Source, IntSize(100, 100)),
+          GlassRetainedLayer(GlassRetainedLayerKind.Blurred, layerBlurSize),
+          GlassRetainedLayer(GlassRetainedLayerKind.Optical, IntSize(100, 100)),
+          GlassRetainedLayer(GlassRetainedLayerKind.Rim, IntSize(100, 100)),
+        ),
+      )
+    } else {
+      assertThat(plan.layers.map { it.kind }).isEqualTo(
+        listOf(
+          GlassRetainedLayerKind.Source,
+          GlassRetainedLayerKind.Blurred,
+          GlassRetainedLayerKind.DepthMixed,
+          GlassRetainedLayerKind.Optical,
+          GlassRetainedLayerKind.Rim,
+        ),
+      )
+    }
   }
 
   @Test
   fun retainedPlan_interactionCountsCompositeGraph() {
-    val plan = buildGlassRetainedLayerPlan(
-      params = testRenderParams(
-        blurRadiusPx = 0f,
-        refractionStrength = 0.5f,
-        refractionScalePx = 20f,
-      ),
-      interaction = GlassInteractionUniforms(Offset.Zero, 20f, 1f, 1.1f, 0f),
+    val plan = buildGlassLayerPlan(
+      sampleSize = IntSize(100, 100),
+      blurRadiusPx = 0f,
+      depth = 0f,
+      allowNativeWideBlur = true,
+      refractionDetailActive = true,
+      rimActive = true,
+      interactionPatchSize = IntSize(48, 48),
+      interactionOpticsActive = true,
+      interactionLightingActive = true,
     )
 
-    assertThat(plan.layers.map { it.kind }).containsExactly(
-      GlassRetainedLayerKind.Source,
-      GlassRetainedLayerKind.Optical,
-      GlassRetainedLayerKind.RefractionDetail,
-      GlassRetainedLayerKind.RefractionDetailCoverage,
-      GlassRetainedLayerKind.RefractionComposite,
-      GlassRetainedLayerKind.Rim,
-      GlassRetainedLayerKind.InteractionOptical,
-      GlassRetainedLayerKind.InteractionDetail,
-      GlassRetainedLayerKind.InteractionDetailCoverage,
-      GlassRetainedLayerKind.InteractionComposite,
-      GlassRetainedLayerKind.InteractionLighting,
-    )
+    if (supportsFusedGlassRenderEffect) {
+      // The fused effect renders detail and interaction optics in its own pass.
+      assertThat(plan.layers.map { it.kind }).containsExactly(
+        GlassRetainedLayerKind.Source,
+        GlassRetainedLayerKind.Optical,
+        GlassRetainedLayerKind.Rim,
+        GlassRetainedLayerKind.InteractionLighting,
+      )
+    } else {
+      assertThat(plan.layers.map { it.kind }).containsExactly(
+        GlassRetainedLayerKind.Source,
+        GlassRetainedLayerKind.Optical,
+        GlassRetainedLayerKind.RefractionDetail,
+        GlassRetainedLayerKind.RefractionDetailCoverage,
+        GlassRetainedLayerKind.RefractionComposite,
+        GlassRetainedLayerKind.Rim,
+        GlassRetainedLayerKind.InteractionOptical,
+        GlassRetainedLayerKind.InteractionDetail,
+        GlassRetainedLayerKind.InteractionDetailCoverage,
+        GlassRetainedLayerKind.InteractionComposite,
+        GlassRetainedLayerKind.InteractionLighting,
+      )
+    }
   }
 
   @Test
   fun retainedPlan_usesFullSampleSizeForNativeWideBlur() {
-    val params = testRenderParams(
-      coordinates = GlassCoordinates(
-        sampleSize = Size(1_000f, 500f),
-        materialOrigin = Offset.Zero,
-        materialSize = Size(100f, 100f),
-        scaleFactor = 1f,
-      ),
-      depth = 1f,
+    val plan = buildGlassLayerPlan(
+      sampleSize = IntSize(1_000, 500),
       blurRadiusPx = 100f,
+      depth = 1f,
+      allowNativeWideBlur = true,
+      refractionDetailActive = false,
+      rimActive = true,
+      interactionPatchSize = IntSize.Zero,
+      interactionOpticsActive = false,
+      interactionLightingActive = false,
     )
-    val plan = buildGlassRetainedLayerPlan(
-      params = params,
-      interaction = GlassInteractionUniforms(Offset.Zero, 0f, 0f, 1f, 0f),
-    )
+    // Without a reduced layer blur, the fused effect chains the platform blur and retains none.
     assertThat(
       plan.layers.filter { it.kind.name.startsWith("Blur") },
     ).isEqualTo(
-      listOf(GlassRetainedLayer(GlassRetainedLayerKind.Blurred, IntSize(1_000, 500))),
+      if (supportsFusedGlassRenderEffect) {
+        emptyList()
+      } else {
+        listOf(GlassRetainedLayer(GlassRetainedLayerKind.Blurred, IntSize(1_000, 500)))
+      },
     )
   }
 
@@ -1073,18 +1133,17 @@ class GlassRenderParamsTest {
   }
 
   @Test
-  fun interactionUniforms_invalidPositionUsesMaterialCenterInExpandedSampleCoordinates() {
-    val uniforms = testRenderParams(
-      coordinates = GlassCoordinates(
-        sampleSize = Size(300f, 220f),
-        materialOrigin = Offset(40f, 60f),
-        materialSize = Size(200f, 100f),
-        scaleFactor = 2f,
-      ),
-    ).interactionUniforms(
+  fun uniforms_invalidPositionUsesMaterialCenterInExpandedSampleCoordinates() {
+    val coordinates = GlassCoordinates(
+      sampleSize = Size(300f, 220f),
+      materialOrigin = Offset(40f, 60f),
+      materialSize = Size(200f, 100f),
+      scaleFactor = 2f,
+    )
+    val uniforms = resolveGlassInteraction(
       state = GlassInteractionRenderState(position = Offset.Unspecified),
       radiusFraction = 0f,
-    )
+    ).uniforms(coordinates)
 
     assertThat(uniforms.position).isEqualTo(Offset(140f, 110f))
   }
@@ -1739,12 +1798,14 @@ class GlassRenderParamsTest {
     val shift = coordinates.captureShift(layerOffset)
     assertThat(shift.x + layerOffset.x * scale.scaleX).isCloseTo(coordinates.materialOrigin.x, 0.0001f)
     assertThat(shift.y + layerOffset.y * scale.scaleY).isCloseTo(coordinates.materialOrigin.y, 0.0001f)
-    // ...so the captured layer starts at the shift and spans the scaled layer...
+    // ...so the captured layer starts at the shift and spans the scaled layer, within the sample...
+    val layer = Rect(shift, Size(424.6f * scale.scaleX, 95.2f * scale.scaleY))
     val capture = checkNotNull(coordinates.captureBounds)
-    assertThat(capture.left).isCloseTo(shift.x, 0.0001f)
-    assertThat(capture.top).isCloseTo(shift.y, 0.0001f)
-    assertThat(capture.width).isCloseTo(424.6f * scale.scaleX, 0.001f)
-    assertThat(capture.height).isCloseTo(95.2f * scale.scaleY, 0.001f)
+    val expected = layer.intersect(Rect(Offset.Zero, coordinates.sampleSize))
+    assertThat(capture.left).isCloseTo(expected.left, 0.0001f)
+    assertThat(capture.top).isCloseTo(expected.top, 0.0001f)
+    assertThat(capture.right).isCloseTo(expected.right, 0.001f)
+    assertThat(capture.bottom).isCloseTo(expected.bottom, 0.001f)
     // ...and presentation maps the material origin and far edge back onto the node's edges.
     val presentation = coordinates.presentationOffset()
     assertThat(presentation.x + coordinates.materialOrigin.x / scale.scaleX).isCloseTo(0f, 0.0001f)
@@ -1781,6 +1842,22 @@ class GlassRenderParamsTest {
     )
     assertThat(coordinates.captureCellBounds()).isEqualTo(Rect(3f, 3f, 103f, 53f))
     assertThat(coordinates.captureBounds).isEqualTo(Rect(2.5f, 2.5f, 103.5f, 53.5f))
+  }
+
+  @Test
+  fun coordinates_fractionalPaddingCapturesOneCellCoveringTheSample() {
+    val coordinates = resolveGlassCoordinates(
+      layerSize = Size(260.6f, 140.6f),
+      layerOffset = Offset(30.3f, 20.3f),
+      materialSize = Size(200f, 100f),
+      scaleFactor = 1f,
+      alignToPixels = true,
+    )
+    // Rounding inwards leaves no sub-pixel sliver for a margin cell to fill by replaying the source.
+    assertThat(coordinates.materialOrigin).isEqualTo(Offset(30f, 20f))
+    assertThat(coordinates.sampleSize).isEqualTo(Size(260f, 140f))
+    // The captured layer reaches past every sample edge, so the layer cell is the only cell.
+    assertThat(coordinates.capturesWholeSample()).isTrue()
   }
 
   @Test

@@ -16,6 +16,7 @@ see the [performance guide](../../docs/performance.md); published historical mea
 | Compare resting gap, join/leave, group, press, lazy-independent or cold container workloads | [Animated container workloads](#animated-container-workloads) |
 | Compare source and native backdrop paths | [Android 37.2 comparisons](#android-372-sourcebackdrop-comparisons) |
 | Compare unshared, feed-only and nested input sharing | [Nested input-sharing comparison](#nested-input-sharing-comparison) |
+| Compare sample builds on GPU power, GPU wait and frequency in one session | [GPU-power A/B](#gpu-power-ab) |
 | Profile the desktop split path on macOS | [Metal profiling launcher](#metal-profiling-launcher) |
 | Find artifacts and interpret metrics or traces | [Results](#results) |
 | Generate and verify library baseline profiles | [Baseline-profile maintenance](BASELINE_PROFILES.md) |
@@ -38,7 +39,8 @@ For managed-device profile collection and artifact checks, use
 - Release-like, non-debuggable target build.
 - Device sufficiently charged and cool before measurement.
 - Display fixed at 60 Hz when supported; otherwise use one fixed supported rate.
-- Android fixed-performance mode enabled for stable CPU and GPU clocks.
+- Android fixed-performance mode enabled. It does not fix the GPU clock: on a Pixel 8a the GPU
+  governor still ranged from about 77 to 373 MHz with load and refresh rate.
 - Debugger detached and unrelated background work minimized.
 
 Record the device model, API level, and selected refresh rate with saved results.
@@ -50,6 +52,12 @@ app's enabled state, temporarily disable it with
 `adb shell pm disable-user --user 0 com.google.android.googlequicksearchbox`, and verify its
 processes are gone. Restore it with `adb shell pm enable com.google.android.googlequicksearchbox`
 after the run, including after a failure.
+
+If every method on an Android 17 developer preview fails in Macrobenchmark's trace query (for
+example `Failed to connect to localhost:9001`), check `adb shell dumpsys dropbox --print
+SYSTEM_TOMBSTONE` for a `trace_processor_shell` abort. On `DP11.261030.003`, the trace processor
+shipped with `androidx.benchmark` 1.5.0 crashed on every trace; the project uses 1.6.0-alpha02,
+which works there. Record the version you used with the results.
 
 ### Check CPU placement before attributing a regression
 
@@ -178,12 +186,14 @@ iteration:
 
 | Row | `graphicsLayerDrawCount` per frame | `hazeSourceRecordCount` per frame | `hazeGlassRuntimeDrawCount` |
 | --- | --- | --- | --- |
-| `source_update_independent_2` | 1.8-2.2 (two layers) | 0.9-1.1 | at least 1 every iteration |
-| `source_update_container_2` | 0.9-1.1 (one cluster layer) | 0.9-1.1 | at least 1 every iteration |
+| `source_update_independent_2` | 3.6-4.4 (two Glass layers) | 0.9-1.1 | at least 1 every iteration |
+| `source_update_container_2` | 1.8-2.2 (one cluster layer) | 0.9-1.1 | at least 1 every iteration |
 
 The slice is named by the platform and counts any offscreen Compose layer, so the bands are
-row-specific. They also detect a cluster that failed to form: a container row that shows two layers
-per frame does not exercise the cluster, and the comparison is invalid. `archive_result.py` enforces
+row-specific. Below `Quality`, including these rows' `Default` (`Balanced`), each Glass layer also
+draws a layer holding its reduced blurred source, so the bands count two layers per Glass layer.
+They also detect a cluster that failed to form: a container row that shows four layers per frame
+does not exercise the cluster, and the comparison is invalid. `archive_result.py` enforces
 these bands with `--per-frame` and `--positive`, and fails any archive in which a single-value
 metric has fewer runs than iterations or an iteration recorded fewer than `--min-frames` frames
 (a missing `frameCount` also fails; default 1; `--min-frames 0` disables the floor).
@@ -230,10 +240,10 @@ initialization. Only `effect_attach_container_2` measures it.
 
 | Scenario | Method | Geometry and variable | Per-frame gate | Pairs with |
 | --- | --- | --- | --- | --- |
-| `container_gap_2` | `containerGap2` | Two members with a 24 dp resting gap, between half (16 dp) and the full 32 dp merge distance, so each keeps a standalone weight above 0 | `graphicsLayerDrawCount` 0.9-1.1 | `source_update_container_2` |
+| `container_gap_2` | `containerGap2` | Two members with a 24 dp resting gap, between half (16 dp) and the full 32 dp merge distance, so each keeps a standalone weight above 0 | `graphicsLayerDrawCount` 1.8-2.2 | `source_update_container_2` |
 | `container_join_leave` | `containerJoinLeave` | Four fixed 60×120 dp slots 12 dp apart; the member count steps 2, 3, 4, 3, 2, 3, one change every half second, with `GlassReducedMotionPolicy.Reduced` so the morph runs at any animation scale | none: membership varies | `source_update_container_2` |
-| `container_group_3` | `containerGroup3` | Three members 48 dp apart, beyond the merge distance, sharing one `groupKey` | `graphicsLayerDrawCount` 0.9-1.1 | `source_update_container_2` |
-| `container_press_2` | `containerPress2` | The `container_2` geometry; the first member is pressed and released three times, the second has no interaction source | `graphicsLayerDrawCount` 0.9-1.1 | `source_update_container_2` |
+| `container_group_3` | `containerGroup3` | Three members 48 dp apart, beyond the merge distance, sharing one `groupKey` | `graphicsLayerDrawCount` 1.8-2.2 | `source_update_container_2` |
+| `container_press_2` | `containerPress2` | The `container_2` geometry; the first member is pressed and released three times, the second has no interaction source | `graphicsLayerDrawCount` 1.8-2.2 | `source_update_container_2` |
 | `lazy_independent_scroll` | `lazyIndependentScroll` | The `lazy_container_scroll` grid with independent Glass members and no container | none: one layer per visible member | `lazy_container_scroll` |
 | `effect_attach_container_2` | `effectAttachContainer2` | The two-member container attached at the start of the measured window | none: cold initialization | `effect_attach` (one member, no container) |
 
@@ -260,10 +270,10 @@ The 12 dp gaps and 32 dp merge distance keep all four members in one cluster.
 | Scenario | Method | Comparison | Per-frame gate | Pairs with |
 | --- | --- | --- | --- | --- |
 | `source_update_balanced_continuous` | `sourceUpdateBalancedContinuous` | Continuous corners, one surface | none | `source_update_balanced` |
-| `source_update_container_2_continuous` | `sourceUpdateContainer2Continuous` | Continuous corners, two-member cluster | `graphicsLayerDrawCount` 0.9-1.1 | `source_update_container_2` |
-| `source_update_container_4` | `sourceUpdateContainer4` | Four smaller members in one cluster | `graphicsLayerDrawCount` 0.9-1.1 | `source_update_container_2` |
-| `source_update_container_4_continuous` | `sourceUpdateContainer4Continuous` | Continuous corners, four-member cluster | `graphicsLayerDrawCount` 0.9-1.1 | `source_update_container_4` |
-| `source_update_container_4_continuous_performance` | `sourceUpdateContainer4ContinuousPerformance` | Performance mode, four continuous members | `graphicsLayerDrawCount` 0.9-1.1 | `source_update_container_4_continuous` |
+| `source_update_container_2_continuous` | `sourceUpdateContainer2Continuous` | Continuous corners, two-member cluster | `graphicsLayerDrawCount` 1.8-2.2 | `source_update_container_2` |
+| `source_update_container_4` | `sourceUpdateContainer4` | Four smaller members in one cluster | `graphicsLayerDrawCount` 1.8-2.2 | `source_update_container_2` |
+| `source_update_container_4_continuous` | `sourceUpdateContainer4Continuous` | Continuous corners, four-member cluster | `graphicsLayerDrawCount` 1.8-2.2 | `source_update_container_4` |
+| `source_update_container_4_continuous_performance` | `sourceUpdateContainer4ContinuousPerformance` | Performance mode, four continuous members | `graphicsLayerDrawCount` 1.8-2.2 | `source_update_container_4_continuous` |
 
 `gates_for` supplies the container gates; run `sourceUpdateBalancedContinuous` with `gates=()`, like
 its calibration control. The [archived #1766 report](https://github.com/chrisbanes/haze/blob/7a5ff2e1f65fd4f576c70b6b6426e9f80e96408f/docs/agents/evidence/1766/README.md)
@@ -605,11 +615,11 @@ Define the per-method gates once in the shell that runs the loops:
 gates_for() {
   gates=(--per-frame hazeSourceRecordCount=0.9:1.1 --positive hazeGlassRuntimeDrawCount)
   case "$1" in
-    sourceUpdateIndependent2) gates+=(--per-frame graphicsLayerDrawCount=1.8:2.2) ;;
+    sourceUpdateIndependent2) gates+=(--per-frame graphicsLayerDrawCount=3.6:4.4) ;;
     sourceUpdateContainer2|containerGap2|containerPress2|containerGroup3|\
       sourceUpdateContainer2Continuous|sourceUpdateContainer4|sourceUpdateContainer4Continuous|\
       sourceUpdateContainer4ContinuousPerformance)
-      gates+=(--per-frame graphicsLayerDrawCount=0.9:1.1) ;;
+      gates+=(--per-frame graphicsLayerDrawCount=1.8:2.2) ;;
   esac
 }
 ```
@@ -728,6 +738,134 @@ find "$results_dir/one" "$results_dir/two" -name '*.perfetto-trace' | sort | whi
   trace_processor_shell -q placement.sql "$trace"
 done
 ```
+
+## GPU-power A/B
+
+Use this to compare sample builds (variants) on GPU power, GPU completion wait and GPU frequency in
+one session on one device. The scripts in `internal/benchmark/gpu_power_ab/` install each variant's
+APK under one fixed benchmark APK, run a `GlassProfilingBenchmark` method per schedule line, and
+reduce the traces to a table. Run every command from the repository root. Outputs go under
+`internal/benchmark/build/`, which Git ignores, and are not committed.
+
+### Prerequisites
+
+- Follow [Prepare the device](#prepare-the-device). Keep the device plugged in, unlocked and awake.
+  Set `ANDROID_SERIAL` when several devices are attached.
+- Download Perfetto's trace processor and record its version with the results. The repository's
+  `.gitignore` already ignores a `trace_processor` file in the root.
+
+```bash
+curl -LO https://get.perfetto.dev/trace_processor && chmod +x trace_processor
+export TRACE_PROCESSOR=$PWD/trace_processor
+$TRACE_PROCESSOR --version
+```
+
+### Build and archive each variant
+
+```bash
+./gradlew --no-scan :sample:android:assembleBenchmarkRelease :internal:benchmark:assembleBenchmarkRelease
+apks=internal/benchmark/build/gpu-power-ab/apks
+mkdir -p "$apks/benchmark"
+cp internal/benchmark/build/outputs/apk/benchmarkRelease/benchmark-benchmarkRelease.apk "$apks/benchmark/"
+```
+
+For each variant, such as `ctl` (the control) and `aa`, copy the sample APK into its own
+directory and save the source change that produced it as `variant.diff`. The control's diff is
+empty. `benchmark` is reserved for the benchmark APK, so do not name a variant that.
+
+```bash
+variant=ctl  # then aa, and so on
+mkdir -p "$apks/$variant"
+cp sample/android/build/outputs/apk/benchmarkRelease/android-benchmarkRelease.apk "$apks/$variant/"
+git diff > "$apks/$variant/variant.diff"
+```
+
+Between variants, revert the previous patch, apply the next one with `git apply`, and rebuild.
+Then record the checksums once every variant is archived:
+
+```bash
+(cd internal/benchmark/build/gpu-power-ab/apks && shasum -a 256 */*.apk > SHA256SUMS)
+```
+
+### Write the schedule
+
+Each line is `<variant>-r<round> <apk-dir-name> <GlassProfilingBenchmark method>`. Name the control
+variant `ctl`: the report computes every delta against it. Randomise the order within each round so
+that thermal drift does not favour a variant. This two-round schedule compares `aa` with `ctl`:
+
+```bash
+mkdir -p internal/benchmark/build/gpu-power-ab
+cat > internal/benchmark/build/gpu-power-ab/schedule.txt <<'EOF'
+ctl-r1 ctl sourceUpdateIndependent2
+aa-r1 aa sourceUpdateContainer2
+ctl-r1 ctl sourceUpdateContainer2
+aa-r1 aa sourceUpdateIndependent2
+aa-r2 aa sourceUpdateIndependent2
+ctl-r2 ctl sourceUpdateContainer2
+ctl-r2 ctl sourceUpdateIndependent2
+aa-r2 aa sourceUpdateContainer2
+EOF
+```
+
+### Run
+
+```bash
+out=internal/benchmark/build/gpu-power-ab/run1
+internal/benchmark/gpu_power_ab/ab.sh "$out" internal/benchmark/build/gpu-power-ab/schedule.txt
+```
+
+`ab.sh` checks that every APK exists before it calls `adb`. It then disables the Google app, turns
+on fixed-performance mode, installs the benchmark APK once, and before each invocation waits for the
+battery to be at or below 30.0 C. On every exit, including interrupts, it turns fixed-performance
+mode off and re-enables the Google app only if it was enabled before the run. Each invocation must
+produce 8 iterations and 8 traces, or the script fails. It logs conditions to `$out/conditions.txt`.
+
+| Exit code | Meaning |
+| --- | --- |
+| 1 | An `adb` command failed, or an invocation did not produce 8 iterations and 8 traces |
+| 2 | An APK is missing |
+| 3 | The keyguard is showing |
+| 4 | The Google app is running |
+| 5 | The instrumentation run failed |
+| 130, 143 | Interrupted (INT, TERM) |
+
+Fix the cause and rerun the same command. The script skips every invocation whose
+`$out/<label>/<method>` directory exists. Delete the directory of an invocation that stopped
+partway, including one that failed the 8-iteration check, before the rerun.
+
+### Collect and report
+
+`collect.py` appends to its output directory, so use a fresh one. Each argument is
+`<label>/<method>=<directory>`, and the label must be `<variant>-r<round>`:
+
+```bash
+args=()
+for d in "$out"/*/*/; do
+  d=${d%/}
+  args+=("$(basename "$(dirname "$d")")/$(basename "$d")=$d")
+done
+rm -rf "$out/data"
+python3 internal/benchmark/gpu_power_ab/collect.py "$out/data" "${args[@]}"
+python3 internal/benchmark/gpu_power_ab/fixreport.py "$out/data" "$out"
+```
+
+### Read the report
+
+The report has one table per method, with one row per variant:
+
+- `gpu_mW` and `gpuL2_mW`: average power of the GPU and GPU L2 rails over the measured window.
+- `wait_ms`: mean GPU completion wait (`waitForever` total divided by its count).
+- `freq_MHz`: average GPU frequency.
+- `cpuP50_ms`: median CPU frame time.
+
+Each invocation reduces to the median of its iterations. A non-control cell shows the mean over
+rounds, then its change against the `ctl` invocation of the same round, with the per-round changes
+in brackets. When there is more than one round, the `A/A control gpu_mW` line gives the control's
+values across rounds and their spread.
+
+In the data this workflow came from, the control varied by up to about 6% between rounds for
+containers and about 16% for two separate surfaces. A delta inside the control's spread is not a
+finding. The results come from one device, and CPU frame time is not GPU shader cost.
 
 ## Nested input-sharing comparison
 
@@ -882,6 +1020,23 @@ delegate. It counts UI-thread recording, not rendered frames: with source input,
 re-renders retained Glass layers on the RenderThread, so use `graphicsLayerDrawCount` for per-frame
 layer rendering. The no-Glass control intentionally omits that metric.
 
+Glass profiling, gallery and feed rows also report GPU cost, which CPU frame timing cannot see:
+
+- `gpuCompletionWaitSumMs` and `gpuCompletionWaitCount` cover the `waitForever` section on HWUI's
+  `GPU completion` thread, one per frame. Divide the sum by the count for the GPU wait per frame.
+- `powerComponentGpuUw` and `powerComponentGpuL2Uw` give the average power of the GPU and GPU L2
+  rails over the measured block, on devices with power rails (Pixel 6 and newer). Despite the `Uw`
+  suffix, AndroidX reports these values in milliwatts. `powerTotalUw` and `powerUnselectedUw` add
+  the remaining rails.
+
+To compare builds on these metrics, see [GPU-power A/B](#gpu-power-ab).
+
+Compare GPU power only between invocations in one session, with fixed-performance mode on. The
+GPU governor raises the clock for heavier shaders, so extra shader work can show up as power and
+GPU wait while CPU frame timing and `frameOverrunMs` stay unchanged. On a Pixel 8a (Android 17
+DP11, 60 Hz), a two-member Glass container drew about 100 mW against 43 mW for the same two members
+drawn independently, with similar CPU frame duration (P50 2.8 ms against 2.6 ms).
+
 Open representative traces in Android Studio or Perfetto. Application markers describe CPU-side
 preparation, recording, and submission; they do not directly measure GPU shader duration. Inspect
 system frame-timeline and GPU data when attributing GPU cost.
@@ -907,6 +1062,7 @@ Expected Glass markers include:
   - `HazeGlass.containerTranslate` attempts to reuse the previous partition
   - `HazeGlass.containerCluster` runs when the partition cannot be reused
 - `HazeGlass.containerReconcile`
+- `HazeGlass.containerLayoutOrder` checks layout order on a container draw with no recluster pending
 - `HazeGlass.prepare`
   - `HazeGlass.prepareBudget`
   - `HazeGlass.selectDelegate`
@@ -921,6 +1077,7 @@ Expected Glass markers include:
 - `HazeGlass.optical`
 - `HazeGlass.detail`
 - `HazeGlass.rim`
+- `HazeGlass.presentedRim` records a merged rim's retained copy on Android, once its placement settles
 - `HazeGlass.interactionOptical`
 - `HazeGlass.interactionDetail`
 - `HazeGlass.interactionLighting`
@@ -931,6 +1088,11 @@ Container markers cover whole passes, rather than individual members. Compare th
 per frame; the fraction of partition checks that reuse is
 `1 - containerClusterCount / containerTranslateCount` when the latter is nonzero.
 `HazeSurfaces.portable` covers preparation and drawing when every surface uses portable input.
+`HazeSurfaces.resolveEntries` covers a merged surface resolving its members' source entries.
+`lazyContainerScroll`, `containerGroup3`, `containerPress2` and `containerJoinLeave` record each
+container marker, `HazeSurfaces.portable`, `HazeSurfaces.resolveEntries` and `Choreographer#doFrame`
+as a per-iteration sum and count (`<label>SumMs`, `<label>Count`). Divide by `frameCount` for the
+per-frame main-thread cost, and by `doFrameSumMs` for its share of main-thread frame time.
 Members resolve their captures and bounds as a batch before drawing.
 On API 29 and newer, the lazy profiling grid also records `HazeGlass.lazyDrawCpuNs` while app tracing
 is enabled and the grid is scrolling. Each counter value is the calling thread's CPU time inside one

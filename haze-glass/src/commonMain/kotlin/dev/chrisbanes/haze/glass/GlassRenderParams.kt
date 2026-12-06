@@ -11,6 +11,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.center
 import androidx.compose.ui.geometry.isFinite
+import androidx.compose.ui.geometry.lerp as lerpOffset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.layout.ScaleFactor
@@ -29,6 +30,7 @@ import dev.chrisbanes.haze.scaledContentScale
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor
+import kotlin.math.min
 
 private const val MAX_REFRACTION_DISPLACEMENT_PX = 16_384f
 
@@ -36,8 +38,8 @@ private const val MAX_REFRACTION_DISPLACEMENT_PX = 16_384f
  * Working-space placement of a Glass surface. [scaleFactor] scales optics. A [pixelAligned] surface
  * places its material on whole working pixels, capturing and presenting with the per-axis
  * [captureScale], and extends its coverage [EDGE_COVERAGE_OUTSET] working pixels past the
- * material; others use [scaleFactor] on both axes. [captureBounds] is where the captured layer
- * lies in a pixel-aligned sample, which may add a margin around it.
+ * material; others use [scaleFactor] on both axes. [captureBounds] is the part of a pixel-aligned
+ * sample the captured layer covers; the sample may add a margin around it.
  */
 internal data class GlassCoordinates(
   val sampleSize: Size,
@@ -92,26 +94,41 @@ internal fun resolveGlassCoordinates(
   val beforeY = layerOffset.y * captureScale.scaleY
   val afterX = (layerSize.width - layerOffset.x) * captureScale.scaleX - scaledMaterial.width
   val afterY = (layerSize.height - layerOffset.y) * captureScale.scaleY - scaledMaterial.height
-  // Rounding the origin up only grows the sample, so sampling reach beyond the material holds.
-  val originX = ceil(beforeX - PIXEL_EPSILON) + (if (beforeX < outset) outset else 0f)
-  val originY = ceil(beforeY - PIXEL_EPSILON) + (if (beforeY < outset) outset else 0f)
+  // A side with a margin rounds outwards, only growing the sample. A side without one rounds
+  // inwards, under a pixel short of its padding, so the captured layer covers the sample edge:
+  // a sub-pixel sliver there would need a margin cell, which replays the whole source to fill it.
+  val originX = roundSampleEdge(beforeX, beforeX < outset, outset)
+  val originY = roundSampleEdge(beforeY, beforeY < outset, outset)
+  // The sample ends with the captured layer, plus any margin; a material clipped by the layer may
+  // extend past it.
+  val sampleSize = Size(
+    roundSampleEdge(originX + scaledMaterial.width + afterX, afterX < outset, outset),
+    roundSampleEdge(originY + scaledMaterial.height + afterY, afterY < outset, outset),
+  )
   return GlassCoordinates(
-    // The sample ends with the captured layer, plus any margin; a material clipped by the layer may
-    // extend past it.
-    sampleSize = Size(
-      ceil(originX + scaledMaterial.width + afterX - PIXEL_EPSILON) + (if (afterX < outset) outset else 0f),
-      ceil(originY + scaledMaterial.height + afterY - PIXEL_EPSILON) + (if (afterY < outset) outset else 0f),
-    ),
+    sampleSize = sampleSize,
     materialOrigin = Offset(originX, originY),
     materialSize = Size(scaledMaterial.width.toFloat(), scaledMaterial.height.toFloat()),
     scaleFactor = scaleFactor,
     captureScale = captureScale,
     pixelAligned = true,
+    // A side rounded inwards leaves the layer past the sample, which does not hold that part.
     captureBounds = Rect(
       Offset(originX - beforeX, originY - beforeY),
       Size(layerSize.width * captureScale.scaleX, layerSize.height * captureScale.scaleY),
-    ),
+    ).intersect(Rect(Offset.Zero, sampleSize)),
   )
+}
+
+/** Rounds a sample edge [position] outwards past an added [outset] margin, or else inwards. */
+private fun roundSampleEdge(position: Float, margin: Boolean, outset: Float): Float =
+  if (margin) ceil(position - PIXEL_EPSILON) + outset else floor(position + PIXEL_EPSILON)
+
+/** Whether the captured layer covers the whole sample, so no margin repeats its edges. */
+internal fun GlassCoordinates.capturesWholeSample(): Boolean {
+  if (!pixelAligned) return true
+  val cells = captureCellBounds()
+  return cells.left <= 0f && cells.top <= 0f && cells.right >= sampleSize.width && cells.bottom >= sampleSize.height
 }
 
 /** Where [layerOffset] lands in working space for a pixel-aligned capture. */
@@ -326,6 +343,8 @@ internal data class GlassRenderParams(
   val edgeOutline: GlassEdgeOutline = GlassEdgeOutline.None,
   /** See [HazePerformanceMode.usesCircularCornerOptics]. */
   val circularCornerOptics: Boolean = false,
+  /** See [HazePerformanceMode.resolveGlassLayerBlurSigma]. */
+  val layerBlurSigmaPx: Float = 0f,
 )
 
 internal data class GlassBlurEffectKey(
@@ -337,6 +356,8 @@ internal data class GlassBlurEffectKey(
   val sourceIsOpaque: Boolean = false,
   /** A pixel-aligned surface's material, which its taps clamp to (#1775); null otherwise. */
   val tapBounds: Rect? = null,
+  /** See [HazePerformanceMode.resolveGlassLayerBlurSigma]. */
+  val layerBlurSigmaPx: Float = 0f,
 )
 
 internal fun GlassRenderParams.blurEffectKey(): GlassBlurEffectKey {
@@ -356,6 +377,7 @@ internal fun GlassRenderParams.blurEffectKey(): GlassBlurEffectKey {
     maskCoordinateScale = if (progressive != null) 1f / coordinates.scaleFactor else 1f,
     sourceIsOpaque = isSourceOpaque,
     tapBounds = if (coordinates.pixelAligned) Rect(coordinates.materialOrigin, coordinates.materialSize) else null,
+    layerBlurSigmaPx = layerBlurSigmaPx,
   )
 }
 
@@ -606,11 +628,6 @@ internal fun resolveGlassInteraction(
   whitePointDelta = state.whitePointDelta.finiteOr(0f).coerceIn(-1f, 1f),
 )
 
-internal fun GlassRenderParams.interactionUniforms(
-  state: GlassInteractionRenderState,
-  radiusFraction: Float,
-): GlassInteractionUniforms = resolveGlassInteraction(state, radiusFraction).uniforms(coordinates)
-
 internal data class ResolvedGlassStyle(
   val resolvedOptics: ResolvedGlassOptics,
   val specularIntensity: Float,
@@ -693,7 +710,7 @@ internal fun resolveGlassStyle(
     },
     fallbackColor = if (effect.fallbackColor.isSpecified) effect.fallbackColor else automaticColor.copy(alpha = automaticAlpha),
     drawOutsetPx = with(density) { effect.drawExtent.toPx() }.finiteOrZero().coerceAtLeast(0f),
-    // An invisible outline is None, so it neither separates members nor rebuilds the rim.
+    // An invisible outline or rim highlight is None, so it neither separates members nor rebuilds the rim.
     edgeOutline = GlassEdgeOutline(
       color = effect.edgeOutlineColor,
       widthPx = with(density) { effect.edgeOutlineWidth.toPx() }.finiteOrZero().coerceAtLeast(0f),
@@ -703,7 +720,7 @@ internal fun resolveGlassStyle(
       intensity = effect.rimHighlightIntensity,
       widthPx = with(density) { effect.rimHighlightWidth.toPx() }.finiteOrZero().coerceAtLeast(0f),
       sides = effect.rimHighlightSides,
-    ),
+    ).takeIf { it.isVisible } ?: GlassRimHighlight.None,
   ).withAccessibility(
     settings = effect.accessibilitySettings,
     minimumBorderSoftnessPx = defaultEdgeSoftnessPx,
@@ -771,6 +788,11 @@ internal fun Alignment.resolveLightPosition(
     horizontalBias = horizontalBias,
     verticalBias = verticalBias,
   )
+  is GlassLightLerp -> lerpOffset(
+    from.resolveLightPosition(materialSizePx, layoutDirection),
+    to.resolveLightPosition(materialSizePx, layoutDirection),
+    fraction,
+  )
   else -> align(
     size = IntSize.Zero,
     space = materialSizePx.roundToIntSize(),
@@ -791,6 +813,7 @@ internal fun buildGlassRenderParams(
   style: ResolvedGlassStyle,
   coordinates: GlassCoordinates,
   circularCornerOptics: Boolean = false,
+  layerBlurSigmaPx: Float = 0f,
 ): GlassRenderParams {
   val scaleFactor = coordinates.scaleFactor
   val resolvedOptics = style.resolvedOptics
@@ -833,38 +856,7 @@ internal fun buildGlassRenderParams(
     rimHighlight = style.rimHighlight.scaled(scaleFactor),
     edgeOutline = style.edgeOutline.scaled(scaleFactor),
     circularCornerOptics = circularCornerOptics,
-  )
-}
-
-internal fun buildGlassRetainedLayerPlan(
-  params: GlassRenderParams,
-  interaction: GlassInteractionUniforms,
-  interactionTopology: GlassInteractionTopology = GlassInteractionTopology(
-    hasOptics = interaction.hasOptics,
-    hasLighting = interaction.hasLighting,
-    maxRefractionMultiplier = interaction.refractionMultiplier,
-  ),
-): GlassRetainedLayerPlan {
-  val sampleSize = params.coordinates.sampleSize.roundToIntSize()
-  val blurActive = params.depth > 0f && params.blurRadiusPx > 0f
-  val blurPlan = if (blurActive) params.blurEffectKey().plan else null
-  val interactionPatchSize = calculateGlassInteractionPatchSize(
-    params,
-    radiusFraction = interaction.radiusPx / params.coordinates.materialSize.minDimension,
-    topology = interactionTopology,
-  )
-  val interactionLayersActive = interactionPatchSize.width > 0 && interactionPatchSize.height > 0
-  return buildGlassRetainedLayerPlan(
-    sampleSize = sampleSize,
-    blurActive = blurPlan != null,
-    nativeBlurActive = blurPlan?.usesNativeWideBlur == true,
-    depthMixActive = blurActive && params.depth < 1f,
-    refractionDetailActive = params.activeRefractionDetailEffectKey(params.refractionDetailIntensity) != null,
-    rimActive = hasGlassRim(params.specularIntensity, params.edgeShadow, params.rimHighlight, params.edgeOutline),
-    interactionPatchSize = interactionPatchSize,
-    interactionOpticsActive = interactionLayersActive && interactionTopology.hasOptics,
-    interactionLightingActive = interactionLayersActive && interactionTopology.hasLighting,
-    groupCompositeSize = null,
+    layerBlurSigmaPx = layerBlurSigmaPx,
   )
 }
 
@@ -883,6 +875,21 @@ internal fun resolveGlassInteractionPatchSize(
   )
 }
 
+/**
+ * The node-space pixels a merged rim's retained presentation can cover, or null where the rim is
+ * not retained: the sample bounds at presentation scale, rounded out a pixel either side.
+ */
+internal fun GlassRenderParams.presentedRimSize(): IntSize? {
+  if (!retainsOffscreenGlassLayers || mergedField == null) return null
+  val coordinates = coordinates
+  val scaleX = 1f / min(coordinates.captureScale.scaleX, coordinates.scaleFactor)
+  val scaleY = 1f / min(coordinates.captureScale.scaleY, coordinates.scaleFactor)
+  return IntSize(
+    ceil(coordinates.sampleSize.width * scaleX).toInt() + 2,
+    ceil(coordinates.sampleSize.height * scaleY).toInt() + 2,
+  )
+}
+
 internal fun buildGlassLayerPlan(
   sampleSize: IntSize,
   groupCompositeSize: IntSize? = null,
@@ -894,17 +901,27 @@ internal fun buildGlassLayerPlan(
   interactionPatchSize: IntSize = sampleSize,
   interactionOpticsActive: Boolean,
   interactionLightingActive: Boolean,
+  layerBlurSize: IntSize? = null,
+  presentedRimSize: IntSize? = null,
 ): GlassRetainedLayerPlan {
   val interactionLayersActive =
     interactionPatchSize.width > 0 && interactionPatchSize.height > 0
   if (supportsFusedGlassRenderEffect) {
-    return buildGlassFusedLayerPlan(
+    val plan = buildGlassFusedLayerPlan(
       sampleSize = sampleSize,
+      layerBlurSize = layerBlurSize,
       rimActive = rimActive,
       interactionPatchSize = interactionPatchSize,
       interactionLightingActive = interactionLayersActive && interactionLightingActive,
       groupCompositeSize = groupCompositeSize,
     )
+    if (!rimActive || presentedRimSize == null) return plan
+    // The presented rim is an optional cache: plan it only where the surface still fits with it.
+    val withPresentedRim = GlassRetainedLayerPlan(
+      plan.layers + GlassRetainedLayer(GlassRetainedLayerKind.PresentedRim, presentedRimSize),
+      plan.allowsEmpty,
+    )
+    return if (withPresentedRim.fitsGlassRenderBudget()) withPresentedRim else plan
   }
   val blurActive = depth > 0f && blurRadiusPx > 0f
   val nativeBlurActive = blurActive && allowNativeWideBlur &&
@@ -1001,6 +1018,7 @@ private fun buildGlassRetainedLayerPlan(
 
 private fun buildGlassFusedLayerPlan(
   sampleSize: IntSize,
+  layerBlurSize: IntSize?,
   rimActive: Boolean,
   interactionPatchSize: IntSize = IntSize.Zero,
   interactionLightingActive: Boolean = false,
@@ -1008,6 +1026,8 @@ private fun buildGlassFusedLayerPlan(
 ): GlassRetainedLayerPlan = GlassRetainedLayerPlan(
   buildList {
     add(GlassRetainedLayer(GlassRetainedLayerKind.Source, sampleSize))
+    // The reduced copy's blur renders offscreen; its sharp share draws the source directly.
+    if (layerBlurSize != null) add(GlassRetainedLayer(GlassRetainedLayerKind.Blurred, layerBlurSize))
     add(GlassRetainedLayer(GlassRetainedLayerKind.Optical, sampleSize))
     if (rimActive) add(GlassRetainedLayer(GlassRetainedLayerKind.Rim, sampleSize))
     if (interactionLightingActive) {
@@ -1033,6 +1053,16 @@ internal data class GlassPreparedRender(
   val rimKey: GlassRimEffectKey?,
 ) {
   val cornerShader: GlassCornerShader = glassCornerShader(params.cornerRadii, params.coordinates.materialSize, params.mergedField)
+
+  /** See [resolveLayerBlurFactor]; Sources only, as a backdrop input is not the layer's content. */
+  val layerBlurFactor: Float = resolveLayerBlurFactor()
+}
+
+/** The reduced layer a fused layer blur retains, or null when the render chains the platform blur. */
+internal fun GlassRenderParams.layerBlurSize(blurPlan: SemanticBlurPlan?, refractionDetailActive: Boolean): IntSize? {
+  if (!supportsFusedGlassRenderEffect) return null
+  val factor = resolveLayerBlurFactor(blurPlan, refractionDetailActive)
+  return if (factor > 0f) coordinates.sampleSize.roundToIntSize().reducedForLayerBlur(factor) else null
 }
 
 internal fun resolveGlassGroupCompositeSize(
@@ -1102,6 +1132,7 @@ internal fun buildGlassPreparedRender(
   } else {
     params.rimEffectKey().takeIf { hasGlassRim(params.specularIntensity, params.edgeShadow, params.rimHighlight, params.edgeOutline) }
   }
+  val layerBlurSize = params.layerBlurSize(blurKey?.plan, refractionDetailActive = refractionDetailKey != null)
   val plan = if (
     previous != null && previous.hasSameRetainedLayerPlanInputs(
       params = params,
@@ -1111,6 +1142,7 @@ internal fun buildGlassPreparedRender(
       refractionDetailKey = refractionDetailKey,
       rimKey = rimKey,
       groupCompositeSize = groupCompositeSize,
+      layerBlurSize = layerBlurSize,
     )
   ) {
     previous.plan
@@ -1126,6 +1158,8 @@ internal fun buildGlassPreparedRender(
       interactionPatchSize = interactionPatchSize,
       interactionOpticsActive = topology.hasOptics,
       interactionLightingActive = topology.hasLighting,
+      layerBlurSize = layerBlurSize,
+      presentedRimSize = params.presentedRimSize(),
     )
   }
 
@@ -1175,7 +1209,8 @@ private fun GlassRenderParams.hasSameBlurEffectInputs(other: GlassRenderParams):
     blurRadiusPx == other.blurRadiusPx &&
     blurSigmaPx == other.blurSigmaPx &&
     isSourceOpaque == other.isSourceOpaque &&
-    progressive == other.progressive
+    progressive == other.progressive &&
+    layerBlurSigmaPx == other.layerBlurSigmaPx
 
 private fun GlassRenderParams.hasSameOpticalEffectInputs(other: GlassRenderParams): Boolean =
   coordinates == other.coordinates &&
@@ -1237,8 +1272,11 @@ private fun GlassPreparedRender.hasSameRetainedLayerPlanInputs(
   refractionDetailKey: GlassRefractionDetailEffectKey?,
   rimKey: GlassRimEffectKey?,
   groupCompositeSize: IntSize?,
+  layerBlurSize: IntSize?,
 ): Boolean =
   this.params.coordinates.sampleSize == params.coordinates.sampleSize &&
+    this.params.presentedRimSize() == params.presentedRimSize() &&
+    this.params.layerBlurSize(this.blurKey?.plan, this.refractionDetailKey != null) == layerBlurSize &&
     this.blurKey?.plan?.usesNativeWideBlur == blurKey?.plan?.usesNativeWideBlur &&
     (this.blurKey != null && this.params.depth < 1f) ==
     (blurKey != null && params.depth < 1f) &&

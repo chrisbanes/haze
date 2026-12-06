@@ -1,8 +1,8 @@
 [versions]
-agp = "9.5.2"
+agp = "9.5.3"
 androidx-activity = "1.13.0"
-androidx-benchmark = "1.5.0"
-androidx-camera = "1.6.2"
+androidx-benchmark = "1.6.0-alpha03"
+androidx-camera = "1.7.0"
 androidx-collection = "1.7.0"
 androidx-lifecycle = "2.11.0"
 androidx-media3 = "1.11.1"
@@ -17,21 +17,20 @@ compose-navigation3 = "1.2.0"
 kotlinx-coroutines-swing = "1.11.0"
 ktlint = "1.0.1"
 kotlin = "2.4.21"
-ktor = "3.6.1"
+ktor = "3.6.2"
 jetpack-compose = "1.13.0"
 kamera = "1.2"
 metalava = "0.5.1"
 navigation-compose = "2.10.0"
 robolectric = "4.18.1"
-roborazzi = "1.79.0"
-spotless = "8.11.0"
+roborazzi = "1.81.0"
+spotless = "8.12.0"
 leakcanary = "2.14"
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
 android-library = { id = "com.android.library", version.ref = "agp" }
 android-kotlin-multiplatform-library = { id = "com.android.kotlin.multiplatform.library", version.ref = "agp" }
-android-lint = { id = "com.android.lint", version.ref = "agp" }
 android-test = { id = "com.android.test", version.ref = "agp" }
 baselineprofile = { id = "androidx.baselineprofile", version.ref = "androidx-benchmark" }
 cacheFixPlugin = { id = "org.gradle.android.cache-fix", version = "3.0.3" }

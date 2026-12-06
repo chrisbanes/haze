@@ -10,6 +10,8 @@ import androidx.compose.animation.core.TargetBasedAnimation
 import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -106,6 +108,31 @@ class GlassContainerTransitionsTest {
     val (rect, morphed) = member.morphedFrom(neighbour, 0f)
     assertThat(rect).isEqualTo(Rect(43f, 62.4f, 137f, 137.6f))
     assertThat(morphed.cornerRadii.topLeft).isCloseTo(18.8f, 0.001f)
+  }
+
+  @Test
+  fun lerpLightAlignment_resolvesBetweenEndpointLights() {
+    val size = Size(100f, 80f)
+    fun resolve(fraction: Float) = lerpLightAlignment(Alignment.TopStart, Alignment.BottomEnd, fraction).resolveLightPosition(size, LayoutDirection.Rtl)
+    assertThat(resolve(0f)).isEqualTo(Offset(100f, 0f))
+    assertThat(resolve(0.5f)).isEqualTo(Offset(50f, 40f))
+    assertThat(resolve(1f)).isEqualTo(Offset(0f, 80f))
+    assertThat(lerpLightAlignment(Alignment.TopStart, Alignment.TopStart, 0.3f)).isEqualTo(Alignment.TopStart)
+  }
+
+  @Test
+  fun ghostSnapshot_lightRetractsToNeighboursLight() {
+    val effect = GlassRuntimeEffect()
+    val material = resolveGlassStyle(effect, Size(100f, 80f), Density(1f), LayoutDirection.Ltr)
+    val key = glassMergeKey(HazeInput.Content, true, 0.5f, effect, material, LayoutDirection.Ltr)
+    val node = GlassMemberNode(GlassMemberBinding(HazeInput.Content, true), GlassMemberTransition.MatchedGeometry, null)
+    fun snapshot(left: Float, light: Alignment) = Rect(left, 60f, left + 100f, 140f).let {
+      GlassMemberSnapshot(node, it, key, material, translationOnly = true, layoutRect = it, lightAlignment = light)
+    }
+    val ghost = GlassMemberGhost(snapshot(160f, Alignment.BottomEnd), neighbour = node, anchor = node)
+    // The ghost starts at its own light and ends, with its shape, at its neighbour's.
+    assertThat(ghost.snapshot(snapshot(40f, Alignment.TopStart)).lightAlignment)
+      .isEqualTo(GlassLightLerp(Alignment.TopStart, Alignment.BottomEnd, 1f))
   }
 
   @Test

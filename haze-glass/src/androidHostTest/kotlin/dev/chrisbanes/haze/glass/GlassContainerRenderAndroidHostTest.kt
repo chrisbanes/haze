@@ -5,6 +5,7 @@
 
 package dev.chrisbanes.haze.glass
 
+import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
@@ -18,6 +19,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PixelMap
+import androidx.compose.ui.graphics.layer.CompositingStrategy
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
@@ -25,6 +27,8 @@ import assertk.assertThat
 import assertk.assertions.isEqualTo
 import assertk.assertions.isGreaterThan
 import assertk.assertions.isLessThan
+import assertk.assertions.isNull
+import assertk.assertions.isTrue
 import dev.chrisbanes.haze.HazeEffectFactory
 import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.HazeLogger
@@ -55,6 +59,40 @@ class GlassContainerRenderAndroidHostTest : ScreenshotTest() {
   @Test
   @Config(sdk = [37])
   fun sdk37_continuousClusterUsesOneRuntimeAndRetainsBridge() = assertCluster(continuous = true)
+
+  // A smaller plan releases the larger presented rim instead of holding it until the rim settles.
+  @Test
+  @Config(sdk = [37])
+  fun sdk37_shrinkingCluster_releasesLargerPresentedRim() = runScreenshotTest(size = Size(360f, 240f)) {
+    val state = HazeState()
+    val effects = List(2) { GlassRuntimeEffect() }
+    val memberHeight = mutableStateOf(80.dp)
+    setContent {
+      Box(Modifier.size(360.dp, 240.dp).testTag("root").background(Color.White)) {
+        Box(Modifier.size(360.dp, 240.dp).hazeSource(state).background(Color.White))
+        Box(Modifier.size(360.dp, 240.dp).hazeGlassContainer(40.dp)) {
+          effects.forEachIndexed { index, effect ->
+            Box(
+              Modifier.offset((40 + index * 110).dp, 60.dp).size(100.dp, memberHeight.value)
+                .hazeGlass(HazeEffectFactory { effect }, HazeInput.Sources(state), style(Color.Green), HazePerformanceMode.Balanced, true, null),
+            )
+          }
+        }
+      }
+    }
+    waitForIdle()
+    val owner = checkNotNull(effects.first().memberBindingForTest?.node?.container)
+    val delegate = owner.renderer.runtimeSurfaces.single().delegate as RuntimeShaderGlassDelegate
+    val large = checkNotNull(delegate.layers.presentedRim)
+    assertThat(large.compositingStrategy).isEqualTo(CompositingStrategy.Offscreen)
+
+    memberHeight.value = 40.dp
+    waitForIdle()
+
+    assertThat(large.isReleased).isTrue()
+    val small = checkNotNull(delegate.layers.presentedRim)
+    assertThat(small.size.height).isLessThan(large.size.height)
+  }
 
   private fun assertCluster(continuous: Boolean = false) = runScreenshotTest(size = Size(360f, 240f)) {
     val state = HazeState()
@@ -87,6 +125,17 @@ class GlassContainerRenderAndroidHostTest : ScreenshotTest() {
     assertThat((runtime.delegate as RuntimeShaderGlassDelegate).fusedInputKey?.cornerShader?.isContinuous).isEqualTo(continuous)
     assertThat(params.coordinates.scaleFactor).isEqualTo(HazePerformanceMode.Balanced.resolveGlassInputScale())
     assertThat((runtime.delegate as RuntimeShaderGlassDelegate).layers.source?.isReleased).isEqualTo(false)
+    // A capture draws the rim through its RenderEffect, which frees the retained copy. Back on
+    // the hardware canvas, the direct rim schedules a follow-up frame that rasterizes it at node
+    // resolution with nothing else changing, and keeps it between frames. Robolectric's SDK 35
+    // runtime draws no hardware frame after the capture, so only SDK 37 observes the promotion.
+    waitForIdle()
+    if (Build.VERSION.SDK_INT >= 37) {
+      val layers = (runtime.delegate as RuntimeShaderGlassDelegate).layers
+      assertThat(checkNotNull(layers.rim).renderEffect).isNull()
+      assertThat(checkNotNull(layers.rim).compositingStrategy).isEqualTo(CompositingStrategy.Auto)
+      assertThat(checkNotNull(layers.presentedRim).compositingStrategy).isEqualTo(CompositingStrategy.Offscreen)
+    }
   }
 
   @Test

@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+### Changed
+
+- Merged `hazeGlassContainer` surfaces with circular corners take their refraction and lighting
+  direction from the merged shape's exact gradient instead of sampling the shape four times, which
+  lowers their GPU cost. Refraction into the bridge between members is slightly sharper.
+- On Android, merged `hazeGlassContainer` surfaces keep their rim in a screen-resolution layer once
+  it stops changing, instead of drawing it again every frame, which lowers their GPU cost. Each
+  merged cluster holds one more layer the size of its on-screen bounds.
+
+## 2.2.0 <small>2026-12-02</small> { id="2.2.0" }
+
 ### Added
 
 - `GlassDefaults.continuousShape` exposes the default continuous 16 dp shape for clips, borders and
@@ -18,7 +29,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   [#1754](https://github.com/chrisbanes/haze/issues/1754)).
 - Continuous Glass corner shapes interpolate their corners and smoothing with Compose's
   `Interpolatable.lerp` ([#1752](https://github.com/chrisbanes/haze/issues/1752)).
-
 - Glass supports continuous, iOS-style corners with the new `ContinuousRoundedCornerShape`, passed
   to `GlassStyle`'s `shape`. Masking, refraction, lighting, and the rim all follow the smoothed
   corners, and the same shape works with `Modifier.clip` and `Modifier.border`. Opposite corners
@@ -36,13 +46,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   separating the Glass from its backdrop. The outline follows merged container shapes and leaves
   the rim visible up to the outermost pixel inside a straight node-bound edge. Limited renderers
   draw an equivalent stroke ([#1741](https://github.com/chrisbanes/haze/issues/1741),
-  [#1798](https://github.com/chrisbanes/haze/issues/1798)).
+  [#1798](https://github.com/chrisbanes/haze/issues/1798)). Merged surfaces keep their outlines
+  during spring overshoot ([#1809](https://github.com/chrisbanes/haze/issues/1809),
+  [#1813](https://github.com/chrisbanes/haze/pull/1813) by
+  [Matt Van Horn](https://github.com/mvanhorn)).
 - `edgeOutline` accepts `topAndBottomStrength`, which weakens the outline on the top and bottom
   edges and blends through corners; limited renderers draw a uniform outline at the mean strength
   ([#1755](https://github.com/chrisbanes/haze/issues/1755)).
 
 ### Changed
 
+- Below `HazePerformanceMode.Quality`, a wide Glass blur on Android reads a reduced copy of its
+  source, scaled with the quality fraction, and mixes it with the sharp source in fewer render
+  passes. Nine Glass surfaces used about 21% less CPU frame time at P90 on a Pixel 6, and lazy
+  grids of Glass about 24% less. `Quality` keeps the platform blur; thin, high-contrast detail
+  behind Glass can blur slightly differently in `Balanced` and `Performance`
+  ([#1901](https://github.com/chrisbanes/haze/pull/1901),
+  [#1903](https://github.com/chrisbanes/haze/issues/1903)).
+- On Android, a Glass change that affects only its optics, such as a press response or a tint
+  animation, replaces the surface's final effect instead of re-recording its layers, so they are no
+  longer re-rendered every frame. Nine pressed Glass surfaces used 33–40% less CPU frame time at P90
+  on a Pixel 8a ([#1918](https://github.com/chrisbanes/haze/issues/1918)).
 - Glass uses continuous 16 dp corners when no shape is authored. Regular and Clear draw a thin dark
   outline, strongest on the left and right and absent from Clear's top and bottom, and a top and
   bottom rim highlight, stronger on Clear; dark Regular has less backdrop contrast and a fainter
@@ -57,6 +81,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   ([#1766](https://github.com/chrisbanes/haze/issues/1766)).
 - Glass containers do less shader work for members that are too far from a pixel to shape it.
   The rendered result is unchanged ([#1766](https://github.com/chrisbanes/haze/issues/1766)).
+- Each member of a merged `hazeGlassContainer` surface keeps its own `lightPosition`, placed on
+  that member as when it stands alone, and highlights blend across the bridge like member colours.
+  Members with different light positions now merge. A `groupKey` group still takes its first
+  member's light, and the fallback renderer draws a highlight for each member
+  ([#1474](https://github.com/chrisbanes/haze/issues/1474)).
 - On Android, `HazePerformanceMode.Performance` and other modes below `Balanced` refract and light
   continuous Glass corners as circular corners of the same radius. The silhouette and edge softness
   stay exact; `Balanced` and `Quality` are unchanged
@@ -75,6 +104,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   afterwards. A colour filter that replaces alpha, such as `ColorFilter.tint(color, BlendMode.Src)`,
   therefore no longer fades with the effect's alpha. The default tint and other alpha-preserving
   filters are unchanged ([#1828](https://github.com/chrisbanes/haze/issues/1828)).
+- The bundled Android baseline profile covers more of the current Haze runtime
+  ([#1967](https://github.com/chrisbanes/haze/pull/1967)).
 
 ### Deprecated
 
@@ -84,6 +115,66 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Blur rejects non-finite radii before they reach platform rendering. On Skiko, a single-axis
+  blur leaves the zero-radius axis unblurred
+  ([#1838](https://github.com/chrisbanes/haze/issues/1838),
+  [#1863](https://github.com/chrisbanes/haze/pull/1863) by
+  [Adarsh Sahu](https://github.com/sahuadarsh0)).
+- On Android 12 and 12L, transparent `SolidColor` brush tints using `BlendMode.Src` preserve
+  earlier colour effects on the custom shader path
+  ([#1812](https://github.com/chrisbanes/haze/pull/1812)).
+- A Glass surface that returns to native composition after an over-budget fallback no longer uses
+  its material scale from before the fallback for one frame. A material scaled by an interaction
+  during the fallback is no longer clipped at the layer edge, and still joins overlapping surfaces,
+  on the recovery frame ([#1942](https://github.com/chrisbanes/haze/issues/1942)).
+- Blur's scrim fallback and Android's RenderScript blur now draw
+  `HazeColorEffect.tint(SolidColor(color))` exactly like `HazeColorEffect.tint(color)`. The scrim
+  fallback strengthens the tint with the blur radius, and RenderScript tints the whole blurred area
+  instead of only the node's bounds ([#1921](https://github.com/chrisbanes/haze/issues/1921)).
+- `HazeEffectNode` no longer drops or churns source `preDrawListeners` when `DirtyFields.Areas`
+  re-evaluates to an unchanged area set or hits the unplaced position-strategy early return
+  ([#1929](https://github.com/chrisbanes/haze/issues/1929),
+  [#1939](https://github.com/chrisbanes/haze/pull/1939) by
+  [Adarsh Sahu](https://github.com/sahuadarsh0)).
+- In a Glass container, a set of compatible members split by an intervening surface now merges
+  up to four members in each drawn run. Later members are no longer left unmerged, and a cap
+  overflow that didn't happen is no longer logged
+  ([#1915](https://github.com/chrisbanes/haze/issues/1915)).
+- A `groupKey` member whose style differs from its group's only in a value such as contrast no
+  longer widens the group's container optical size
+  ([#1915](https://github.com/chrisbanes/haze/issues/1915)).
+- A `hazeEffect` nested inside two `hazeSource`s that use the same state, where the outer source has
+  the lower `zIndex`, no longer throws on its first draw with `HazeSourceSelection.Behind`, under
+  `HazeInput.Sources` or while Backdrop falls back to sources. `Behind` now excludes every same-state
+  ancestor `hazeSource`, not only the nearest one.
+  As a result, a relocated effect surface whose owner draws outside the enclosing outer source no
+  longer samples that source ([#1905](https://github.com/chrisbanes/haze/issues/1905)).
+- RenderScript Blur on Android 6 to 11 (API 23 to 30) no longer leaks each blur context it
+  releases, with its output bitmap, buffers and input surface, after a resize, an invalidation, a
+  memory trim or a detach ([#1904](https://github.com/chrisbanes/haze/issues/1904)).
+- RenderScript Blur on Android 6 to 11 (API 23 to 30, `blurEnabled(true)`) now keeps the clear end
+  of a progressive blur over `HazeInput.Content`, instead of erasing the content there
+  ([#1922](https://github.com/chrisbanes/haze/issues/1922)).
+- Android Blur no longer crashes when a linear progressive blur uses an easing that overshoots,
+  such as `EaseInBack` or an elastic easing, on Android 12 and 12L or after a runtime shader
+  failure. Each blur layer's intensity stays within `0f`..`1f`
+  ([#1906](https://github.com/chrisbanes/haze/issues/1906)).
+- With `HazeFeatureFlags.isPlatformBackdropEnabled`, a relocated Backdrop effect no longer prepares
+  its platform effect again on every frame while its owner is over the native composition budget,
+  and an effect that declines a frame no longer reports a native capture that forces an isolated
+  layer ([#1913](https://github.com/chrisbanes/haze/issues/1913)).
+- Android Blur's layered linear progressive blur on Android 12 and 12L, or after a runtime shader
+  failure, now fades noise and colour filters with the gradient's intensity, matching Android 13+
+  ([#1910](https://github.com/chrisbanes/haze/issues/1910)).
+- Glass progressive blur with a `SolidColor` brush, as in
+  `HazeProgressive.Brush(SolidColor(...))`, blurs uniformly instead of reading an unset or stale
+  mask ([#1907](https://github.com/chrisbanes/haze/issues/1907)).
+- Square Glass surfaces on the fallback renderer no longer draw their highlight, interaction light
+  or edge outside their bounds ([#1908](https://github.com/chrisbanes/haze/issues/1908)).
+- Glass surfaces with fractional sample padding no longer replay their source up to nine times
+  each frame to fill sub-pixel slivers at the sample's edges.
+- A Glass container surface that only moves, as when its members scroll, no longer re-runs its
+  style update each frame.
 - The Glass sample bottom tabs no longer throw for an empty tab list, and the Glass sample slider
   finishes an active drag when it is resized or disabled
   ([#1848](https://github.com/chrisbanes/haze/issues/1848)).
@@ -119,12 +210,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - RenderScript Blur publishes each blurred frame from the main thread, so the renderer never reads
   its pixels while a later frame is being written
   ([#1830](https://github.com/chrisbanes/haze/issues/1830)).
+- RenderScript Blur (API 23–30, `blurEnabled(true)`) no longer darkens a semi-transparent
+  background when the capture size is not a multiple of 4, and draws tints, colour filters and noise
+  over the effect's actual layer bounds when that layer is clipped or offset
+  ([#1912](https://github.com/chrisbanes/haze/issues/1912)).
 - Effects keep following a source's size and input-sharing outsets after a static
   `CompositionLocal` change refreshes their configuration
   ([#1829](https://github.com/chrisbanes/haze/issues/1829)).
 - Masked and partially transparent Blur scrim tints apply their blend mode against the content
   behind them, instead of against transparent pixels
   ([#1828](https://github.com/chrisbanes/haze/issues/1828)).
+- Blur scrim fallback tints using `BlendMode.Modulate`, `SrcIn` or `DstIn` no longer vanish under a
+  mask, progressive effect or alpha below 1. `Clear`, `SrcOut` and `DstAtop` now ignore the mask
+  and alpha there ([#1909](https://github.com/chrisbanes/haze/issues/1909)).
 - Merged Glass clusters that fall back from `HazeInput.Backdrop` to their source fallback no longer keep
   redrawing while idle ([#1827](https://github.com/chrisbanes/haze/issues/1827)).
 - Progressive blur avoids long first-render pauses on Windows Direct3D, including when opening a
@@ -154,6 +252,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Android Blur switches between its RenderEffect and fallback paths when an attached effect's canvas
   changes between hardware and software acceleration, without needing a style change
   ([#1834](https://github.com/chrisbanes/haze/issues/1834)).
+- A relocated effect with `HazeSourceRetention.ClearWhenUnavailable`, such as an unmerged
+  `hazeGlassContainer` member, no longer prepares its effect and then clears it on every redraw while
+  none of its sources are available ([#1924](https://github.com/chrisbanes/haze/issues/1924)).
+- RenderScript Blur (Android 6 to 11, API 23 to 30, with `blurEnabled(true)`) no longer presents
+  mis-scaled content for a frame or more when the blur radius steps up from 0 and the capture scale
+  changes, such as a radius above 25 px or a performance-mode change
+  ([#1923](https://github.com/chrisbanes/haze/issues/1923)).
+- An invisible Glass rim highlight, with zero intensity or zero width, no longer keeps otherwise
+  identical `hazeGlassContainer` members from merging
+  ([#1916](https://github.com/chrisbanes/haze/issues/1916)).
+- Standalone square Glass surfaces with no edge softness now clip to their node when Increase
+  Contrast or Show Borders softens their edge ([#1916](https://github.com/chrisbanes/haze/issues/1916)).
+- Merged `hazeGlassContainer` clusters with `HazeInput.Sources` and
+  `HazeSourceRetention.ClearWhenUnavailable` no longer prepare their effect while no source is
+  available ([#1950](https://github.com/chrisbanes/haze/issues/1950),
+  [#1954](https://github.com/chrisbanes/haze/pull/1954) by
+  [Adarsh Sahu](https://github.com/sahuadarsh0)).
 
 ## 2.1.0 <small>2026-11-02</small> { id="2.1.0" }
 

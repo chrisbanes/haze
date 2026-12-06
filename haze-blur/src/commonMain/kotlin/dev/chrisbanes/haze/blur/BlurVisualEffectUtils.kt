@@ -40,7 +40,7 @@ internal fun BlurVisualEffect.getOrCreateRenderEffect(
   captureScale: ScaleFactor = ScaleFactor(inputScale, inputScale),
   blurRadius: Dp = this.blurRadius.takeOrElse { 0.dp },
   noiseFactor: Float = this.noiseFactor,
-  colorEffects: List<HazeColorEffect> = this.colorEffects.orEmpty(),
+  colorEffects: List<HazeColorEffect> = this.colorEffects,
   colorEffectsAlphaModulate: Float = 1f,
   backgroundColor: Color = Color.Transparent,
   contentSize: Size = context.size,
@@ -151,12 +151,9 @@ internal fun RenderEffectParams.resolveBlurRadiusPx(density: Density): Float =
 
 internal fun RenderEffectParams.renderEffectCacheKey(density: Density): RenderEffectCacheKey {
   val hasBrushTint = colorEffects.any { it is TintBrushHazeColorEffect }
-  val hasOffsetColorEffect = colorEffects.any {
-    it is TintBrushHazeColorEffect || it is ColorFilterHazeColorEffect
-  }
   val hasMask = progressive != null || mask != null || progressiveMask != null
   val usesContentSize = hasMask || hasBrushTint
-  val usesContentOffset = hasMask || hasOffsetColorEffect
+  val usesContentOffset = hasMask || hasBrushTint
   val usesCaptureScale = progressive != null || mask is ShaderBrush || progressiveMask is ShaderBrush ||
     colorEffects.any { it is TintBrushHazeColorEffect && it.brush is ShaderBrush }
 

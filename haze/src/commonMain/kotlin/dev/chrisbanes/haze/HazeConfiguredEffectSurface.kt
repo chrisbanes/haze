@@ -139,9 +139,10 @@ private class ConfiguredSurface<Style>(
   private var preparedBackdrop: HazeEffectBackdrop? = null
   private var temporaryFallback = false
 
-  // The last native capture transform, reused to report a temporarily rejected cluster's footprint
-  // without re-preparing the native backdrop (which releases the layers the portable draw needs).
-  private var nativeTransform: HazeEffectContentTransform? = null
+  // Whether the last native preparation produced a capture. A temporarily rejected cluster then
+  // reports its footprint without re-preparing the native backdrop (which releases the layers the
+  // portable draw needs).
+  private var hasNativeCapture = false
   private var nativePrepared = false
   private var recovered = false
   private var disposed = false
@@ -212,12 +213,18 @@ private class ConfiguredSurface<Style>(
       nativeRenderer?.release()
       nativeRenderer = null
       preparedBackdrop = null
-      nativeTransform = null
+      hasNativeCapture = false
       recovered = false
       temporaryFallback = false
       input = nextInput
       backend.attach(anchor.node.surfaceNativeEligible())
-    } else if (this.style == style && this.bounds == bounds && this.members == members && !configurationPending && !trackedScope.localsChanged()) return false
+    } else if (this.style == style && this.bounds.size == bounds.size && this.members == members && !configurationPending && !trackedScope.localsChanged()) {
+      if (this.bounds == bounds) return false
+      // Moved without resizing: the renderer configures nothing by position, so only its output is stale.
+      retained?.invalidateRetainedOutput()
+      this.bounds = bounds
+      return true
+    }
     if (this.bounds != bounds) retained?.invalidateRetainedOutput()
     this.style = style
     this.bounds = bounds
@@ -332,6 +339,17 @@ private class ConfiguredSurface<Style>(
     }
   }
 
+  private fun sourceInput(): HazeInput.Sources? = when (val input = input) {
+    is HazeInput.Sources -> input
+    is HazeInput.Backdrop -> input.fallback.takeIf { backend.usesFallback }
+    HazeInput.Content -> null
+  }
+
+  private fun shouldPreparePortableDraw(): Boolean {
+    val sourceInput = input as? HazeInput.Sources ?: return true
+    return entries.isNotEmpty() || sourceInput.retention.keepsLastFrame()
+  }
+
   private inline fun <T> inSurface(scope: DrawScope, block: DrawScope.() -> T): T {
     var result: T? = null
     scope.translate(bounds.left, bounds.top) {
@@ -382,17 +400,22 @@ private class ConfiguredSurface<Style>(
     } else if (input is HazeInput.Backdrop && backend.usesFallback) {
       members.forEach { it.usePortableInput(backend.selection == HazeBackdropBackendSelection.FallbackFailed, temporary = temporaryFallback) }
     }
-    resolveEntries(owner.surfaceCoordinates)
+    trace("HazeSurfaces.resolveEntries") { resolveEntries(owner.surfaceCoordinates) }
     // A temporarily rejected cluster keeps drawing its portable fallback until the owner restores native.
-    val awaitingNative = native && temporaryFallback && nativeTransform != null
+    val awaitingNative = native && temporaryFallback && hasNativeCapture
+    var awaitingTransform: HazeEffectContentTransform? = null
     if (!mixedSelection) {
       inSurface(scope) {
         val runtime = runtimeScope(this)
+        // Measure the capture with the material's current transform, which may have changed since.
+        if (awaitingNative) {
+          awaitingTransform = with(renderer as HazeEffectRendererBackdrop<Style>) { runtime.backdropMaterialTransform(style) }
+        }
         preparedBackdrop = if (native && !awaitingNative) {
           nativePrepared = true
           try {
             with(renderer as HazeEffectRendererBackdrop<Style>) { runtime.backdropEffect(style) }
-              .also { nativeTransform = it?.materialTransform }
+              .also { hasNativeCapture = it != null }
           } catch (exception: Exception) {
             HazeLogger.d("HazeEffectSurface", exception) { "Configured native preparation failed" }
             usePortableInput(true, temporary = false)
@@ -400,7 +423,9 @@ private class ConfiguredSurface<Style>(
             null
           }
         } else {
-          hooks?.let { with(it) { runtime.prepareDraw(style) } }
+          if (shouldPreparePortableDraw()) {
+            hooks?.let { with(it) { runtime.prepareDraw(style) } }
+          }
           null
         }
       }
@@ -421,14 +446,9 @@ private class ConfiguredSurface<Style>(
     }
     val local = Rect(floor(layerBounds.left), floor(layerBounds.top), ceil(layerBounds.right), ceil(layerBounds.bottom))
     val output = local.translate(bounds.topLeft)
-    val captureTransform = if (awaitingNative) nativeTransform else preparedBackdrop?.materialTransform
+    val captureTransform = if (awaitingNative) awaitingTransform else preparedBackdrop?.materialTransform
     val capture = if (native && captureTransform != null) {
-      val material = Rect(
-        captureTransform.pivot.x + (local.left - captureTransform.pivot.x) * captureTransform.scaleX,
-        captureTransform.pivot.y + (local.top - captureTransform.pivot.y) * captureTransform.scaleY,
-        captureTransform.pivot.x + (local.right - captureTransform.pivot.x) * captureTransform.scaleX,
-        captureTransform.pivot.y + (local.bottom - captureTransform.pivot.y) * captureTransform.scaleY,
-      ).translate(bounds.topLeft)
+      val material = local.scaledByContentTransform(captureTransform).translate(bounds.topLeft)
       val matrix = owner.surfaceCoordinates!!.transformToRoot()
       val root = matrix.map(material)
       matrix.invert()
@@ -448,11 +468,7 @@ private class ConfiguredSurface<Style>(
       if (mixedSelection || drawsMembersOnDecline) members.forEach { it.draw(scope) }
       return
     }
-    val sourceInput = when (val input = input) {
-      is HazeInput.Sources -> input
-      is HazeInput.Backdrop -> input.fallback.takeIf { backend.usesFallback }
-      HazeInput.Content -> null
-    }
+    val sourceInput = sourceInput()
     if (input is HazeInput.Backdrop && backend.usesFallback && sourceInput == null) return
     val drawable = entries.isNotEmpty()
     if (sourceInput != null && !drawable) {
@@ -507,7 +523,7 @@ private class ConfiguredSurface<Style>(
   private fun recoverBackdrop(runtime: HazeEffectRuntimeDrawScope): HazeEffectBackdrop? = try {
     nativePrepared = true
     with(renderer as HazeEffectRendererBackdrop<Style>) { runtime.backdropEffect(style) }
-      .also { nativeTransform = it?.materialTransform }
+      .also { hasNativeCapture = it != null }
   } catch (exception: Exception) {
     HazeLogger.d("HazeEffectSurface", exception) { "Configured native preparation failed" }
     usePortableInput(true, temporary = false)
@@ -523,7 +539,7 @@ private class ConfiguredSurface<Style>(
     if (!recoverable) {
       nativeRenderer?.release()
       nativeRenderer = null
-      nativeTransform = null
+      hasNativeCapture = false
     }
     members.forEach { it.usePortableInput(failed, temporary = recoverable) }
     preparedBackdrop = null
@@ -570,4 +586,12 @@ internal fun unionSurfaceBounds(a: Rect, b: Rect): Rect = Rect(
   minOf(a.top, b.top),
   maxOf(a.right, b.right),
   maxOf(a.bottom, b.bottom),
+)
+
+/** Scales about [transform]'s pivot in this rect's space, unlike haze-glass's top-left-relative `transformedBy`. */
+internal fun Rect.scaledByContentTransform(transform: HazeEffectContentTransform): Rect = Rect(
+  transform.pivot.x + (left - transform.pivot.x) * transform.scaleX,
+  transform.pivot.y + (top - transform.pivot.y) * transform.scaleY,
+  transform.pivot.x + (right - transform.pivot.x) * transform.scaleX,
+  transform.pivot.y + (bottom - transform.pivot.y) * transform.scaleY,
 )

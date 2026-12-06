@@ -64,6 +64,37 @@ Image(
 )
 ```
 
+### Compared with Compose's Modifier.blur { #compose-modifier-blur }
+
+Compose 1.13 adds progressive blur to [`Modifier.blur`][compose-blur]. A `BlurRadiusSpec` can vary the
+radius with a linear or radial gradient, or with a shader. Like `HazeInput.Content`, it blurs the
+composable's own content, not what is behind it.
+
+| | `Modifier.blur` with a `BlurRadiusSpec` | `HazeInput.Content` |
+| --- | --- | --- |
+| What gets blurred | The composable's own content. | The composable's own content. |
+| Android 13+ (API 33+) | Uniform and progressive blur. | Uniform and progressive Blur. |
+| Android 12 & 12L (API 31–32) | Uniform blur. A gradient or shader spec is ignored, so the content draws unblurred. | Uniform and progressive Blur. Only linear progressive Blur in a full-resolution performance mode varies its strength. Other modes and non-linear progressive types blend blurred and unblurred content with a gradient mask. See [Android 12 & 12L](platforms.md#android-12-12l). |
+| Android 11 and below | Ignored, so the content draws unblurred. | A translucent scrim by default. Blur is experimental and opt-in, and progressive Blur uses a gradient mask. See [Android 11 and below](platforms.md#android-11-and-below). |
+| Desktop, iOS, macOS, and Web | In Compose Multiplatform 1.13.0, every `BlurRadiusSpec` draws the content unblurred ([CMP-10799][cmp-10799]). | Supported. |
+| Tint, noise, and masks | Not available. | Part of [`HazeBlurStyle`][HazeBlurStyle]. |
+| Styling | Configured separately. | Shares `HazeBlurStyle` and materials with backdrop Blur. |
+
+Use `Modifier.blur` when:
+
+- your app only needs the blur on Android 13 and newer, or can show unblurred content elsewhere;
+- you don't need tint, noise, or masks;
+- you'd rather use Compose's own API than a Haze modifier.
+
+Use `HazeInput.Content` when:
+
+- you need progressive Blur on Android 12 and 12L, opt-in Blur on Android 11 and below, or Blur on
+  Desktop, iOS, macOS, or Web;
+- you want tint, noise, or masks;
+- you want own-content Blur to share a style with backdrop Blur.
+
+For more on Compose's progressive blur, see [this post][compose-progressive-blur-post].
+
 ## Android window-backdrop Blur
 
 On Android 17 (full SDK 37.2) or later, [`HazeInput.Backdrop`][HazeInput.Backdrop] can blur the window backdrop natively. This is
@@ -247,3 +278,6 @@ are in the [benchmark results](../benchmark-results.md#performance-mode-calibrat
 [HazePerformanceMode]: ../api/haze/dev.chrisbanes.haze/-haze-performance-mode/index.html
 [hazeSource]: ../api/haze/dev.chrisbanes.haze/haze-source.html
 [LocalHazeBlurStyle]: ../api/haze-blur/dev.chrisbanes.haze.blur/-local-haze-blur-style.html
+[cmp-10799]: https://youtrack.jetbrains.com/issue/CMP-10799
+[compose-blur]: https://developer.android.com/reference/kotlin/androidx/compose/ui/draw/blur.modifier
+[compose-progressive-blur-post]: https://chrisbanes.me/posts/compose-progressive-blur/

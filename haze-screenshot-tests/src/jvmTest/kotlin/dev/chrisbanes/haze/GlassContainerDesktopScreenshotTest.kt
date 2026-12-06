@@ -29,6 +29,8 @@ class GlassContainerDesktopScreenshotTest : ScreenshotTest() {
 
   @Test fun mergedRimHighlight() = runScreenshotTest(Size(360f, 240f)) { assertGlassContainerScene(GlassContainerScene.RimHighlight) }
 
+  @Test fun mergedMixedLightAlignments() = runScreenshotTest(Size(360f, 240f)) { assertGlassContainerScene(GlassContainerScene.MixedLight) }
+
   @Test fun mergedEdgeOutline() = runScreenshotTest(Size(360f, 240f)) { assertGlassContainerScene(GlassContainerScene.EdgeOutline) }
 
   @Test fun edgeOutlineSidesOnly() = runScreenshotTest(Size(360f, 240f)) { assertGlassContainerScene(GlassContainerScene.EdgeOutlineSidesOnly) }

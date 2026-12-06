@@ -93,6 +93,7 @@ package dev.chrisbanes.haze {
 
   @dev.chrisbanes.haze.InternalHazeApi public interface HazeEffectRendererBackdrop<Style> {
     method public dev.chrisbanes.haze.HazeEffectBackdrop? backdropEffect(dev.chrisbanes.haze.HazeEffectRuntimeDrawScope, Style style);
+    method public default dev.chrisbanes.haze.HazeEffectContentTransform backdropMaterialTransform(dev.chrisbanes.haze.HazeEffectRuntimeDrawScope, Style style);
   }
 
   @dev.chrisbanes.haze.InternalHazeApi public interface HazeEffectRendererDrawHooks<Style> {

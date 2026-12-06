@@ -252,7 +252,11 @@ class GlassProfilingBenchmark {
   )
 
   @Test
-  fun lazyContainerScroll() = measureScenario("lazy_container_scroll", includeMemory = true)
+  fun lazyContainerScroll() = measureScenario(
+    scenarioId = "lazy_container_scroll",
+    includeMemory = true,
+    includeContainerMetrics = true,
+  )
 
   @Test
   fun containerGap2() = measureScenario(
@@ -266,6 +270,7 @@ class GlassProfilingBenchmark {
     scenarioId = "container_join_leave",
     includeMemory = true,
     includeRedrawMetrics = true,
+    includeContainerMetrics = true,
   )
 
   @Test
@@ -273,6 +278,7 @@ class GlassProfilingBenchmark {
     scenarioId = "container_group_3",
     includeMemory = true,
     includeRedrawMetrics = true,
+    includeContainerMetrics = true,
   )
 
   @Test
@@ -280,6 +286,7 @@ class GlassProfilingBenchmark {
     scenarioId = "container_press_2",
     includeMemory = true,
     includeRedrawMetrics = true,
+    includeContainerMetrics = true,
   )
 
   @Test
@@ -322,6 +329,7 @@ class GlassProfilingBenchmark {
     includeBackdropComparisonMetrics: Boolean = false,
     requireBackdropDraw: Boolean = false,
     includeRedrawMetrics: Boolean = false,
+    includeContainerMetrics: Boolean = false,
   ) {
     // Stable-source scenarios still animate draw progress throughout the measured window.
     withoutUiAutomatorIdleWait(enabled = continuouslyAnimating) {
@@ -334,6 +342,7 @@ class GlassProfilingBenchmark {
           includeBackdropComparisonMetrics = includeBackdropComparisonMetrics,
           requireBackdropDraw = requireBackdropDraw,
           includeRedrawMetrics = includeRedrawMetrics,
+          includeContainerMetrics = includeContainerMetrics,
         ),
         compilationMode = CompilationMode.Full(),
         startupMode = StartupMode.WARM,

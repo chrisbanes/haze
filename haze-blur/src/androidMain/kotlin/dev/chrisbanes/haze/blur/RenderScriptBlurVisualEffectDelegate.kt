@@ -18,11 +18,13 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.toRect
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Canvas
+import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color as ComposeColor
 import androidx.compose.ui.graphics.GraphicsContext
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.graphics.layer.CompositingStrategy
 import androidx.compose.ui.graphics.layer.GraphicsLayer
@@ -49,7 +51,6 @@ import dev.chrisbanes.haze.scaledContentScale
 import dev.chrisbanes.haze.trace
 import dev.chrisbanes.haze.traceAsync
 import dev.chrisbanes.haze.translate
-import kotlin.math.max
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -81,6 +82,10 @@ internal class RenderScriptBlurVisualEffectDelegate(
   @Volatile
   internal var renderScriptContext: RenderScriptContext? = null
     private set
+
+  // A context replaced on resize, kept until the new context's first Surface buffer arrives.
+  private var retiredRenderScriptContext: RenderScriptContext? = null
+
   private val drawScope = CanvasDrawScope()
 
   // Test seam: host tests have no input Surface, so they replace the write to it.
@@ -93,12 +98,17 @@ internal class RenderScriptBlurVisualEffectDelegate(
   // Test seam: host tests inject native allocation failures.
   internal var createRenderScriptContext: (RenderScript, IntSize) -> RenderScriptContext = ::RenderScriptContext
 
+  // Test seam: tests compare each presented scale with the capture scale this draw resolves, which
+  // is the scale the capture was recorded at whenever this draw starts an update.
+  internal var onPresentForTest: ((presented: ScaleFactor, captured: ScaleFactor) -> Unit)? = null
+
   // Internal so host tests can wait for the update to finish.
   internal var currentJob: Job? = null
     private set
   private var drawSkipped: Boolean = false
   private var completedCaptureKey: InputCaptureKey? = null
   private var completedCaptureScale: ScaleFactor? = null
+  private var outputIsLiveCapture = false
   private val retainedOutputState = BlurRetainedOutputState()
 
   @Volatile
@@ -158,6 +168,8 @@ internal class RenderScriptBlurVisualEffectDelegate(
         fillCapture = true,
       )?.let { layer ->
         layer.clip = blurVisualEffect.shouldClipToNodeBounds()
+        // A zero-radius output draws this capture layer live, so present it at the scale just used.
+        if (outputIsLiveCapture) completedCaptureScale = captureScale
         if (contentLayer == null || contentLayer!!.isReleased) {
           contentLayer = graphicsContext.createGraphicsLayer()
         }
@@ -180,6 +192,7 @@ internal class RenderScriptBlurVisualEffectDelegate(
             // Publish geometry with its successful output, never with a pending or cancelled capture.
             completedCaptureKey = captureKey
             completedCaptureScale = captureScale
+            outputIsLiveCapture = !(blurRadiusPx > 0f)
           }
           if (outputUpdated || drawSkipped) {
             // Present the completed output, or catch up with input changed during the update.
@@ -204,6 +217,7 @@ internal class RenderScriptBlurVisualEffectDelegate(
     }
 
     val outputScale = completedCaptureScale ?: return
+    onPresentForTest?.invoke(outputScale, captureScale)
     drawPresentation(context, contentLayer, offset, outputScale)
   }
 
@@ -228,11 +242,8 @@ internal class RenderScriptBlurVisualEffectDelegate(
     }
 
     layer.record(size = size.toIntSize()) {
-      val expandedSize = size.expand(
-        expansionWidth = max(offset.x, 0f) * 2,
-        expansionHeight = max(offset.y, 0f) * 2,
-      )
-      val colorEffects = blurVisualEffect.colorEffects.orEmpty()
+      val expandedSize = context.layerSize
+      val colorEffects = blurVisualEffect.colorEffects
 
       // The blurred output, then the noise on top...
       fun DrawScope.drawOutputAndNoise() {
@@ -283,7 +294,6 @@ internal class RenderScriptBlurVisualEffectDelegate(
           translate(offset = -offset) {
             drawScrim(
               colorEffect = colorEffect,
-              context = context,
               offset = offset,
               expandedSize = expandedSize,
             )
@@ -296,6 +306,14 @@ internal class RenderScriptBlurVisualEffectDelegate(
       if (progressiveMask != null) {
         HazeLogger.d(TAG) { "Drawing progressive mask, canvas size=$size" }
         drawRect(brush = progressiveMask, size = size, blendMode = BlendMode.DstIn)
+        // Core draws nothing behind this delegate, so draw the input behind the masked blur.
+        PaintPool.usePaint { paint ->
+          paint.blendMode = BlendMode.DstOver
+          val canvas = drawContext.canvas
+          canvas.saveLayer(Rect(-offset, expandedSize), paint)
+          translate(offset = -offset) { with(context) { this@translate.drawInput() } }
+          canvas.restore()
+        }
       }
       if (userMask != null) {
         HazeLogger.d(TAG) { "Drawing mask, canvas size=$size" }
@@ -342,10 +360,10 @@ internal class RenderScriptBlurVisualEffectDelegate(
     var outputUpdated = false
 
     if (!(blurRadius > 0f)) {
-      // Zero radius is a copy of the capture: no padding, context, Surface write or blur. Any
-      // context left by an earlier blurred update is freed; the shared reference is kept.
+      // Zero radius is a copy of the capture: no padding, context, Surface write or blur. A context
+      // left by an earlier blurred update is kept, because its Surface's renderer still parents the
+      // capture copied here; a later blurred update, trim, invalidation or detach releases it.
       paddedLayer.release()
-      releaseRenderScriptContext()
       if (!isUpdateCurrent(generationAtStart, retainedOutputGenerationAtStart)) return false
       val outputLayer = contentLayer ?: return false
       outputLayer.record(
@@ -378,16 +396,22 @@ internal class RenderScriptBlurVisualEffectDelegate(
         // The trace lambda is crossinline, so it reports failure rather than returning from this block.
         val surfaceWritten = traceAsync("Haze-RenderScriptBlurEffect-updateSurface-drawLayerToSurface", 0) {
           try {
-            // Draw the layer (this is async)
-            writeToSurface(rs, paddedContent, density)
-          } catch (e: IllegalStateException) {
-            HazeLogger.d(TAG) { "Surface draw failed, likely destroyed. Releasing context." }
-            releaseRenderScriptContext()
-            return@traceAsync false
+            try {
+              // Draw the layer (this is async)
+              writeToSurface(rs, paddedContent, density)
+            } catch (e: IllegalStateException) {
+              HazeLogger.d(TAG) { "Surface draw failed, likely destroyed. Releasing context." }
+              releaseRenderScriptContext()
+              return@traceAsync false
+            }
+            // Wait for the layer to be written to the Surface
+            rs.awaitSurfaceWritten()
+            true
+          } finally {
+            // A received buffer means the new Surface's renderer has synced the capture, so the
+            // replaced context can go. Also release it if the write or the wait failed.
+            releaseRetiredRenderScriptContext()
           }
-          // Wait for the layer to be written to the Surface
-          rs.awaitSurfaceWritten()
-          true
         }
         // Without output, the capture key stays uncommitted and the next draw retries.
         if (!surfaceWritten) return@traceAsync
@@ -472,8 +496,11 @@ internal class RenderScriptBlurVisualEffectDelegate(
       layoutDirection = context.currentValueOf(LocalLayoutDirection),
       size = IntSize(paddedWidth, paddedHeight),
     ) {
+      // The capture already holds the background, so fill only the strips it leaves uncovered.
       if (bg.isSpecified) {
-        drawRect(bg)
+        clipRect(right = layer.size.width.toFloat(), bottom = layer.size.height.toFloat(), clipOp = ClipOp.Difference) {
+          drawRect(bg)
+        }
       }
       drawLayer(layer)
     }
@@ -484,11 +511,17 @@ internal class RenderScriptBlurVisualEffectDelegate(
     val rs = renderScriptContext
     if (rs != null && rs.size == size) return rs
 
-    // Release any existing context
-    releaseRenderScriptContext()
-    // Return a new context and store it
-    return createRenderScriptContext(requireRenderScript(), size)
-      .also { renderScriptContext = it }
+    // Retire the old context rather than release it: releasing its Surface destroys its renderer,
+    // which wipes the capture just recorded unless another renderer has synced it (API 30).
+    releaseRetiredRenderScriptContext()
+    retiredRenderScriptContext = rs
+    renderScriptContext = null
+    return try {
+      createRenderScriptContext(requireRenderScript(), size)
+    } catch (e: Throwable) {
+      releaseRetiredRenderScriptContext()
+      throw e
+    }.also { renderScriptContext = it }
   }
 
   override fun canDrawRetainedOutput(): Boolean {
@@ -520,6 +553,7 @@ internal class RenderScriptBlurVisualEffectDelegate(
     retainedOutputState.clear()
     completedCaptureKey = null
     completedCaptureScale = null
+    outputIsLiveCapture = false
     contentLayer?.let(graphicsContext::releaseGraphicsLayer)
     contentLayer = null
     releaseRenderScriptContext()
@@ -534,8 +568,15 @@ internal class RenderScriptBlurVisualEffectDelegate(
   }
 
   private fun releaseRenderScriptContext() {
+    releaseRetiredRenderScriptContext()
     val rs = renderScriptContext ?: return
     renderScriptContext = null
+    rs.release()
+  }
+
+  private fun releaseRetiredRenderScriptContext() {
+    val rs = retiredRenderScriptContext ?: return
+    retiredRenderScriptContext = null
     rs.release()
   }
 

@@ -601,6 +601,10 @@ internal class GlassRuntimeEffect() :
     }
   }
 
+  override fun HazeEffectRuntimeDrawScope.backdropMaterialTransform(
+    style: GlassNodeConfiguration,
+  ): HazeEffectContentTransform = currentMaterialTransform(modifierSize)
+
   override fun shouldPrepareDraw(style: GlassNodeConfiguration): Boolean {
     if (alpha != 0f) return true
     delegate.onDrawSkipped()
@@ -882,7 +886,9 @@ internal class GlassRuntimeEffect() :
 
   // Resolved as the renderer resolves them, so square clipping matches the drawn corners (#1808).
   private fun updateClipCache(size: Size, density: Density, layoutDirection: LayoutDirection) {
+    // Mirrors withAccessibility, which gives Increase Contrast and Show Borders a softened edge.
     shouldClipToNodeBoundsCache = edgeSoftness > 0.dp ||
+      accessibilitySettings.increaseContrast || accessibilitySettings.showBorders ||
       !shape.resolveCornerRadiiPx(size, density, layoutDirection).isZero()
   }
 
@@ -914,7 +920,7 @@ internal class GlassRuntimeEffect() :
     val resolvedStyle = surfaceSnapshot?.let { snapshot ->
       snapshot.material.copy(
         mergedField = snapshot.field,
-        lightPosition = snapshot.key.lightAlignment.resolveLightPosition(context.modifierSize, layoutDirection),
+        lightPosition = snapshot.lightAlignment.resolveLightPosition(context.modifierSize, layoutDirection),
       )
     } ?: geometrySnapshotObserver?.let { observer ->
       lateinit var observedStyle: ResolvedGlassStyle
@@ -1049,7 +1055,7 @@ internal class GlassRuntimeEffect() :
           return@buildPlan GlassRetainedLayerPlan(emptyList())
         }
         val outputSize = context.modifierSize.outsetToIntSize(nodeClipOutsetPx())
-        val params = buildGlassRenderParams(style, coordinates, performanceMode.usesCircularCornerOptics())
+        val params = buildGlassRenderParams(style, coordinates, performanceMode.usesCircularCornerOptics(), performanceMode.resolveGlassLayerBlurSigma())
         val interactionPatchSize = resolveGlassInteractionPatchSize(
           params,
           radiusFraction = interaction.radiusFraction,
@@ -1065,6 +1071,8 @@ internal class GlassRuntimeEffect() :
             interactionLightingActive = interactionTopology.hasLighting,
           )
         } else {
+          val refractionDetailActive =
+            params.activeRefractionDetailEffectKey(params.refractionDetailIntensity) != null
           buildGlassLayerPlan(
             sampleSize = coordinates.sampleSize.roundToIntSize(),
             groupCompositeSize = resolveGlassGroupCompositeSize(
@@ -1076,12 +1084,16 @@ internal class GlassRuntimeEffect() :
             blurRadiusPx = params.blurRadiusPx,
             depth = params.depth,
             allowNativeWideBlur = params.progressive == null,
-            refractionDetailActive =
-            params.activeRefractionDetailEffectKey(params.refractionDetailIntensity) != null,
+            refractionDetailActive = refractionDetailActive,
             rimActive = hasGlassRim(params.specularIntensity, params.edgeShadow, params.rimHighlight, params.edgeOutline),
             interactionPatchSize = interactionPatchSize,
             interactionOpticsActive = interactionTopology.hasOptics,
             interactionLightingActive = interactionTopology.hasLighting,
+            layerBlurSize = params.layerBlurSize(
+              blurPlan = if (params.depth > 0f && params.blurRadiusPx > 0f) params.blurEffectKey().plan else null,
+              refractionDetailActive = refractionDetailActive,
+            ),
+            presentedRimSize = params.presentedRimSize(),
           )
         }
       }
@@ -1145,15 +1157,17 @@ internal class GlassRuntimeEffect() :
     val previousInteraction = preparedCacheKey?.interaction
     val previousPrepared = preparedRenderCache.takeIf { preparedCacheKey?.backdrop == backdrop }
     val circularCornerOptics = performanceMode.usesCircularCornerOptics()
+    val layerBlurSigma = performanceMode.resolveGlassLayerBlurSigma()
     val params = if (
       previousStyle != null && previousCoordinates != null && previousPrepared != null &&
       coordinates === previousCoordinates &&
       style.hasSameRenderParams(previousStyle) &&
-      previousPrepared.params.circularCornerOptics == circularCornerOptics
+      previousPrepared.params.circularCornerOptics == circularCornerOptics &&
+      previousPrepared.params.layerBlurSigmaPx == layerBlurSigma
     ) {
       previousPrepared.params
     } else {
-      buildGlassRenderParams(style, coordinates, circularCornerOptics)
+      buildGlassRenderParams(style, coordinates, circularCornerOptics, layerBlurSigma)
     }
     val interactionUniforms = if (
       previousCoordinates != null && previousInteraction != null && previousPrepared != null &&

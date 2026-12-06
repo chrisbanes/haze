@@ -26,6 +26,7 @@ private val RetainedGlassReleaseOrder = arrayOf(
   GlassRetainedLayerKind.InteractionDetailCoverage,
   GlassRetainedLayerKind.InteractionComposite,
   GlassRetainedLayerKind.InteractionLighting,
+  GlassRetainedLayerKind.PresentedRim,
   GlassRetainedLayerKind.Rim,
 )
 
@@ -97,6 +98,10 @@ internal class GlassLayers {
     get() = get(GlassRetainedLayerKind.Rim)
     set(value) = set(GlassRetainedLayerKind.Rim, value)
 
+  /** The merged rim at node resolution, kept between frames where the platform retains layers. */
+  val presentedRim: GraphicsLayer?
+    get() = get(GlassRetainedLayerKind.PresentedRim)
+
   var scaledSize: IntSize? = null
 
   val hasSource: Boolean get() = has(GlassRetainedLayerKind.Source)
@@ -148,15 +153,15 @@ internal class GlassLayers {
   fun ensureRefractionComposite(graphicsContext: GraphicsContext): GraphicsLayer =
     ensure(GlassRetainedLayerKind.RefractionComposite, graphicsContext)
 
-  fun prepareRefractionDetail(
-    required: Boolean,
-    graphicsContext: GraphicsContext,
-  ) {
-    if (required) ensureRefractionDetail(graphicsContext) else releaseRefractionDetail(graphicsContext)
-  }
-
   fun ensureRim(graphicsContext: GraphicsContext): GraphicsLayer =
     ensure(GlassRetainedLayerKind.Rim, graphicsContext)
+
+  fun ensurePresentedRim(graphicsContext: GraphicsContext): GraphicsLayer =
+    ensure(GlassRetainedLayerKind.PresentedRim, graphicsContext)
+
+  fun releasePresentedRim(graphicsContext: GraphicsContext?) {
+    release(GlassRetainedLayerKind.PresentedRim, graphicsContext)
+  }
 
   fun prepareInteraction(
     optics: Boolean,
@@ -193,6 +198,7 @@ internal class GlassLayers {
   }
 
   fun releaseRim(graphicsContext: GraphicsContext?) {
+    releasePresentedRim(graphicsContext)
     release(GlassRetainedLayerKind.Rim, graphicsContext)
   }
 
@@ -233,6 +239,8 @@ internal class GlassLayers {
       lighting = interactionLighting,
       graphicsContext = graphicsContext,
     )
+    // Backdrop composition draws its rim directly, so it never plans the presented copy.
+    releasePresentedRim(graphicsContext)
     if (rim) ensureRim(graphicsContext) else releaseRim(graphicsContext)
   }
 

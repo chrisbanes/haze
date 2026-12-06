@@ -79,13 +79,14 @@ private const val PLAYGROUND_LOOP_DURATION_MILLIS = 12_000
 @Stable
 internal class GlassPlaygroundState(
   private val loopDurationMillis: Int = PLAYGROUND_LOOP_DURATION_MILLIS,
+  initialStyle: GlassPlaygroundStyle = GlassPlaygroundStyle.Regular,
 ) {
   private val progressAnimation = Animatable(0f)
   private val dragOffsets = mutableStateMapOf<GlassPlaygroundSurfaceId, Offset>()
   private val frozenProgress = mutableStateMapOf<GlassPlaygroundSurfaceId, Float>()
   private val returnFractions = mutableStateMapOf<GlassPlaygroundSurfaceId, Float>()
 
-  var selectedStyle by mutableStateOf(GlassPlaygroundStyle.Regular)
+  var selectedStyle by mutableStateOf(initialStyle)
 
   var isPlaying by mutableStateOf(true)
     private set
@@ -176,7 +177,10 @@ internal class GlassPlaygroundState(
 }
 
 @Composable
-internal fun rememberGlassPlaygroundState(): GlassPlaygroundState = remember { GlassPlaygroundState() }
+internal fun rememberGlassPlaygroundState(): GlassPlaygroundState {
+  val initialStyle = LocalInitialPlaygroundStyle.current
+  return remember(initialStyle) { GlassPlaygroundState(initialStyle = initialStyle) }
+}
 
 @Composable
 public fun GlassPlaygroundSample(navController: NavHostController) {

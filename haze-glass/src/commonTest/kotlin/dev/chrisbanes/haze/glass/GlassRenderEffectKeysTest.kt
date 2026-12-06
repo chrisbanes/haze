@@ -7,9 +7,12 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.roundToIntSize
 import assertk.assertThat
 import assertk.assertions.contains
+import assertk.assertions.containsExactly
 import assertk.assertions.doesNotContain
+import assertk.assertions.isCloseTo
 import assertk.assertions.isEqualTo
 import assertk.assertions.isFalse
 import assertk.assertions.isGreaterThan
@@ -152,11 +155,11 @@ class GlassRenderEffectKeysTest {
   @Test
   fun interactionValues_doNotChangeBaseStageKeys() {
     val params = params()
-    val idle = params.interactionUniforms(
+    val idle = resolveGlassInteraction(
       GlassInteractionRenderState(position = Offset(20f, 20f)),
       radiusFraction = 0.7f,
-    )
-    val pressed = params.interactionUniforms(
+    ).uniforms(params.coordinates)
+    val pressed = resolveGlassInteraction(
       GlassInteractionRenderState(
         position = Offset(80f, 60f),
         lightingIntensity = 1f,
@@ -166,7 +169,7 @@ class GlassRenderEffectKeysTest {
         scaleY = 0.98f,
       ),
       radiusFraction = 0.7f,
-    )
+    ).uniforms(params.coordinates)
     val topology = GlassInteractionTopology(
       hasOptics = true,
       hasLighting = true,
@@ -367,6 +370,18 @@ class GlassRenderEffectKeysTest {
   }
 
   @Test
+  fun mergedField_staticLightChange_rebuildsOnlyRim() {
+    fun lit(light: Offset) = params().copy(
+      mergedField = mergedField(mergedMember(0f, 0f, 100f, 40f).copy(staticLightPosition = light), mergedMember(110f, 0f, 100f, 40f)),
+    )
+    val first = preparedRender(lit(Offset.Zero))
+    val relit = preparedRender(lit(Offset(100f, 40f)), previous = first)
+    assertThat(relit.opticalKey).isSameInstanceAs(first.opticalKey)
+    assertThat(relit.refractionDetailKey).isNotNull().isSameInstanceAs(first.refractionDetailKey)
+    assertThat(relit.rimKey).isNotEqualTo(first.rimKey)
+  }
+
+  @Test
   fun mergedField_blurKeyTracksOnlyMemberBackgroundOpacity() {
     val opaque = params().copy(
       backgroundColor = Color.White,
@@ -479,20 +494,31 @@ class GlassRenderEffectKeysTest {
 
   @Test
   fun retainedLayerPlan_detailLayersFollowActiveRefractionDetailKey() {
-    val idle = GlassInteractionUniforms(Offset.Zero, 0f, 0f, 1f, 0f)
-
     listOf(0f to false, .008f to false, .009f to true).forEach { (strength, expectedActive) ->
       val params = params().copy(refractionStrength = strength)
-      val kinds = buildGlassRetainedLayerPlan(params, idle).layers.map { it.kind }
+      val detailKey = params.activeRefractionDetailEffectKey(params.refractionDetailIntensity)
+      val kinds = buildGlassLayerPlan(
+        sampleSize = params.coordinates.sampleSize.roundToIntSize(),
+        blurRadiusPx = params.blurRadiusPx,
+        depth = params.depth,
+        allowNativeWideBlur = true,
+        refractionDetailActive = detailKey != null,
+        rimActive = false,
+        interactionPatchSize = IntSize.Zero,
+        interactionOpticsActive = false,
+        interactionLightingActive = false,
+      ).layers.map { it.kind }
 
-      val key = assertThat(params.activeRefractionDetailEffectKey(params.refractionDetailIntensity))
+      val key = assertThat(detailKey)
       if (expectedActive) key.isNotNull() else key.isNull()
+      // The fused effect renders detail in its own pass, so it retains no detail layers.
+      val expectedLayers = expectedActive && !supportsFusedGlassRenderEffect
       listOf(
         GlassRetainedLayerKind.RefractionDetail,
         GlassRetainedLayerKind.RefractionDetailCoverage,
         GlassRetainedLayerKind.RefractionComposite,
       ).forEach { kind ->
-        if (expectedActive) assertThat(kinds).contains(kind) else assertThat(kinds).doesNotContain(kind)
+        if (expectedLayers) assertThat(kinds).contains(kind) else assertThat(kinds).doesNotContain(kind)
       }
     }
   }
@@ -607,6 +633,40 @@ class GlassRenderEffectKeysTest {
     assertThat(actual.groupCompositeSize, "$name composite").isEqualTo(expected.groupCompositeSize)
     assertThat(actual.interactionPatchSize, "$name patch").isEqualTo(expected.interactionPatchSize)
     assertThat(actual.interactionUniforms, "$name interaction").isEqualTo(expected.interactionUniforms)
+  }
+
+  @Test
+  fun resolveLayerBlurFactor_reducesOnlyAWideBlurBelowQuality() {
+    val wide = params().copy(depth = 0.65f, refractionDetailIntensity = 0f, layerBlurSigmaPx = 3f)
+    val render = preparedRender(wide)
+    assertThat(render.refractionDetailKey).isNull()
+    assertThat(render.resolveLayerBlurFactor()).isCloseTo(wide.blurSigmaPx / 3f, 0.0001f)
+    // Quality, no depth and a blur too small to downsample keep the platform chain.
+    assertThat(preparedRender(wide.copy(layerBlurSigmaPx = 0f)).resolveLayerBlurFactor()).isEqualTo(0f)
+    assertThat(preparedRender(wide.copy(depth = 0f)).resolveLayerBlurFactor()).isEqualTo(0f)
+    val narrow = wide.copy(blurRadiusPx = 3f, blurSigmaPx = SemanticBlurKernel.radiusToSigma(3f))
+    assertThat(preparedRender(narrow).resolveLayerBlurFactor()).isEqualTo(0f)
+    // A sample whose capture leaves an edge margin repeats that margin from the full-resolution capture.
+    val margin = resolveGlassCoordinates(Size(202f, 102f), Offset(1f, 1f), Size(200f, 100f), 1f, alignToPixels = true)
+    assertThat(margin.capturesWholeSample()).isFalse()
+    assertThat(preparedRender(wide.copy(coordinates = margin)).resolveLayerBlurFactor()).isEqualTo(0f)
+  }
+
+  @Test
+  fun layerBlurPlan_budgetsTheReducedBlurredLayer() {
+    val wide = params().copy(depth = 0.65f, refractionDetailIntensity = 0f, layerBlurSigmaPx = 3f)
+    val render = preparedRender(wide)
+    val blurred = render.plan.layers.filter { it.kind == GlassRetainedLayerKind.Blurred }.map { it.size }
+    if (supportsFusedGlassRenderEffect) {
+      val expected = wide.coordinates.sampleSize.roundToIntSize().reducedForLayerBlur(render.layerBlurFactor)
+      assertThat(blurred).containsExactly(expected)
+      // A different factor changes the reduced layer, so the prepared plan is rebuilt.
+      val reused = preparedRender(wide.copy(layerBlurSigmaPx = 3.5f), previous = render)
+      assertThat(reused.plan.layers.single { it.kind == GlassRetainedLayerKind.Blurred }.size)
+        .isEqualTo(wide.coordinates.sampleSize.roundToIntSize().reducedForLayerBlur(reused.layerBlurFactor))
+    } else {
+      assertThat(render.layerBlurFactor).isGreaterThan(0f)
+    }
   }
 
   private fun preparedRender(params: GlassRenderParams, previous: GlassPreparedRender? = null) =

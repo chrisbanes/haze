@@ -19,11 +19,18 @@ public expect class PlatformRuntimeEffect
  *
  * This exception is limited to native construction calls so callers can recover without hiding
  * failures from uniform configuration or content drawing.
+ *
+ * The message includes the [cause]'s message when it has one, which carries the shader compiler's
+ * error and line.
  */
 @InternalHazeApi
 public class RuntimeShaderRenderEffectException(
   cause: Throwable,
-) : RuntimeException("Unable to construct a runtime shader render effect", cause)
+) : RuntimeException(
+  "Unable to construct a runtime shader render effect" +
+    (cause.message?.let { ": $it" } ?: ""),
+  cause,
+)
 
 /**
  * Runs native runtime-shader construction in [block], reporting a [RuntimeException] as a

@@ -10,6 +10,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
 import assertk.Assert
 import assertk.assertThat
 import assertk.assertions.containsExactly
@@ -80,7 +81,23 @@ class GlassClustersTest {
       .containsExactly(listOf(0), listOf(1), listOf(2))
     val capped = listOf(member(0), member(1), member(2), other.copy(identity = 3), member(4, 330f), member(5, 440f))
     assertThat(clusterGlassMembers(capped, 40f).surfaces.map { surface -> surface.members.map { it.identity } })
-      .containsExactly(listOf(0, 1, 2), listOf(3), listOf(4), listOf(5))
+      .containsExactly(listOf(0, 1, 2), listOf(3), listOf(4, 5))
+    assertThat(clusterGlassMembers(capped, 40f).overflow).isEmpty()
+  }
+
+  @Test
+  fun clusterGlassMembers_interveningSurface_capsEachRunAtFour() {
+    val x = member(1, 0f, 100f).copy(identity = "x", key = key.copy(alpha = 0.4f))
+    val result = clusterGlassMembers(listOf(member(0), x) + (1..5).map { member(it) }, 40f)
+    assertThat(result.surfaces.map { surface -> surface.members.map { it.identity } })
+      .containsExactly(listOf(0), listOf("x"), listOf(1, 2, 3, 4), listOf(5))
+    assertThat(result.overflow.single().excessCount).isEqualTo(1)
+
+    // Two over-long runs in one component sum their excess.
+    val twoRuns = clusterGlassMembers((0..4).map { member(it) } + x + (5..9).map { member(it) }, 40f)
+    assertThat(twoRuns.surfaces.map { surface -> surface.members.map { it.identity } })
+      .containsExactly(listOf(0, 1, 2, 3), listOf(4), listOf("x"), listOf(5, 6, 7, 8), listOf(9))
+    assertThat(twoRuns.overflow.single().excessCount).isEqualTo(2)
   }
 
   @Test
@@ -154,7 +171,6 @@ class GlassClustersTest {
       key.copy(chromaMultiplier = 0.123f),
       key.copy(contentNormalBlend = 0.123f),
       key.copy(fresnelExponent = key.fresnelExponent + 1f),
-      key.copy(lightAlignment = Alignment.BottomEnd),
       key.copy(layoutDirection = LayoutDirection.Rtl),
       key.copy(alpha = 0.4f),
       key.copy(edgeOutline = GlassEdgeOutline(Color.Black, 2f)),
@@ -189,6 +205,20 @@ class GlassClustersTest {
   }
 
   @Test
+  fun mergeKey_ignoresLightAlignment() {
+    val lit = GlassRuntimeEffect().apply { style = GlassStyle { lightPosition(Alignment.BottomEnd) } }
+    val litMaterial = resolveGlassStyle(lit, Size(100f, 40f), Density(1f), LayoutDirection.Ltr)
+    val litKey = glassMergeKey(HazeInput.Content, true, 0.5f, lit, litMaterial, LayoutDirection.Ltr)
+
+    // Each member keeps its own static light inside a merged field, so alignment never splits a cluster.
+    assertThat(litKey).isEqualTo(key)
+    assertThat(
+      clusterGlassMembers(listOf(member(0), member(1).copy(key = litKey, material = litMaterial)), 40f)
+        .surfaces.size,
+    ).isEqualTo(1)
+  }
+
+  @Test
   fun mergeKey_differsByRimHighlight() {
     val highlighted = material.copy(rimHighlight = GlassRimHighlight(0.8f, 3f, 0f))
     val highlightedKey =
@@ -201,6 +231,28 @@ class GlassClustersTest {
         40f,
       ).surfaces.size,
     ).isEqualTo(2)
+  }
+
+  @Test
+  fun mergeKey_invisibleRimHighlight_mergesWithNoRim() {
+    val invisibleRimEffect = GlassRuntimeEffect().apply { style = GlassStyle { rimHighlight(0f, 1.dp, 0.5f) } }
+    val invisibleRim = resolveGlassStyle(invisibleRimEffect, Size(100f, 40f), Density(1f), LayoutDirection.Ltr)
+    val invisibleRimKey =
+      glassMergeKey(HazeInput.Content, true, 0.5f, invisibleRimEffect, invisibleRim, LayoutDirection.Ltr)
+    // The default style draws a rim highlight, so compare with the same material without one.
+    val noRim = material.copy(rimHighlight = GlassRimHighlight.None)
+    val noRimKey = glassMergeKey(HazeInput.Content, true, 0.5f, effect, noRim, LayoutDirection.Ltr)
+
+    assertThat(invisibleRimKey).isEqualTo(noRimKey)
+    assertThat(
+      clusterGlassMembers(
+        listOf(
+          member(0).copy(key = noRimKey, material = noRim),
+          member(1).copy(key = invisibleRimKey, material = invisibleRim),
+        ),
+        40f,
+      ).surfaces.size,
+    ).isEqualTo(1)
   }
 
   @Test

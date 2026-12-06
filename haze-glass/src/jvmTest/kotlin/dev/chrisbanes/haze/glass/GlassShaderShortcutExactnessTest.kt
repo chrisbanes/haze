@@ -75,6 +75,36 @@ class GlassShaderShortcutExactnessTest {
       .isGreaterThan(MIN_COVERED_PIXELS)
   }
 
+  @Test
+  fun sharedFieldGradient_mergedCircular_matchesRecomputation() =
+    assertSharedFieldGradientIsExact()
+
+  // Surface refraction reads the gradient through its optical branch, and Squircle lighting through
+  // opticalSurfaceGradient.
+  @Test
+  fun sharedFieldGradient_mergedCircularSurfaceProfiles_matchesRecomputation() = assertSharedFieldGradientIsExact {
+    optics { copy(refractionProfile = RefractionProfile.Surface) }
+    surfaceProfile(SurfaceProfile.Squircle)
+  }
+
+  private fun assertSharedFieldGradientIsExact(style: GlassStyleScope.() -> Unit = {}) {
+    val scene = scene(RoundedCornerShape(RADIUS.dp), merged = true, style)
+    val source = scene.source()
+    // Recomputes the gradient on every read, as before refraction and lighting shared it.
+    val neverShares = source.replace(SHARED_GRADIENT_TEST, "if (true)")
+    assertThat(neverShares, "the shared gradient's cache test is in the source").isNotEqualTo(source)
+    // A large gradient on every cache hit, so the fragments that reuse it light differently.
+    val marksShares = source.replace(SHARED_GRADIENT_RETURN, "return fieldGradient.z > 1.5 ? vec2(1000.0) : fieldGradient.xy;")
+      .replace(SHARED_GRADIENT_TEST, "fieldGradient.z += 1.0; if (fieldGradient.z == 1.0)")
+      .replace("fieldGradient = vec3(shapeGradient(localCoord), 1.0);", "fieldGradient.xy = shapeGradient(localCoord);")
+    assertThat(marksShares, "the shared gradient's return is in the source").isNotEqualTo(source)
+
+    val expected = scene.render(neverShares)
+    assertThat(differingPixels(scene.render(source), expected), "pixels changed by sharing").isEqualTo(0)
+    assertThat(differingPixels(scene.render(marksShares), expected), "fragments that reuse the gradient")
+      .isGreaterThan(MIN_COVERED_PIXELS)
+  }
+
   private class Scene(
     val key: GlassOpticalEffectKey,
     val field: GlassMergedField?,
@@ -106,8 +136,13 @@ class GlassShaderShortcutExactnessTest {
     }
   }
 
-  private fun scene(shape: RoundedCornerShape, merged: Boolean): Scene {
-    val effect = GlassRuntimeEffect().apply { style = GlassStyle { shape(shape) } }
+  private fun scene(shape: RoundedCornerShape, merged: Boolean, style: GlassStyleScope.() -> Unit = {}): Scene {
+    val effect = GlassRuntimeEffect().apply {
+      this.style = GlassStyle {
+        shape(shape)
+        style()
+      }
+    }
     val density = Density(1f)
     val resolved = resolveGlassStyle(effect, SCENE_SIZE, density, LayoutDirection.Ltr)
     val key = buildGlassRenderParams(resolved, GlassCoordinates(SCENE_SIZE, Offset.Zero, SCENE_SIZE, 1f))
@@ -137,6 +172,8 @@ class GlassShaderShortcutExactnessTest {
     const val FLAT_BOUND = "sampleStep + 1.0"
     const val MIN_COVERED_PIXELS = 1000
     const val FAR_MEMBER_THRESHOLD = ">= max(memberSmoothing[i], 0.0)) continue;"
+    const val SHARED_GRADIENT_TEST = "if (fieldGradient.z == 0.0)"
+    const val SHARED_GRADIENT_RETURN = "return fieldGradient.xy;"
     val SCENE_SIZE = Size(480f, 320f)
     val SKIP_RETURN = Regex("""(sampleStep \+ 1\.0\) return )vec2\(0\.0\)""")
   }

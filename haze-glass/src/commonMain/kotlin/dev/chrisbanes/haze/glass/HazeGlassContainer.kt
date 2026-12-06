@@ -12,6 +12,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.snapshots.Snapshot
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.geometry.Offset
@@ -319,8 +320,33 @@ internal class GlassContainerNode(
    * no placement callback reaches the container; the draw checks for it.
    */
   private fun layoutOrderChanged(): Boolean {
-    val (slots, visited) = layoutOrderedSlots()
-    return slots.indices.any { registrations[slots[it]] !== visited[it] }
+    if (registrations.count { it is GlassMemberNode } <= 1) return false
+    // Registration indices are distinct, so the order differs exactly when one decreases. Each
+    // member is searched for only after the previous one's index, so an unchanged order is linear.
+    var previous = -1
+    var changed = false
+    traverseDescendants(GlassMemberTraversalKey) { node ->
+      // Members of a nested container register with that container.
+      if ((node as GlassMemberNode).container !== this@GlassContainerNode) {
+        return@traverseDescendants TraverseDescendantsAction.ContinueTraversal
+      }
+      var index = previous + 1
+      while (index < registrations.size && registrations[index] !== node) index++
+      when {
+        index < registrations.size -> {
+          previous = index
+          TraverseDescendantsAction.ContinueTraversal
+        }
+        // Registered, but not after the previous member, so before it.
+        registrations.any { it === node } -> {
+          changed = true
+          TraverseDescendantsAction.CancelTraversal
+        }
+        // A removed member can still be in the layout, with its slot held by a ghost or gone.
+        else -> TraverseDescendantsAction.ContinueTraversal
+      }
+    }
+    return changed
   }
 
   private fun layoutOrderedSlots(): Pair<List<Int>, List<GlassMemberNode>> {
@@ -507,7 +533,10 @@ internal class GlassContainerNode(
                 if (attach.neighbour == null) return@let snapshot.copy(fading = true)
                 val neighbour = drawn[attach.neighbour] ?: drawnSnapshot(attach.neighbour, live) ?: return@let snapshot
                 val (rect, material) = snapshot.morphedFrom(neighbour, attach.progress.value)
-                registration.snapshot(rect, snapshot.key, material, link = neighbour.identity).copy(sourceSelection = snapshot.sourceSelection)
+                registration.snapshot(rect, snapshot.key, material, link = neighbour.identity).copy(
+                  sourceSelection = snapshot.sourceSelection,
+                  lightAlignment = lerpLightAlignment(neighbour.lightAlignment, snapshot.lightAlignment, attach.progress.value),
+                )
               }
               // A ghost's neighbour is its anchor, which is live after the pruning above.
               is GlassMemberGhost -> registration.snapshot(registration.neighbour?.let { drawn[it] ?: checkNotNull(drawnSnapshot(it, live)) })
@@ -618,10 +647,10 @@ internal class GlassContainerNode(
 
   /**
    * Each member's [localSize], except that a run of consecutive members sharing a non-null group
-   * key counts once, at the size of the union of their layout rects. A member whose input,
-   * `expandLayerBounds`, optics or authored alpha differ from the run's first draws apart from it,
-   * so it starts a run of its own. Fading and pressed members stay in their run, so the optical
-   * size does not jump when a fade ends or a press starts.
+   * key counts once, at the size of the union of their layout rects. A member whose merge key
+   * differs from the run's first, apart from optics resolved from the optical size and transition
+   * alpha, draws apart from it, so it starts a run of its own. Fading and pressed members stay in
+   * their run, so the optical size does not jump when a fade ends or a press starts.
    */
   private fun opticalSizes(nodes: Collection<GlassMemberNode>): List<Size> {
     val owner = surfaceCoordinates
@@ -657,9 +686,12 @@ internal class GlassContainerNode(
   private fun GlassMemberNode.drawsWithGroupOf(first: GlassMemberNode): Boolean {
     val runtime = binding.runtime
     val firstRuntime = first.binding.runtime
-    return runtime != null && firstRuntime != null &&
-      binding.input == first.binding.input && binding.expandLayerBounds == first.binding.expandLayerBounds &&
-      runtime.optics == firstRuntime.optics && runtime.styleAlpha == firstRuntime.styleAlpha
+    val key = binding.key
+    val firstKey = first.binding.key
+    // Optics resolved from the optical size itself, and the transition part of alpha, never split a run.
+    return runtime != null && firstRuntime != null && key != null && firstKey != null &&
+      runtime.styleAlpha == firstRuntime.styleAlpha &&
+      key.copy(resolvedOptics = firstKey.resolvedOptics, alpha = firstKey.alpha) == firstKey
   }
 
   private fun liveSnapshots(): Map<GlassMemberNode, GlassMemberSnapshot> = members.mapNotNull { member ->
@@ -684,6 +716,7 @@ internal class GlassContainerNode(
       groupKey = groupKey, shape = binding.runtime?.shape,
       interactionTransform = transform?.takeUnless { it == HazeEffectContentTransform.Identity },
       transformPivot = binding.runtime?.interactionTransformPivot ?: GlassTransformPivot.Pointer,
+      lightAlignment = binding.runtime?.lightPosition ?: Alignment.Center,
     )
   }
 
@@ -737,7 +770,7 @@ internal class GlassContainerNode(
   override fun canComposeNativeSurfaces(bounds: Rect): Boolean = renderer.canComposeNativeSurfaces(bounds)
 
   override fun ContentDrawScope.draw() {
-    if (reclusterPending || mergeDistanceCheckPending || (surfaceCoordinates != null && layoutOrderChanged())) recluster(layoutComplete = true)
+    if (reclusterPending || mergeDistanceCheckPending || (surfaceCoordinates != null && trace(GlassTraceSection.ContainerLayoutOrder) { layoutOrderChanged() })) recluster(layoutComplete = true)
     // A detached node (deactivated reusable content) can still be drawn once more.
     val layer = children ?: return
     drawHazeEffectSurfaces(

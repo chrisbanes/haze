@@ -4,6 +4,7 @@
 package dev.chrisbanes.haze.blur
 
 import android.os.Build
+import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -23,6 +24,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PixelMap
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.layout.ScaleFactor
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -38,6 +40,7 @@ import assertk.assertions.isCloseTo
 import assertk.assertions.isEqualTo
 import assertk.assertions.isFalse
 import assertk.assertions.isLessThanOrEqualTo
+import assertk.assertions.isNotEmpty
 import assertk.assertions.isNotNull
 import assertk.assertions.isNotSameInstanceAs
 import assertk.assertions.isNull
@@ -253,6 +256,34 @@ class RenderScriptLayerReuseInstrumentationTest {
       assertThat(h.delegate.renderScriptContext).isSameInstanceAs(ctx)
       assertThat(ctx.outputBitmap).isSameInstanceAs(bitmap)
       previous = next
+    }
+  }
+
+  @Test
+  fun zeroRadiusToPositiveRadius_presentsNoMisScaledFrames() {
+    val h = Harness(widthPx = 100, heightPx = 100)
+    h.show()
+    h.awaitCenter { it.blue > it.red }
+    // Written and read on the main thread only.
+    val pairs = mutableListOf<Pair<ScaleFactor, ScaleFactor>>()
+
+    composeTestRule.runOnIdle {
+      h.delegate.onPresentForTest = { presented, captured -> pairs += presented to captured }
+      // 40dp is above RenderScript's 25px cap, so the capture scale changes with the step.
+      h.radius = 40.dp
+    }
+    composeTestRule.waitUntil(5_000) {
+      h.delegate.renderScriptContext != null &&
+        h.delegate.canDrawRetainedOutput() &&
+        h.delegate.currentJob?.isActive != true
+    }
+    composeTestRule.waitForIdle()
+
+    composeTestRule.runOnIdle {
+      val misScaled = pairs.count { it.first != it.second }
+      Log.i(TAG, "mis-scaled frames: $misScaled of ${pairs.size} presentations")
+      assertThat(pairs).isNotEmpty()
+      assertThat(misScaled, "mis-scaled frames of ${pairs.size}").isEqualTo(0)
     }
   }
 
@@ -490,13 +521,32 @@ class RenderScriptLayerReuseInstrumentationTest {
     h.source = Color.Red
     h.awaitCenter { it.isDominantlyColored(Color.Red) }
     assertThat(h.delegate.presentationLayer.layer).isSameInstanceAs(presentation)
+    val blurred = checkNotNull(h.delegate.renderScriptContext)
 
+    val blurredJob = h.delegate.currentJob
     h.radius = 0.dp
-    composeTestRule.waitUntil(5_000) { h.delegate.renderScriptContext == null }
+    composeTestRule.waitUntil(5_000) {
+      h.delegate.currentJob !== blurredJob &&
+        h.delegate.currentJob?.isActive != true &&
+        h.delegate.canDrawRetainedOutput()
+    }
+    // The context is kept at zero radius: releasing it would destroy the capture being copied.
+    assertThat(h.delegate.renderScriptContext).isSameInstanceAs(blurred)
     h.awaitCenter { it.isDominantlyColored(Color.Red) }
     h.source = Color.Green
     h.awaitCenter { it.isDominantlyColored(Color.Green) }
     assertThat(h.delegate.presentationLayer.layer).isSameInstanceAs(presentation)
+
+    val zeroRadiusJob = h.delegate.currentJob
+    h.radius = 4.dp
+    composeTestRule.waitUntil(5_000) {
+      h.delegate.currentJob !== zeroRadiusJob &&
+        h.delegate.currentJob?.isActive != true &&
+        h.delegate.canDrawRetainedOutput()
+    }
+    h.awaitCenter { it.isDominantlyColored(Color.Green) }
+    // The layer bounds are not expanded, so the blurred update reuses the same-size context.
+    assertThat(h.delegate.renderScriptContext).isSameInstanceAs(blurred)
   }
 
   private fun Color.isDominantlyColored(expected: Color) = when (expected) {

@@ -32,6 +32,8 @@ class GlassContainerAndroidScreenshotTest : ScreenshotTest() {
 
   @Test fun mergedRimHighlight() = runScreenshotTest { assertGlassContainerScene(GlassContainerScene.RimHighlight) }
 
+  @Test fun mergedMixedLightAlignments() = runScreenshotTest { assertGlassContainerScene(GlassContainerScene.MixedLight) }
+
   @Test fun mergedEdgeOutline() = runScreenshotTest { assertGlassContainerScene(GlassContainerScene.EdgeOutline) }
 
   @Test fun edgeOutlineSidesOnly() = runScreenshotTest { assertGlassContainerScene(GlassContainerScene.EdgeOutlineSidesOnly) }

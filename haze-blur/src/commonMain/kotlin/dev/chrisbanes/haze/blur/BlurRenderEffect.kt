@@ -211,7 +211,7 @@ private fun PlatformRenderEffect.withColorEffect(
   return when (effect) {
     is TintBrushHazeColorEffect -> withBrushTint(effect, size, scale, offset, alphaModulate, mask)
     is TintColorHazeColorEffect -> withColorTint(effect, alphaModulate, mask)
-    is ColorFilterHazeColorEffect -> withColorFilter(effect, mask)
+    is ColorFilterHazeColorEffect -> withColorFilter(effect, alphaModulate, mask)
   }
 }
 
@@ -228,24 +228,10 @@ private fun PlatformRenderEffect.withBrushTint(
   alphaModulate: Float,
   mask: Shader?,
 ): PlatformRenderEffect {
-  effect.asColorTintOrNull()?.let { return withColorTint(it, alphaModulate, mask) }
   val tintBrush = effect.brush.toShader(size, scale, offset) ?: return this
 
-  val brushEffect = if (alphaModulate >= 1f) {
-    createShaderRenderEffect(tintBrush)
-  } else {
-    // If we need to modulate the alpha, wrap it in a ColorFilter
-    createColorFilterRenderEffect(
-      colorFilter = createBlendColorFilter(
-        color = Color.Black.copy(alpha = alphaModulate).toArgb(),
-        blendMode = BlendMode.DstIn,
-      ),
-      input = createShaderRenderEffect(tintBrush),
-    )
-  }
-
   return applyMaskAndBlend(
-    baseEffect = brushEffect,
+    baseEffect = createShaderRenderEffect(tintBrush).withAlphaModulate(alphaModulate),
     blendMode = effect.blendMode,
     mask = mask,
   )
@@ -282,9 +268,6 @@ private fun PlatformRenderEffect.withColorTint(
   )
 }
 
-internal fun TintBrushHazeColorEffect.asColorTintOrNull(): TintColorHazeColorEffect? =
-  (brush as? SolidColor)?.let { TintColorHazeColorEffect(it.value, blendMode) }
-
 internal fun TintColorHazeColorEffect.resolveColor(alphaModulate: Float): Color? {
   val resolved = when {
     alphaModulate < 1f -> color.copy(alpha = color.alpha * alphaModulate)
@@ -296,16 +279,17 @@ internal fun TintColorHazeColorEffect.resolveColor(alphaModulate: Float): Color?
 /**
  * Applies a color filter effect with optional mask.
  *
- * Order: colorFilter → mask → blend
+ * Order: colorFilter → alphaModulate → mask → blend
  */
 private fun PlatformRenderEffect.withColorFilter(
   effect: ColorFilterHazeColorEffect,
+  alphaModulate: Float,
   mask: Shader?,
 ): PlatformRenderEffect {
   val filterEffect = createColorFilterRenderEffect(
     colorFilter = effect.colorFilter.toPlatformColorFilter(),
     input = this,
-  )
+  ).withAlphaModulate(alphaModulate)
 
   val maskedFilter = if (mask != null) {
     createBlendRenderEffect(
@@ -320,6 +304,18 @@ private fun PlatformRenderEffect.withColorFilter(
   return blendForeground(
     foreground = maskedFilter,
     blendMode = effect.blendMode,
+  )
+}
+
+/** Scales this effect's alpha by [alphaModulate], adding no node when it is at least 1. */
+private fun PlatformRenderEffect.withAlphaModulate(alphaModulate: Float): PlatformRenderEffect {
+  if (alphaModulate >= 1f) return this
+  return createColorFilterRenderEffect(
+    colorFilter = createBlendColorFilter(
+      color = Color.Black.copy(alpha = alphaModulate).toArgb(),
+      blendMode = BlendMode.DstIn,
+    ),
+    input = this,
   )
 }
 
@@ -352,12 +348,11 @@ private fun PlatformRenderEffect.withMask(
   size: Size,
   scale: ScaleFactor,
   offset: Offset,
-  blendMode: BlendMode = BlendMode.DstIn,
 ): PlatformRenderEffect {
   val shader = brush?.toShader(size, scale, offset) ?: return this
   return blendForeground(
     foreground = createShaderRenderEffect(shader),
-    blendMode = blendMode,
+    blendMode = BlendMode.DstIn,
     offset = Offset.Zero,
   )
 }

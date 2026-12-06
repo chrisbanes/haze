@@ -7,7 +7,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import kotlin.math.ceil
 import kotlin.math.hypot
-import kotlin.math.roundToInt
 
 internal fun calculateLength(
   start: Offset,
@@ -23,10 +22,4 @@ internal fun calculateLength(
   return hypot(endX - startX, endY - startY)
 }
 
-internal fun Size.expand(expansionWidth: Float, expansionHeight: Float): Size {
-  return Size(width = width + expansionWidth, height = height + expansionHeight)
-}
-
 internal fun ceil(size: Size): Size = Size(width = ceil(size.width), height = ceil(size.height))
-
-internal fun Offset.round(): Offset = Offset(x.roundToInt().toFloat(), y.roundToInt().toFloat())

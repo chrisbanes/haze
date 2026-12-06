@@ -5,12 +5,14 @@
 
 package dev.chrisbanes.haze.glass
 
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.node.requireDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import dev.chrisbanes.haze.HazeConfiguredEffectSurface
 import dev.chrisbanes.haze.HazeEffectFactory
 import dev.chrisbanes.haze.HazeEffectSurface
@@ -27,6 +29,7 @@ internal class GlassSurfaceSnapshot(
   val field: GlassMergedField,
   val opticalSize: Size,
   val maxRefractionMultiplier: Float = 1f,
+  val lightAlignment: Alignment = Alignment.Center,
 )
 
 /** Retains one independent renderer per capped cluster; singleton shaders stay local. */
@@ -109,6 +112,7 @@ internal class GlassContainerRenderer(private val owner: GlassContainerNode) {
           field,
           opticalSize,
           maxRefractionMultiplier,
+          first.lightAlignment,
         ),
       )
       val slot = slots.getOrPut(cluster.slotKey()) {
@@ -236,6 +240,8 @@ private class GlassMemberDraw(private val member: GlassMemberSnapshot) : GlassFi
       interaction = interaction,
       lightPosition = interaction?.position?.takeIf { it.x.isFinite() && it.y.isFinite() }?.let { topLeft + Offset(it.x * scaleX, it.y * scaleY) },
       lightSize = rect.minDimension,
+      lightAlignment = lightAlignment,
+      layoutDirection = key.layoutDirection,
     )
   }
 }
@@ -250,7 +256,10 @@ private fun glassMergedMember(
   interaction: ResolvedGlassInteraction?,
   lightPosition: Offset?,
   lightSize: Float,
+  lightAlignment: Alignment,
+  layoutDirection: LayoutDirection,
 ): GlassMergedMember {
+  val staticLightPosition = rect.topLeft - origin + lightAlignment.resolveLightPosition(rect.size, layoutDirection)
   val fieldRect = Rect(rect.topLeft - origin, rect.size).withPositiveSize()
   val refractionMultiplier = interaction?.refractionMultiplier ?: 1f
   val whitePointDelta = interaction?.whitePointDelta ?: 0f
@@ -272,6 +281,7 @@ private fun glassMergedMember(
     opticalRadius = if (hasOpticalResponse) radius else 0f,
     refractionMultiplier = refractionMultiplier,
     whitePointDelta = whitePointDelta,
+    staticLightPosition = staticLightPosition.takeIf { it.x.isFinite() && it.y.isFinite() } ?: fieldRect.center,
   )
 }
 
@@ -344,6 +354,9 @@ private class GlassGroupDraw(private val unit: List<GlassMemberSnapshot>, privat
       interaction = lighting?.interaction,
       lightPosition = position,
       lightSize = lighting?.member?.rect?.minDimension ?: 0f,
+      // ADR-0013: the first member supplies the group's light, resolved at the group's size.
+      lightAlignment = first.lightAlignment,
+      layoutDirection = first.key.layoutDirection,
     )
   }
 }

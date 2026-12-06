@@ -22,6 +22,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.center
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.layer.GraphicsLayer
@@ -36,6 +38,7 @@ import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import assertk.assertThat
+import assertk.assertions.isCloseTo
 import assertk.assertions.isEqualTo
 import assertk.assertions.isGreaterThan
 import assertk.assertions.isLessThan
@@ -189,6 +192,10 @@ class HazeEffectSurfaceBackdropProofTest : ScreenshotTest() {
     assertTemporaryRecovery(configured = true, declineOnRecovery = true)
 
   @Test
+  fun nativeBackdrop_temporaryConfiguredBudgetFallback_throwAtRecovery_drawsSourceFallback() =
+    assertTemporaryRecovery(configured = true, budgetViable = true, throwOnRecovery = true)
+
+  @Test
   fun nativeBackdrop_temporaryConfiguredBudgetFallback_recoversWhenOwnershipEnds() = assertTemporaryRecovery(configured = true, release = true)
 
   @Test
@@ -236,6 +243,55 @@ class HazeEffectSurfaceBackdropProofTest : ScreenshotTest() {
     composeTestRule.runOnIdle {
       owner.resolveSurfaces = null
       cluster.dispose()
+    }
+  }
+
+  @Test
+  fun nativeBackdrop_temporaryConfiguredBudgetFallback_recoveryFootprintUsesLiveMaterialTransform() = runScreenshotTest {
+    val owner = BridgeOwner(allowGroup = false)
+    val input = HazeInput.Backdrop(HazeState())
+    val first = BridgeFactory(owner, ::redEffect)
+    val sibling = BridgeFactory(owner, ::blueBlurEffect)
+    var scale = 1f
+    var cluster: HazeConfiguredEffectSurface<Unit>? = null
+    owner.resolveSurfaces = {
+      cluster = cluster ?: first.surface.createConfiguredSurface(
+        HazeEffectFactory {
+          object : HazeEffectRenderer<Unit>, HazeEffectRendererBackdrop<Unit> {
+            fun transform(size: Size) = HazeEffectContentTransform(scale, scale, size.center)
+            override fun HazeEffectDrawScope.draw(style: Unit) = drawInput()
+            override fun HazeEffectRuntimeDrawScope.backdropEffect(style: Unit) =
+              HazeEffectBackdrop(redEffect(), materialTransform = transform(modifierSize))
+            override fun HazeEffectRuntimeDrawScope.backdropMaterialTransform(style: Unit) = transform(modifierSize)
+          }
+        },
+        Unit, checkNotNull(first.surface.boundsInOwner()), listOf(first.surface),
+      )
+      listOf(checkNotNull(cluster).surface, sibling.surface)
+    }
+    setContent {
+      Box(Modifier.size(200.dp, 100.dp).testTag("probe").background(Color.White)) {
+        Box(Modifier.size(200.dp, 100.dp).then(BridgeOwnerElement(owner))) {
+          Box(Modifier.size(100.dp, 80.dp).hazeEffect(first, input, Unit))
+          Box(Modifier.offset(x = 60.dp).size(100.dp, 80.dp).hazeEffect(sibling, input, Unit))
+        }
+      }
+    }
+    refreshNativeFrame()
+    assertThat(checkNotNull(owner.lastGroupBounds).left, "the unscaled cluster starts at the owner's edge").isEqualTo(0f)
+    composeTestRule.runOnIdle {
+      // The material grows while the cluster draws its fallback, then the budget allows recovery.
+      scale = 1.5f
+      owner.allowGroup = true
+      owner.invalidateDraw()
+    }
+    refreshNativeFrame()
+    // 1.5x about the 100dp cluster's centre extends its capture 25dp past the owner's edge.
+    val expected = -with(composeTestRule.density) { 25.dp.toPx() }
+    assertThat(checkNotNull(owner.lastGroupBounds).left, "the recovery frame measures the scaled material").isCloseTo(expected, 1f)
+    composeTestRule.runOnIdle {
+      owner.resolveSurfaces = null
+      cluster?.dispose()
     }
   }
 
@@ -460,22 +516,42 @@ class HazeEffectSurfaceBackdropProofTest : ScreenshotTest() {
     declineOnRecovery: Boolean = false,
     // The cluster's only member is also an owner output, as a fading ghost's borrowed anchor is.
     ghost: Boolean = false,
+    // Recovery's native preparation throws; a green source fallback tells drawn output from a blank frame.
+    throwOnRecovery: Boolean = false,
   ) = runScreenshotTest {
     val owner = BridgeOwner(allowGroup = false)
     val offset = mutableStateOf(60)
-    val input = HazeInput.Backdrop(HazeState())
+    val source = HazeState()
+    val input = HazeInput.Backdrop(source)
     val first = BridgeFactory(owner, if (ghost) ::translucentRedEffect else ::redEffect)
     val sibling = BridgeFactory(owner, ::blueBlurEffect)
     var cluster: HazeConfiguredEffectSurface<Unit>? = null
     var declined = false
+    var throwing = false
+    var thrown = 0
+    var thrownInRecovery = false
+    var throwingFrame = -1
+    var drewThrowingFrame = false
     if (configured) {
       owner.resolveSurfaces = {
         cluster = cluster ?: first.surface.createConfiguredSurface(
           HazeEffectFactory {
             object : HazeEffectRenderer<Unit>, HazeEffectRendererBackdrop<Unit> {
-              override fun HazeEffectDrawScope.draw(style: Unit) = drawInput()
-              override fun HazeEffectRuntimeDrawScope.backdropEffect(style: Unit) =
-                if (declined) null else HazeEffectBackdrop(if (ghost) translucentRedEffect() else redEffect())
+              override fun HazeEffectDrawScope.draw(style: Unit) {
+                // After the failure selects the fallback, drawable input means the fallback layers are drawn.
+                if (owner.frames == throwingFrame && (this as? HazeEffectRuntimeDrawScope)?.hasDrawableInput == true) drewThrowingFrame = true
+                drawInput()
+              }
+              override fun HazeEffectRuntimeDrawScope.backdropEffect(style: Unit): HazeEffectBackdrop? {
+                if (throwing) {
+                  thrown++
+                  throwingFrame = owner.frames
+                  // shortcut: matches the private method name, so a rename fails this test; update it with the rename.
+                  thrownInRecovery = Throwable().stackTrace.any { it.methodName == "recoverBackdrop" }
+                  error("native preparation failure at recovery")
+                }
+                return if (declined) null else HazeEffectBackdrop(if (ghost) translucentRedEffect() else redEffect())
+              }
             }
           },
           Unit, checkNotNull(first.surface.boundsInOwner()), listOf(first.surface),
@@ -485,7 +561,9 @@ class HazeEffectSurfaceBackdropProofTest : ScreenshotTest() {
       }
     }
     setContent {
-      Box(Modifier.size(200.dp, 100.dp).testTag("probe").background(Color.White)) {
+      Box(Modifier.size(200.dp, 100.dp).testTag("probe")) {
+        if (throwOnRecovery) Box(Modifier.size(200.dp, 100.dp).hazeSource(source).background(Color.Green))
+        Box(Modifier.size(200.dp, 100.dp).background(Color.White))
         Box(Modifier.size(200.dp, 100.dp).then(BridgeOwnerElement(owner))) {
           Box(Modifier.size(100.dp, 80.dp).hazeEffect(first, input, Unit))
           Box(Modifier.offset(x = offset.value.dp).size(100.dp, 80.dp).hazeEffect(sibling, input, Unit))
@@ -496,7 +574,7 @@ class HazeEffectSurfaceBackdropProofTest : ScreenshotTest() {
     val bounds = onNodeWithTag("probe").fetchSemanticsNode().boundsInRoot
     val x = (bounds.left + bounds.width * 30f / 200f).roundToInt()
     val y = (bounds.top + bounds.height * 50f / 100f).roundToInt()
-    assertThat(captureRootPixels()[x, y]).isEqualTo(Color.White)
+    assertThat(captureRootPixels()[x, y]).isEqualTo(if (throwOnRecovery) Color.Green else Color.White)
     assertThat(owner.groups).isGreaterThan(0)
     composeTestRule.runOnIdle {
       if (release) {
@@ -505,6 +583,7 @@ class HazeEffectSurfaceBackdropProofTest : ScreenshotTest() {
         first.surface.relocateTo(null)
       } else if (budgetViable) {
         declined = declineOnRecovery
+        throwing = throwOnRecovery
         owner.allowGroup = true
       } else {
         declined = declineOnRecovery
@@ -514,7 +593,12 @@ class HazeEffectSurfaceBackdropProofTest : ScreenshotTest() {
     }
     refreshNativeFrame()
     val recovered = captureRootPixels()[x, y]
-    if (ghost) {
+    if (throwOnRecovery) {
+      assertThat(thrownInRecovery, "the failure comes from the draw-time recovery, not footprint preparation").isTrue()
+      assertThat(thrown, "recovery attempts native preparation once; the failure is sticky").isEqualTo(1)
+      assertThat(drewThrowingFrame, "the throwing frame itself draws the source fallback layers").isTrue()
+      assertThat(recovered, "a failed recovery draws the source fallback, not a blank frame").isEqualTo(Color.Green)
+    } else if (ghost) {
       assertThat(recovered.green, "a declined ghost cluster leaves one application of the translucent effect: $recovered").isGreaterThan(0.45f)
       assertThat(recovered.green).isLessThan(0.55f)
     } else {
@@ -530,7 +614,8 @@ class HazeEffectSurfaceBackdropProofTest : ScreenshotTest() {
     var memberPreparations = 0
     val failingEffect = {
       failedPreparations++
-      if (unavailable && !configured && failedPreparations <= 2) {
+      // A relocated member prepares once per pass, so its first decline selects the source fallback.
+      if (unavailable && !configured && failedPreparations == 1) {
         null
       } else {
         check(unavailable || failedPreparations != 1) { "real native preparation failure" }
@@ -585,7 +670,7 @@ class HazeEffectSurfaceBackdropProofTest : ScreenshotTest() {
       val bounds = onNodeWithTag("probe").fetchSemanticsNode().boundsInRoot
       val pixel = captureRootPixels()[(bounds.left + bounds.width * 30f / 200f).roundToInt(), (bounds.top + bounds.height * 50f / 100f).roundToInt()]
       assertThat(pixel).isEqualTo(if (sourceFallback) Color.Green else Color.White)
-      val expectedPreparations = if (unavailable) (if (configured) 0 else 2) else 1
+      val expectedPreparations = if (unavailable && configured) 0 else 1
       assertThat(failedPreparations, "a real failure or unavailable capability must stay attachment-sticky").isEqualTo(expectedPreparations)
     }
     assertFallback()
@@ -871,6 +956,8 @@ class HazeEffectSurfaceBackdropProofTest : ScreenshotTest() {
     var resolveSurfaces: (() -> List<HazeEffectSurface>)? = null
     lateinit var children: GraphicsLayer
     var groups = 0
+    var lastGroupBounds: Rect? = null
+    var frames = 0
     override fun onAttach() {
       children = requireGraphicsContext().createGraphicsLayer()
     }
@@ -891,9 +978,13 @@ class HazeEffectSurfaceBackdropProofTest : ScreenshotTest() {
     }
     override fun canComposeNativeSurfaces(bounds: Rect): Boolean {
       groups++
+      lastGroupBounds = bounds
       return allowGroup
     }
-    override fun ContentDrawScope.draw() = drawHazeEffectSurfaces(this@BridgeOwner, { resolveSurfaces?.invoke() ?: surfaces.toList() }, children)
+    override fun ContentDrawScope.draw() {
+      frames++
+      drawHazeEffectSurfaces(this@BridgeOwner, { resolveSurfaces?.invoke() ?: surfaces.toList() }, children)
+    }
   }
 
   private data class BridgeOwnerElement(val owner: BridgeOwner) : ModifierNodeElement<BridgeOwner>() {

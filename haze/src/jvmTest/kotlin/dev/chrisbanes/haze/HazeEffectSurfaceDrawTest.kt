@@ -27,6 +27,7 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.center
 import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.LayerOutsets
@@ -57,10 +58,12 @@ import assertk.assertThat
 import assertk.assertions.contains
 import assertk.assertions.doesNotContain
 import assertk.assertions.isBetween
+import assertk.assertions.isCloseTo
 import assertk.assertions.isEmpty
 import assertk.assertions.isEqualTo
 import assertk.assertions.isFalse
 import assertk.assertions.isGreaterThan
+import assertk.assertions.isGreaterThanOrEqualTo
 import assertk.assertions.isInstanceOf
 import assertk.assertions.isLessThan
 import assertk.assertions.isLessThanOrEqualTo
@@ -136,6 +139,194 @@ class HazeEffectSurfaceDrawTest {
         assertThat(preparedBounds).isNotEmpty()
         assertThat(drawnBounds).isNotEmpty()
         assertThat(drawnBounds.first()).isEqualTo(preparedBounds.first())
+      }
+    } finally {
+      HazeFeatureFlags.isPlatformBackdropEnabled = previousFlag
+    }
+  }
+
+  @Test
+  fun relocatedBackdrop_overBudget_reportsCaptureWithoutRepreparing() = runComposeUiTest {
+    val owner = SurfaceOwnerNode()
+    val portable = SurfaceFactory(owner)
+    var prepares = 0
+    var configures = 0
+    val native = object : HazeBackdropRenderer {
+      override fun isSupported(canvas: Canvas): Boolean = true
+      override fun configure(bounds: Rect, clip: Rect?, effect: PlatformRenderEffect, alpha: Float): Boolean {
+        configures++
+        return true
+      }
+      override fun draw(canvas: Canvas): Boolean = true
+      override fun release() = Unit
+    }
+    val factory = HazeEffectFactory<Unit> {
+      object : HazeEffectRenderer<Unit>, HazeEffectRendererLifecycle<Unit>, HazeEffectRendererBackdrop<Unit> {
+        override fun attach(scope: HazeEffectLifecycleScope) = scope.surface.relocateTo(owner)
+        override fun HazeEffectDrawScope.draw(style: Unit) = Unit
+        override fun HazeEffectRuntimeDrawScope.backdropEffect(style: Unit): HazeEffectBackdrop {
+          prepares++
+          return HazeEffectBackdrop(ImageFilter.makeBlur(0f, 0f, FilterTileMode.CLAMP))
+        }
+      }
+    }
+    val previousFlag = HazeFeatureFlags.isPlatformBackdropEnabled
+    HazeFeatureFlags.isPlatformBackdropEnabled = true
+    try {
+      val effect = HazeEffectNode { native }.apply {
+        explicitInput = HazeInput.Backdrop()
+        updateTypedEffect(factory, Unit, HazeSampling.Default)
+      }
+      setContent {
+        Box(Modifier.size(80.dp).then(OwnerElement(owner))) {
+          // The overlapping portable member makes the component require native isolation.
+          Box(Modifier.offset(20.dp, 20.dp).size(20.dp).hazeEffect(portable, HazeInput.Content, Unit))
+          Box(Modifier.offset(20.dp, 20.dp).size(20.dp).then(EffectElement(effect)))
+        }
+      }
+      waitForIdle()
+      runOnIdle {
+        owner.canComposeNative = false
+        owner.redraw()
+      }
+      waitForIdle()
+      var overBudgetPrepares = 0
+      var checksBefore = 0
+      runOnIdle {
+        overBudgetPrepares = prepares
+        checksBefore = owner.nativeCompositionChecks
+      }
+      repeat(3) {
+        runOnIdle { owner.redraw() }
+        waitForIdle()
+      }
+      var configuresBefore = 0
+      runOnIdle {
+        assertThat(prepares).isEqualTo(overBudgetPrepares)
+        // The reported capture keeps the component isolated, so the owner re-asks its budget.
+        assertThat(owner.nativeCompositionChecks - checksBefore).isGreaterThanOrEqualTo(3)
+        configuresBefore = configures
+        owner.canComposeNative = true
+        owner.redraw()
+      }
+      waitForIdle()
+      runOnIdle {
+        assertThat(prepares).isGreaterThan(overBudgetPrepares)
+        assertThat(configures).isGreaterThan(configuresBefore)
+      }
+    } finally {
+      HazeFeatureFlags.isPlatformBackdropEnabled = previousFlag
+    }
+  }
+
+  @Test
+  fun relocatedBackdrop_overBudget_recoveryFootprintUsesLiveMaterialTransform() = runComposeUiTest {
+    val owner = SurfaceOwnerNode()
+    val portable = SurfaceFactory(owner)
+    var scale = 1f
+    val native = object : HazeBackdropRenderer {
+      override fun isSupported(canvas: Canvas): Boolean = true
+      override fun configure(bounds: Rect, clip: Rect?, effect: PlatformRenderEffect, alpha: Float): Boolean = true
+      override fun draw(canvas: Canvas): Boolean = true
+      override fun release() = Unit
+    }
+    val factory = HazeEffectFactory<Unit> {
+      object : HazeEffectRenderer<Unit>, HazeEffectRendererLifecycle<Unit>, HazeEffectRendererBackdrop<Unit> {
+        fun transform(size: Size) = HazeEffectContentTransform(scale, scale, size.center)
+        override fun attach(scope: HazeEffectLifecycleScope) = scope.surface.relocateTo(owner)
+        override fun HazeEffectDrawScope.draw(style: Unit) = Unit
+        override fun HazeEffectRuntimeDrawScope.backdropEffect(style: Unit): HazeEffectBackdrop =
+          HazeEffectBackdrop(ImageFilter.makeBlur(0f, 0f, FilterTileMode.CLAMP), materialTransform = transform(modifierSize))
+        override fun HazeEffectRuntimeDrawScope.backdropMaterialTransform(style: Unit) = transform(modifierSize)
+      }
+    }
+    val previousFlag = HazeFeatureFlags.isPlatformBackdropEnabled
+    HazeFeatureFlags.isPlatformBackdropEnabled = true
+    try {
+      val effect = HazeEffectNode { native }.apply {
+        explicitInput = HazeInput.Backdrop()
+        updateTypedEffect(factory, Unit, HazeSampling.Default)
+      }
+      setContent {
+        Box(Modifier.size(80.dp).then(OwnerElement(owner))) {
+          // The overlapping portable member makes the component require native isolation.
+          Box(Modifier.offset(20.dp, 20.dp).size(20.dp).hazeEffect(portable, HazeInput.Content, Unit))
+          Box(Modifier.offset(20.dp, 20.dp).size(20.dp).then(EffectElement(effect)))
+        }
+      }
+      waitForIdle()
+      runOnIdle {
+        owner.canComposeNative = false
+        owner.redraw()
+      }
+      waitForIdle()
+      var unscaledLeft = 0f
+      runOnIdle {
+        unscaledLeft = checkNotNull(owner.lastCompositionBounds).left
+        // The material grows while the member draws its fallback, then the budget allows recovery.
+        scale = 2f
+        owner.canComposeNative = true
+        owner.redraw()
+      }
+      waitForIdle()
+      runOnIdle {
+        // 2x about the 20dp member's centre extends its capture 10dp past the unscaled edge.
+        val expected = unscaledLeft - with(density) { 10.dp.toPx() }
+        assertThat(checkNotNull(owner.lastCompositionBounds).left, "the recovery frame measures the scaled material")
+          .isCloseTo(expected, 1f)
+      }
+    } finally {
+      HazeFeatureFlags.isPlatformBackdropEnabled = previousFlag
+    }
+  }
+
+  @Test
+  fun relocatedBackdrop_declinedEffect_reportsNoCaptureAndPreparesOncePerPass() = runComposeUiTest {
+    val owner = SurfaceOwnerNode()
+    val portable = SurfaceFactory(owner)
+    var prepares = 0
+    val native = object : HazeBackdropRenderer {
+      override fun isSupported(canvas: Canvas): Boolean = true
+      override fun configure(bounds: Rect, clip: Rect?, effect: PlatformRenderEffect, alpha: Float): Boolean = true
+      override fun draw(canvas: Canvas): Boolean = true
+      override fun release() = Unit
+    }
+    val factory = HazeEffectFactory<Unit> {
+      object : HazeEffectRenderer<Unit>, HazeEffectRendererLifecycle<Unit>, HazeEffectRendererBackdrop<Unit> {
+        override fun attach(scope: HazeEffectLifecycleScope) = scope.surface.relocateTo(owner)
+        override fun HazeEffectDrawScope.draw(style: Unit) = Unit
+        override fun HazeEffectRuntimeDrawScope.backdropEffect(style: Unit): HazeEffectBackdrop? {
+          prepares++
+          return null
+        }
+      }
+    }
+    val previousFlag = HazeFeatureFlags.isPlatformBackdropEnabled
+    HazeFeatureFlags.isPlatformBackdropEnabled = true
+    try {
+      val effect = HazeEffectNode { native }.apply {
+        explicitInput = HazeInput.Backdrop()
+        updateTypedEffect(factory, Unit, HazeSampling.Default)
+      }
+      setContent {
+        Box(Modifier.size(80.dp).then(OwnerElement(owner))) {
+          // The overlapping portable member would require native isolation for a reported capture.
+          Box(Modifier.offset(20.dp, 20.dp).size(20.dp).hazeEffect(portable, HazeInput.Content, Unit))
+          Box(Modifier.offset(20.dp, 20.dp).size(20.dp).then(EffectElement(effect)))
+        }
+      }
+      waitForIdle()
+      runOnIdle {
+        prepares = 0
+        owner.draws = 0
+        owner.nativeCompositionChecks = 0
+        owner.redraw()
+      }
+      waitForIdle()
+      runOnIdle {
+        assertThat(owner.draws).isGreaterThan(0)
+        assertThat(prepares).isEqualTo(owner.draws)
+        assertThat(owner.nativeCompositionChecks).isEqualTo(0)
       }
     } finally {
       HazeFeatureFlags.isPlatformBackdropEnabled = previousFlag
@@ -1744,6 +1935,47 @@ class HazeEffectSurfaceDrawTest {
     assertThat(onNodeWithTag("root").captureToImage().toPixelMap()[50, 50]).isEqualTo(Color.White)
   }
 
+  @Test
+  fun relocatedSources_clearWhenUnavailableWithoutSources_portableBatchDoesNotPrepare() =
+    clearWhenUnavailableWithoutSources(withBackdropNeighbour = false)
+
+  @Test
+  fun relocatedSources_clearWhenUnavailableWithoutSources_footprintBatchDoesNotPrepare() =
+    clearWhenUnavailableWithoutSources(withBackdropNeighbour = true)
+
+  private fun clearWhenUnavailableWithoutSources(withBackdropNeighbour: Boolean) = runComposeUiTest {
+    val owner = SurfaceOwnerNode()
+    val member = SurfaceFactory(owner)
+    val state = HazeState()
+    setContent {
+      Box(Modifier.size(100.dp)) {
+        Box(Modifier.fillMaxSize().then(OwnerElement(owner))) {
+          Box(Modifier.fillMaxSize().hazeEffect(member, HazeInput.Sources(state, retention = HazeSourceRetention.ClearWhenUnavailable), Unit))
+          // A Backdrop member routes the batch through footprints instead of portable preparation.
+          if (withBackdropNeighbour) Box(Modifier.size(20.dp).hazeEffect(SurfaceFactory(owner), HazeInput.Backdrop(), Unit))
+        }
+      }
+    }
+    waitForIdle()
+    runOnIdle {
+      member.prepares = 0
+      member.draws = 0
+      member.clears = 0
+      owner.draws = 0
+    }
+    repeat(3) {
+      runOnIdle { owner.redraw() }
+      waitForIdle()
+    }
+    runOnIdle {
+      assertThat(owner.draws).isGreaterThanOrEqualTo(3)
+      assertThat(member.prepares).isEqualTo(0)
+      assertThat(member.draws).isEqualTo(0)
+      // The member still reaches the sourceless clear, so it was drawn rather than skipped.
+      assertThat(member.clears).isGreaterThan(0)
+    }
+  }
+
   @OptIn(ExperimentalHazeApi::class)
   @Test
   fun drawableContentLayer_subpixelLogicalBoundsAgreeForBuiltInAndConfigured() = runComposeUiTest {
@@ -1856,6 +2088,257 @@ class HazeEffectSurfaceDrawTest {
     assertThat(renderer.draws.drop(drawsBeforeReappear), "$label reappears").contains(true)
     assertUnavailable("release") { sourcePresent.value = false }
     runOnIdle {
+      configured?.dispose()
+      owner.resolveSurfaces = null
+    }
+  }
+
+  @Test
+  fun configuredSources_clearWhenUnavailableWithoutSources_doesNotPrepare() = runComposeUiTest {
+    val owner = SurfaceOwnerNode()
+    val first = SurfaceFactory(owner)
+    val second = SurfaceFactory(owner)
+    val cluster = DrawableInputRenderer()
+    val state = HazeState()
+    val input = HazeInput.Sources(state, retention = HazeSourceRetention.ClearWhenUnavailable)
+    var configured: HazeConfiguredEffectSurface<Unit>? = null
+    owner.resolveSurfaces = {
+      configured = configured ?: first.surface.createConfiguredSurface(
+        HazeEffectFactory<Unit> { cluster },
+        Unit,
+        Rect(0f, 0f, 100f, 100f),
+        listOf(first.surface, second.surface),
+      )
+      listOf(checkNotNull(configured).surface)
+    }
+    setContent {
+      Box(Modifier.size(100.dp)) {
+        Box(Modifier.fillMaxSize().then(OwnerElement(owner))) {
+          Box(Modifier.size(50.dp).hazeEffect(first, input, Unit))
+          Box(Modifier.size(50.dp).hazeEffect(second, input, Unit))
+        }
+      }
+    }
+    waitForIdle()
+    runOnIdle {
+      cluster.prepares = 0
+      cluster.draws.clear()
+      cluster.clears = 0
+      owner.draws = 0
+    }
+    repeat(3) {
+      runOnIdle { owner.redraw() }
+      waitForIdle()
+    }
+    runOnIdle {
+      assertThat(owner.draws).isGreaterThanOrEqualTo(3)
+      assertThat(cluster.prepares).isEqualTo(0)
+      assertThat(cluster.draws).isEmpty()
+      assertThat(cluster.clears).isGreaterThan(0)
+      configured?.dispose()
+      owner.resolveSurfaces = null
+    }
+  }
+
+  @Test
+  fun configuredBackdropFallback_clearWhenUnavailableWithoutSources_preparesClearsAndSkipsDraw() = runComposeUiTest {
+    val previousFlag = HazeFeatureFlags.isPlatformBackdropEnabled
+    HazeFeatureFlags.isPlatformBackdropEnabled = false
+    try {
+      val owner = SurfaceOwnerNode()
+      val first = SurfaceFactory(owner)
+      val second = SurfaceFactory(owner)
+      val cluster = DrawableInputRenderer()
+      val state = HazeState()
+      val input = HazeInput.Backdrop(
+        fallback = HazeInput.Sources(state, retention = HazeSourceRetention.ClearWhenUnavailable),
+      )
+      var configured: HazeConfiguredEffectSurface<Unit>? = null
+      owner.resolveSurfaces = {
+        configured = configured ?: first.surface.createConfiguredSurface(
+          HazeEffectFactory<Unit> { cluster },
+          Unit,
+          Rect(0f, 0f, 100f, 100f),
+          listOf(first.surface, second.surface),
+        )
+        listOf(checkNotNull(configured).surface)
+      }
+      setContent {
+        Box(Modifier.size(100.dp)) {
+          Box(Modifier.fillMaxSize().then(OwnerElement(owner))) {
+            Box(Modifier.size(50.dp).hazeEffect(first, input, Unit))
+            Box(Modifier.size(50.dp).hazeEffect(second, input, Unit))
+          }
+        }
+      }
+      waitForIdle()
+      runOnIdle {
+        cluster.prepares = 0
+        cluster.draws.clear()
+        cluster.clears = 0
+        owner.draws = 0
+      }
+      repeat(3) {
+        runOnIdle { owner.redraw() }
+        waitForIdle()
+      }
+      runOnIdle {
+        assertThat(owner.draws).isGreaterThanOrEqualTo(3)
+        assertThat(cluster.prepares).isGreaterThanOrEqualTo(3)
+        assertThat(cluster.draws).isEmpty()
+        assertThat(cluster.clears).isGreaterThan(0)
+        configured?.dispose()
+        owner.resolveSurfaces = null
+      }
+    } finally {
+      HazeFeatureFlags.isPlatformBackdropEnabled = previousFlag
+    }
+  }
+
+  @Test
+  fun configuredSources_clearWhenUnavailable_transitionsSourceAvailability() {
+    for (merged in listOf(false, true)) {
+      clearWhenUnavailableSourceTransitions(merged)
+    }
+  }
+
+  private fun clearWhenUnavailableSourceTransitions(merged: Boolean) = runComposeUiTest {
+    val label = "merged=$merged"
+    val owner = SurfaceOwnerNode()
+    val first = SurfaceFactory(owner)
+    val second = SurfaceFactory(owner)
+    val cluster = DrawableInputRenderer()
+    val state = HazeState()
+    val input = HazeInput.Sources(state, retention = HazeSourceRetention.ClearWhenUnavailable)
+    val sourcePresent = mutableStateOf(false)
+    var configured: HazeConfiguredEffectSurface<Unit>? = null
+    if (merged) {
+      owner.resolveSurfaces = {
+        configured = configured ?: first.surface.createConfiguredSurface(
+          HazeEffectFactory<Unit> { cluster },
+          Unit,
+          Rect(0f, 0f, 100f, 100f),
+          listOf(first.surface, second.surface),
+        )
+        listOf(checkNotNull(configured).surface)
+      }
+    }
+    fun prepares() = if (merged) cluster.prepares else first.prepares
+    fun draws() = if (merged) cluster.draws.size else first.draws
+    fun clears() = if (merged) cluster.clears else first.clears
+
+    setContent {
+      Box(Modifier.size(100.dp)) {
+        if (sourcePresent.value) {
+          Box(Modifier.fillMaxSize().hazeSource(state).background(Color.Red))
+        }
+        Box(Modifier.fillMaxSize().then(OwnerElement(owner))) {
+          Box(Modifier.size(50.dp).hazeEffect(first, input, Unit))
+          if (merged) {
+            Box(Modifier.size(50.dp).hazeEffect(second, input, Unit))
+          }
+        }
+      }
+    }
+    waitForIdle()
+    runOnIdle {
+      assertThat(prepares(), "$label initial prepares").isEqualTo(0)
+      assertThat(draws(), "$label initial draws").isEqualTo(0)
+      assertThat(clears(), "$label initial clears").isGreaterThan(0)
+    }
+
+    sourcePresent.value = true
+    waitForIdle()
+    runOnIdle {
+      assertThat(prepares(), "$label after source added prepares").isGreaterThan(0)
+      assertThat(draws(), "$label after source added draws").isGreaterThan(0)
+      if (merged) {
+        assertThat(cluster.draws, "$label after source added drawable").contains(true)
+      }
+    }
+
+    var preparesBeforeRemoval = 0
+    var drawsBeforeRemoval = 0
+    var clearsBeforeRemoval = 0
+    runOnIdle {
+      preparesBeforeRemoval = prepares()
+      drawsBeforeRemoval = draws()
+      clearsBeforeRemoval = clears()
+    }
+    sourcePresent.value = false
+    waitForIdle()
+    runOnIdle {
+      assertThat(prepares(), "$label removal frame prepares").isEqualTo(preparesBeforeRemoval)
+      assertThat(draws(), "$label removal frame draws").isEqualTo(drawsBeforeRemoval)
+      assertThat(clears(), "$label removal frame clears").isGreaterThan(clearsBeforeRemoval)
+    }
+    repeat(2) {
+      runOnIdle { owner.redraw() }
+      waitForIdle()
+    }
+    runOnIdle {
+      assertThat(prepares(), "$label sourceless redraw prepares").isEqualTo(preparesBeforeRemoval)
+      assertThat(draws(), "$label sourceless redraw draws").isEqualTo(drawsBeforeRemoval)
+      assertThat(clears(), "$label sourceless redraw clears").isGreaterThan(clearsBeforeRemoval)
+    }
+
+    var preparesBeforeReturn = 0
+    var drawsBeforeReturn = 0
+    runOnIdle {
+      preparesBeforeReturn = prepares()
+      drawsBeforeReturn = draws()
+    }
+    sourcePresent.value = true
+    waitForIdle()
+    runOnIdle {
+      assertThat(prepares(), "$label after source return prepares").isGreaterThan(preparesBeforeReturn)
+      assertThat(draws(), "$label after source return draws").isGreaterThan(drawsBeforeReturn)
+      if (merged) {
+        assertThat(cluster.draws.drop(drawsBeforeReturn), "$label after source return drawable").contains(true)
+      }
+      configured?.dispose()
+      owner.resolveSurfaces = null
+    }
+  }
+
+  @Test
+  fun configuredSources_keepLastFrameWithoutSources_stillPrepares() = runComposeUiTest {
+    val owner = SurfaceOwnerNode()
+    val first = SurfaceFactory(owner)
+    val second = SurfaceFactory(owner)
+    val cluster = DrawableInputRenderer()
+    val state = HazeState()
+    val input = HazeInput.Sources(state, retention = HazeSourceRetention.KeepLastFrame)
+    var configured: HazeConfiguredEffectSurface<Unit>? = null
+    owner.resolveSurfaces = {
+      configured = configured ?: first.surface.createConfiguredSurface(
+        HazeEffectFactory<Unit> { cluster },
+        Unit,
+        Rect(0f, 0f, 100f, 100f),
+        listOf(first.surface, second.surface),
+      )
+      listOf(checkNotNull(configured).surface)
+    }
+    setContent {
+      Box(Modifier.size(100.dp)) {
+        Box(Modifier.fillMaxSize().then(OwnerElement(owner))) {
+          Box(Modifier.size(50.dp).hazeEffect(first, input, Unit))
+          Box(Modifier.size(50.dp).hazeEffect(second, input, Unit))
+        }
+      }
+    }
+    waitForIdle()
+    runOnIdle {
+      cluster.prepares = 0
+      owner.draws = 0
+    }
+    repeat(2) {
+      runOnIdle { owner.redraw() }
+      waitForIdle()
+    }
+    runOnIdle {
+      assertThat(owner.draws).isGreaterThanOrEqualTo(2)
+      assertThat(cluster.prepares).isGreaterThanOrEqualTo(2)
       configured?.dispose()
       owner.resolveSurfaces = null
     }
@@ -2000,6 +2483,7 @@ class HazeEffectSurfaceDrawTest {
     lateinit var scope: HazeEffectLifecycleScope
     var draws = 0
     var prepares = 0
+    var clears = 0
     var updates = 0
     var layouts = 0
     var onPrepare: () -> Unit = {}
@@ -2011,6 +2495,7 @@ class HazeEffectSurfaceDrawTest {
       var retained = false
       override fun canDrawRetainedOutput(): Boolean = retained
       override fun clearRetainedOutput() {
+        clears++
         retained = false
       }
       override fun attach(scope: HazeEffectLifecycleScope) {
@@ -2042,12 +2527,17 @@ class HazeEffectSurfaceDrawTest {
     }
   }
 
-  private class DrawableInputRenderer : HazeEffectRenderer<Unit>, HazeEffectRendererRetainedOutput {
+  private class DrawableInputRenderer : HazeEffectRenderer<Unit>, HazeEffectRendererRetainedOutput, HazeEffectRendererDrawHooks<Unit> {
     /** One entry per draw: whether it had drawable input. */
     val draws = mutableListOf<Boolean>()
+    var prepares = 0
     var disagreements = 0
     var clears = 0
     private var retained = false
+
+    override fun HazeEffectRuntimeDrawScope.prepareDraw(style: Unit) {
+      prepares++
+    }
 
     override fun HazeEffectDrawScope.draw(style: Unit) {
       val scope = this as HazeEffectRuntimeDrawScope
@@ -2106,7 +2596,14 @@ class HazeEffectSurfaceDrawTest {
       releases++
       if (isAttached) invalidateDraw()
     }
-    override fun canComposeNativeSurfaces(bounds: Rect): Boolean = true
+    var canComposeNative = true
+    var nativeCompositionChecks = 0
+    var lastCompositionBounds: Rect? = null
+    override fun canComposeNativeSurfaces(bounds: Rect): Boolean {
+      nativeCompositionChecks++
+      lastCompositionBounds = bounds
+      return canComposeNative
+    }
     override fun ContentDrawScope.draw() {
       draws++
       beforeRecord()

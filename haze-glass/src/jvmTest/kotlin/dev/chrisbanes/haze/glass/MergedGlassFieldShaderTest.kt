@@ -458,7 +458,8 @@ class MergedGlassFieldShaderTest {
           float distance = opticalDistanceFromSignedDistance(p, sd, 0.0);
           float height = surfaceHeightNormFromOpticalDistance(distance);
           vec2 sampleDisplacement;
-          return refractionDisplacement(p, height, max(-sd, 0.0), 1.0, 0.0, memberWeights(p), sampleDisplacement);
+          vec3 fieldGradient = vec3(0.0);
+          return refractionDisplacement(p, height, max(-sd, 0.0), 1.0, 0.0, memberWeights(p), sampleDisplacement, fieldGradient);
         }
 
         vec4 main(vec2 coord) {
