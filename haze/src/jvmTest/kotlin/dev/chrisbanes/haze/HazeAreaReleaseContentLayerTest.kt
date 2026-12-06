@@ -12,10 +12,11 @@ import assertk.assertThat
 import assertk.assertions.isEmpty
 import assertk.assertions.isNull
 import assertk.assertions.isTrue
+import dev.chrisbanes.haze.test.ContextTest
 import kotlin.test.Test
 
 @OptIn(InternalComposeUiApi::class)
-class HazeAreaReleaseContentLayerTest {
+class HazeAreaReleaseContentLayerTest : ContextTest() {
 
   @Test
   fun releaseContentLayer_releasesAndClearsTheLayer() {

@@ -27,6 +27,7 @@ import assertk.assertions.isTrue
 import dev.chrisbanes.haze.HazePerformanceMode
 import dev.chrisbanes.haze.RuntimeShaderUniformProvider
 import dev.chrisbanes.haze.createRuntimeShaderRenderEffect
+import dev.chrisbanes.haze.test.ContextTest
 import kotlin.math.abs
 import kotlin.test.Test
 import org.jetbrains.skia.RuntimeEffect
@@ -36,7 +37,7 @@ import org.jetbrains.skia.RuntimeEffect
  * alpha is its coverage, which must match the continuous program exactly, while its colours change
  * where refraction and lighting see the circular corners. Only modes below Balanced select it.
  */
-class GlassCircularOpticsTest {
+class GlassCircularOpticsTest : ContextTest() {
 
   @Test
   fun buildFusedWithCircularOptics_single_keepsContinuousCoverage() = assertKeepsCoverage(merged = false)

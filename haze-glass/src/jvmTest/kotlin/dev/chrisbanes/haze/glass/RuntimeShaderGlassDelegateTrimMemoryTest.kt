@@ -46,6 +46,7 @@ import dev.chrisbanes.haze.RuntimeShaderRenderEffectException
 import dev.chrisbanes.haze.TrimMemoryLevel
 import dev.chrisbanes.haze.createMutableRuntimeShaderRenderEffect
 import dev.chrisbanes.haze.createRuntimeEffect
+import dev.chrisbanes.haze.test.ContextTest
 import dev.chrisbanes.haze.wrapRuntimeShaderConstruction
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
@@ -54,7 +55,7 @@ import kotlinx.coroutines.CoroutineScope
 import sun.misc.Unsafe
 
 @OptIn(ExperimentalHazeApi::class, InternalComposeUiApi::class)
-class RuntimeShaderGlassDelegateTrimMemoryTest {
+class RuntimeShaderGlassDelegateTrimMemoryTest : ContextTest() {
 
   @Test
   fun nativeEffectConstructionFailure_isReportedAsRuntimeShaderConstructionFailure() {

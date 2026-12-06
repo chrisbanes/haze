@@ -24,6 +24,7 @@ import assertk.assertions.isGreaterThan
 import assertk.assertions.isLessThan
 import assertk.assertions.isTrue
 import dev.chrisbanes.haze.createRuntimeShaderRenderEffect
+import dev.chrisbanes.haze.test.ContextTest
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.hypot
@@ -37,7 +38,7 @@ import org.jetbrains.skia.RuntimeEffect
  * Evaluates the Glass shader helpers in Skia against the Kotlin corner geometry. Each probe uses the
  * source variant that the renderer selects for its corners.
  */
-class ContinuousCornerShaderTest {
+class ContinuousCornerShaderTest : ContextTest() {
 
   @Test
   fun sdRoundedRect_zeroSmoothingMatchesCircularFormula() {

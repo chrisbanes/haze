@@ -34,6 +34,7 @@ import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.ComposeUiTestConfig
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.v2.runComposeUiTest
@@ -413,7 +414,7 @@ class GlassContainerTransitionTest : ContextTest() {
   }
 
   @Test
-  fun systemPolicyAtZeroScale_snapsMemberTransitions() = runComposeUiTest(effectContext = NoMotion) {
+  fun systemPolicyAtZeroScale_snapsMemberTransitions() = runComposeUiTest(ComposeUiTestConfig(effectContext = NoMotion)) {
     val fixture = fixture(present = false, policy = GlassReducedMotionPolicy.System)
     fixture.toggle()
     assertThat(fixture.b()).prop(GlassMemberSnapshot::rect).isCloseTo(Rect(150f, 60f, 250f, 140f))
@@ -424,7 +425,7 @@ class GlassContainerTransitionTest : ContextTest() {
   }
 
   @Test
-  fun reducedPolicyAtZeroScale_morphsWithoutOvershoot() = runComposeUiTest(effectContext = NoMotion) {
+  fun reducedPolicyAtZeroScale_morphsWithoutOvershoot() = runComposeUiTest(ComposeUiTestConfig(effectContext = NoMotion)) {
     val fixture = fixture(
       present = false,
       policy = GlassReducedMotionPolicy.Reduced,
@@ -461,7 +462,7 @@ class GlassContainerTransitionTest : ContextTest() {
   @Test
   fun neighbourLeavesGrowAtStartAfterAnimationsTurnOff_snapsMember() {
     val motion = SwitchableMotion()
-    runComposeUiTest(effectContext = motion) {
+    runComposeUiTest(ComposeUiTestConfig(effectContext = motion)) {
       val fixture = fixture(policy = GlassReducedMotionPolicy.System)
       val owner = fixture.owner()
       val aNode = checkNotNull(fixture.aNode)

@@ -37,6 +37,20 @@ import kotlin.math.roundToInt
 import kotlin.test.Test
 
 abstract class ColorFilterAlignmentRegressionTest : ScreenshotTest() {
+  private val swapEffect = HazeColorEffect.colorFilter(
+    ColorFilter.colorMatrix(
+      ColorMatrix(
+        floatArrayOf(
+          0f, 0f, 1f, 0f, 0f,
+          0f, 1f, 0f, 0f, 0f,
+          1f, 0f, 0f, 0f, 0f,
+          0f, 0f, 0f, 1f, 0f,
+        ),
+      ),
+    ),
+    BlendMode.SrcOver,
+  )
+
   protected open fun ScreenshotUiTest.refreshCapture() = Unit
 
   @Test
@@ -216,18 +230,5 @@ abstract class ColorFilterAlignmentRegressionTest : ScreenshotTest() {
 
   private companion object {
     val modes = listOf(HazePerformanceMode.Quality, HazePerformanceMode.Balanced, HazePerformanceMode.Performance)
-    val swapEffect = HazeColorEffect.colorFilter(
-      ColorFilter.colorMatrix(
-        ColorMatrix(
-          floatArrayOf(
-            0f, 0f, 1f, 0f, 0f,
-            0f, 1f, 0f, 0f, 0f,
-            1f, 0f, 0f, 0f, 0f,
-            0f, 0f, 0f, 1f, 0f,
-          ),
-        ),
-      ),
-      BlendMode.SrcOver,
-    )
   }
 }

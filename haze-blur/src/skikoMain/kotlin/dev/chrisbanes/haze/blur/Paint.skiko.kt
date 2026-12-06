@@ -16,13 +16,12 @@ internal actual fun Paint.reset() {
   blendMode = BlendMode.SrcOver
   style = PaintingStyle.Fill
   strokeCap = StrokeCap.Butt
-  strokeJoin = StrokeJoin.Round
-  strokeMiterLimit = 0f
-  filterQuality = FilterQuality.Medium
+  strokeJoin = StrokeJoin.Miter
+  strokeMiterLimit = 4f
+  filterQuality = FilterQuality.Low
   shader = null
   colorFilter = null
   pathEffect = null
-  // Reset the native paint last: its defaults (Miter join, limit 4) differ from Compose's.
   skiaPaint.reset()
   // Skia's Paint() enables anti-aliasing, but its native reset() clears it.
   isAntiAlias = true
