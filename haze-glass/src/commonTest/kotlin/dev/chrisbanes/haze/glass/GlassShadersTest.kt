@@ -102,7 +102,7 @@ class GlassShadersTest {
       GlassShaders.buildRefractionDetail(merged = true),
     ).forEach { shader ->
       assertThat(shader).doesNotContain("vec2 gradient = edgeRefractionGradient(")
-      assertThat(shader).contains("gradient = shapeRefractionGradient(localCoord);")
+      assertThat(shader).contains("gradient = sharedShapeGradient(localCoord, fieldGradient);")
       assertThat(shader).contains("} else {\n          gradient = edgeRefractionGradient(localCoord, size, radii);")
     }
     assertThat(GlassShaders.buildOptical()).contains("vec2 gradient = edgeRefractionGradient(localCoord, size, radii);")

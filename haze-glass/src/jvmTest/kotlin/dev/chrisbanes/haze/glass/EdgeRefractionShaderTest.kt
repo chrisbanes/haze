@@ -18,6 +18,7 @@ import androidx.compose.ui.unit.dp
 import assertk.assertThat
 import assertk.assertions.isLessThan
 import dev.chrisbanes.haze.createRuntimeShaderRenderEffect
+import dev.chrisbanes.haze.test.ContextTest
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
@@ -26,7 +27,7 @@ import kotlin.test.Test
 import org.jetbrains.skia.RuntimeEffect
 
 /** Runs the production displacement helper in Skia, encoding its vector into a readable pixel. */
-class EdgeRefractionShaderTest {
+class EdgeRefractionShaderTest : ContextTest() {
   @Test
   fun clearEdge_matchesMeasuredNativeFalloff() {
     // Native card's left edge, iOS 27.0 (24A434), four-phase measurement.

@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+### Changed
+
+- Haze now requires Android 7.0 (API 24) and compile SDK 37.1 or newer with Compose
+  Multiplatform 1.13.0 ([#1969](https://github.com/chrisbanes/haze/pull/1969)).
+
+- Merged `hazeGlassContainer` surfaces with circular corners take their refraction and lighting
+  direction from the merged shape's exact gradient instead of sampling the shape four times, which
+  lowers their GPU cost. Refraction into the bridge between members is slightly sharper.
+- On Android, merged `hazeGlassContainer` surfaces keep their rim in a screen-resolution layer once
+  it stops changing, instead of drawing it again every frame, which lowers their GPU cost. Each
+  merged cluster holds one more layer the size of its on-screen bounds.
+
+## 2.2.0 <small>2026-12-02</small> { id="2.2.0" }
+
 ### Added
 
 - `GlassDefaults.continuousShape` exposes the default continuous 16 dp shape for clips, borders and
@@ -18,7 +32,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   [#1754](https://github.com/chrisbanes/haze/issues/1754)).
 - Continuous Glass corner shapes interpolate their corners and smoothing with Compose's
   `Interpolatable.lerp` ([#1752](https://github.com/chrisbanes/haze/issues/1752)).
-
 - Glass supports continuous, iOS-style corners with the new `ContinuousRoundedCornerShape`, passed
   to `GlassStyle`'s `shape`. Masking, refraction, lighting, and the rim all follow the smoothed
   corners, and the same shape works with `Modifier.clip` and `Modifier.border`. Opposite corners
@@ -36,7 +49,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   separating the Glass from its backdrop. The outline follows merged container shapes and leaves
   the rim visible up to the outermost pixel inside a straight node-bound edge. Limited renderers
   draw an equivalent stroke ([#1741](https://github.com/chrisbanes/haze/issues/1741),
-  [#1798](https://github.com/chrisbanes/haze/issues/1798)).
+  [#1798](https://github.com/chrisbanes/haze/issues/1798)). Merged surfaces keep their outlines
+  during spring overshoot ([#1809](https://github.com/chrisbanes/haze/issues/1809),
+  [#1813](https://github.com/chrisbanes/haze/pull/1813) by
+  [Matt Van Horn](https://github.com/mvanhorn)).
 - `edgeOutline` accepts `topAndBottomStrength`, which weakens the outline on the top and bottom
   edges and blends through corners; limited renderers draw a uniform outline at the mean strength
   ([#1755](https://github.com/chrisbanes/haze/issues/1755)).
@@ -47,7 +63,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   source, scaled with the quality fraction, and mixes it with the sharp source in fewer render
   passes. Nine Glass surfaces used about 21% less CPU frame time at P90 on a Pixel 6, and lazy
   grids of Glass about 24% less. `Quality` keeps the platform blur; thin, high-contrast detail
-  behind Glass can blur slightly differently in `Balanced` and `Performance`.
+  behind Glass can blur slightly differently in `Balanced` and `Performance`
+  ([#1901](https://github.com/chrisbanes/haze/pull/1901),
+  [#1903](https://github.com/chrisbanes/haze/issues/1903)).
 - On Android, a Glass change that affects only its optics, such as a press response or a tint
   animation, replaces the surface's final effect instead of re-recording its layers, so they are no
   longer re-rendered every frame. Nine pressed Glass surfaces used 33–40% less CPU frame time at P90
@@ -89,6 +107,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   afterwards. A colour filter that replaces alpha, such as `ColorFilter.tint(color, BlendMode.Src)`,
   therefore no longer fades with the effect's alpha. The default tint and other alpha-preserving
   filters are unchanged ([#1828](https://github.com/chrisbanes/haze/issues/1828)).
+- The bundled Android baseline profile covers more of the current Haze runtime
+  ([#1967](https://github.com/chrisbanes/haze/pull/1967)).
 
 ### Deprecated
 
@@ -98,6 +118,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Blur rejects non-finite radii before they reach platform rendering. On Skiko, a single-axis
+  blur leaves the zero-radius axis unblurred
+  ([#1838](https://github.com/chrisbanes/haze/issues/1838),
+  [#1863](https://github.com/chrisbanes/haze/pull/1863) by
+  [Adarsh Sahu](https://github.com/sahuadarsh0)).
+- On Android 12 and 12L, transparent `SolidColor` brush tints using `BlendMode.Src` preserve
+  earlier colour effects on the custom shader path
+  ([#1812](https://github.com/chrisbanes/haze/pull/1812)).
 - A Glass surface that returns to native composition after an over-budget fallback no longer uses
   its material scale from before the fallback for one frame. A material scaled by an interaction
   during the fallback is no longer clipped at the layer edge, and still joins overlapping surfaces,
@@ -108,7 +136,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   instead of only the node's bounds ([#1921](https://github.com/chrisbanes/haze/issues/1921)).
 - `HazeEffectNode` no longer drops or churns source `preDrawListeners` when `DirtyFields.Areas`
   re-evaluates to an unchanged area set or hits the unplaced position-strategy early return
-  ([#1929](https://github.com/chrisbanes/haze/issues/1929)).
+  ([#1929](https://github.com/chrisbanes/haze/issues/1929),
+  [#1939](https://github.com/chrisbanes/haze/pull/1939) by
+  [Adarsh Sahu](https://github.com/sahuadarsh0)).
 - In a Glass container, a set of compatible members split by an intervening surface now merges
   up to four members in each drawn run. Later members are no longer left unmerged, and a cap
   overflow that didn't happen is no longer logged
@@ -239,7 +269,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Contrast or Show Borders softens their edge ([#1916](https://github.com/chrisbanes/haze/issues/1916)).
 - Merged `hazeGlassContainer` clusters with `HazeInput.Sources` and
   `HazeSourceRetention.ClearWhenUnavailable` no longer prepare their effect while no source is
-  available ([#1950](https://github.com/chrisbanes/haze/issues/1950)).
+  available ([#1950](https://github.com/chrisbanes/haze/issues/1950),
+  [#1954](https://github.com/chrisbanes/haze/pull/1954) by
+  [Adarsh Sahu](https://github.com/sahuadarsh0)).
 
 ## 2.1.0 <small>2026-11-02</small> { id="2.1.0" }
 

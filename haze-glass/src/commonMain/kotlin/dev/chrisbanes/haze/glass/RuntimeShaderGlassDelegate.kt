@@ -21,10 +21,12 @@ import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.inset
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.layer.CompositingStrategy
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.roundToIntSize
 import dev.chrisbanes.haze.ExperimentalHazeApi
@@ -50,6 +52,9 @@ import dev.chrisbanes.haze.trace
 import dev.chrisbanes.haze.translate
 import dev.chrisbanes.haze.wrapRuntimeShaderConstruction
 import kotlin.math.ceil
+import kotlin.math.floor
+import kotlin.math.max
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalHazeApi::class, InternalHazeApi::class)
 internal class RuntimeShaderGlassDelegate(
@@ -142,6 +147,10 @@ internal class RuntimeShaderGlassDelegate(
   private var recordedRimLayer: GraphicsLayer? = null
   private var recordedRimKey: GlassRimEffectKey? = null
   private var recordedRimSupportsDirectDrawing = false
+  private var retainedRimKey: RetainedRimKey? = null
+  private var retainedRimLayer: GraphicsLayer? = null
+  private var previousRimKey: RetainedRimKey? = null
+  private var presentedRimFollowUpPending = false
   internal val layers = GlassLayers()
   private var graphicsContext: GraphicsContext? = null
   private var preparedRender: GlassPreparedRender? = null
@@ -300,6 +309,19 @@ internal class RuntimeShaderGlassDelegate(
       }
       if (rimRequired) {
         layers.ensureRim(currentGraphicsContext)
+      }
+      val presentedRimSize = currentPreparedRender.plan.layers.firstOrNull { it.kind == GlassRetainedLayerKind.PresentedRim }?.size
+      if (rimRequired && presentedRimSize != null) {
+        // A recording larger than the new plan would outlive it until the rim settles again.
+        val held = layers.presentedRim?.size
+        if (held != null && (held.width > presentedRimSize.width || held.height > presentedRimSize.height)) {
+          layers.releasePresentedRim(currentGraphicsContext)
+          clearPresentedRimMetadata()
+        }
+        layers.ensurePresentedRim(currentGraphicsContext)
+      } else {
+        layers.releasePresentedRim(currentGraphicsContext)
+        clearPresentedRimMetadata()
       }
       layers.prepareInteraction(
         optics = interactionOpticsRequired,
@@ -899,9 +921,111 @@ internal class RuntimeShaderGlassDelegate(
           recordRimIfNeeded(render, effects) ?: return
         }
         // Whole pixels, so the trim does not thin the outline's own anti-aliased edge.
-        drawCompletedLayer(rim, context, params, alpha = render.alpha, clipOutsetPx = ceil(effect.nodeClipOutsetPx()))
+        val clipOutsetPx = ceil(effect.nodeClipOutsetPx())
+        // A RenderEffect rim is already rasterized offscreen, so only a direct draw is retained.
+        val presented = layers.presentedRim?.takeUnless { it.isReleased || rim.renderEffect != null }
+        val plannedSize = render.plan.layers.firstOrNull { it.kind == GlassRetainedLayerKind.PresentedRim }?.size
+        if (presented != null && plannedSize != null) {
+          drawRetainedRim(presented, rim, context, params, plannedSize, alpha = render.alpha, clipOutsetPx = clipOutsetPx)
+        } else {
+          drawCompletedLayer(rim, context, params, alpha = render.alpha, clipOutsetPx = clipOutsetPx)
+        }
       }
     }
+
+  /**
+   * Draws a merged [rim] through [layer], which HWUI keeps between frames. A merged rim's direct
+   * draw evaluates the field over its whole bounds, which replayed every frame costs about a tenth
+   * of a container's GPU power. [layer] records exactly what [drawCompletedLayer] would draw, in
+   * this node's space and at its resolution, so it composites without resampling and only
+   * rasterizes again when the rim or its placement changes.
+   */
+  private fun DrawScope.drawRetainedRim(
+    layer: GraphicsLayer,
+    rim: GraphicsLayer,
+    context: HazeEffectRuntimeDrawScope,
+    params: GlassRenderParams,
+    plannedSize: IntSize,
+    alpha: Float,
+    clipOutsetPx: Float,
+  ) {
+    val clip = effect.shouldClipToNodeBounds()
+    val key = RetainedRimKey(rimRecordCount, size, params.coordinates, context.layerOffset, effect.nodeClipOutsetPx(), clip)
+    // Whole node pixels covering what the rim can draw: its presented bounds, trimmed as drawn.
+    val bounds = retainedRimBounds(params, context, clip)
+    // Only within the pixels the budget planned for it, so the optional cache never exceeds it.
+    val fits = bounds.width in 1..plannedSize.width && bounds.height in 1..plannedSize.height
+    // While the rim or its placement changes every frame, as when scrolling, recording it again
+    // each frame would add work, so it draws directly until a frame repeats the previous one. The
+    // follow-up frame covers a change that is the last one.
+    val settled = key == previousRimKey
+    previousRimKey = key
+    val recorded = key == retainedRimKey && layer === retainedRimLayer
+    if (!fits || (!recorded && !settled)) {
+      drawCompletedLayer(rim, context, params, alpha = alpha, clipOutsetPx = clipOutsetPx)
+      // An invalidation during this draw would be cleared when its recording ends, so ask after it.
+      // The follow-up repeats this placement unless something else moves it again.
+      if (fits && !presentedRimFollowUpPending) {
+        presentedRimFollowUpPending = true
+        context.coroutineScope.launch {
+          presentedRimFollowUpPending = false
+          context.invalidateDraw()
+        }
+      }
+      return
+    }
+    if (!recorded) {
+      trace(GlassTraceSection.PresentedRim) {
+        layer.compositingStrategy = CompositingStrategy.Offscreen
+        val nodeSize = size
+        recordGlassLayer(layer, IntSize(bounds.width, bounds.height)) {
+          // Restores the node's origin and size, which the presentation transform and clips read.
+          inset(
+            left = -bounds.left.toFloat(),
+            top = -bounds.top.toFloat(),
+            right = bounds.right - nodeSize.width,
+            bottom = bounds.bottom - nodeSize.height,
+          ) {
+            drawCompletedLayer(rim, context, params, alpha = 1f, clipOutsetPx = clipOutsetPx)
+          }
+        }
+        retainedRimKey = key
+        retainedRimLayer = layer
+      }
+    }
+    layer.clip = clip
+    layer.alpha = alpha
+    translate(Offset(bounds.left.toFloat(), bounds.top.toFloat())) { drawLayer(layer) }
+  }
+
+  /** The node-space pixels [drawPresented] maps the rim's sample bounds onto, clipped as drawn. */
+  private fun DrawScope.retainedRimBounds(
+    params: GlassRenderParams,
+    context: HazeEffectRuntimeDrawScope,
+    clip: Boolean,
+  ): IntRect {
+    val coordinates = params.coordinates
+    val sample = coordinates.sampleSize
+    var presented = if (coordinates.pixelAligned) {
+      Rect(
+        coordinates.presentationOffset(),
+        Size(sample.width / coordinates.captureScale.scaleX, sample.height / coordinates.captureScale.scaleY),
+      )
+    } else {
+      val scale = max(size.width / coordinates.materialSize.width, size.height / coordinates.materialSize.height)
+      Rect(-context.layerOffset, sample * scale)
+    }
+    if (clip) {
+      val outset = effect.nodeClipOutsetPx()
+      presented = presented.intersect(Rect(-outset, -outset, size.width + outset, size.height + outset))
+    }
+    return IntRect(
+      floor(presented.left).toInt(),
+      floor(presented.top).toInt(),
+      ceil(presented.right).toInt(),
+      ceil(presented.bottom).toInt(),
+    )
+  }
 
   override fun canDrawRetainedOutput(): Boolean {
     val fusedOutputAvailable = supportsFusedGlassRenderEffect
@@ -1041,6 +1165,14 @@ internal class RuntimeShaderGlassDelegate(
     recordedRimLayer = null
     recordedRimKey = null
     recordedRimSupportsDirectDrawing = false
+    clearPresentedRimMetadata()
+  }
+
+  private fun clearPresentedRimMetadata() {
+    retainedRimKey = null
+    retainedRimLayer = null
+    previousRimKey = null
+    presentedRimFollowUpPending = false
   }
 
   override fun release() {
@@ -1541,6 +1673,11 @@ internal class RuntimeShaderGlassDelegate(
       // The rim is procedural: supported canvases can draw it without an offscreen effect.
       // Keep the original RenderEffect path for canvases that cannot draw a RuntimeShader.
       layer.renderEffect = rimEffect.takeUnless { drawnDirectly }?.asComposeRenderEffect()
+      // A RenderEffect rim is never presented through the retained copy, so free its pixels.
+      if (!drawnDirectly) {
+        layers.releasePresentedRim(graphicsContext)
+        clearPresentedRimMetadata()
+      }
       recordedRimLayer = layer
       recordedRimKey = key
       recordedRimSupportsDirectDrawing = supportsDirectDrawing
@@ -2510,6 +2647,20 @@ internal fun createGlassBlurRenderEffectWithInput(
 )
 
 internal expect val supportsFusedGlassRenderEffect: Boolean
+
+/** Whether an offscreen [GraphicsLayer] keeps its pixels between frames until it is re-recorded. */
+internal expect val retainsOffscreenGlassLayers: Boolean
+
+/** What a retained rim recording depends on besides the rim's own recording. */
+@Poko
+private class RetainedRimKey(
+  val rimRecordCount: Int,
+  val size: Size,
+  val coordinates: GlassCoordinates,
+  val layerOffset: Offset,
+  val clipOutsetPx: Float,
+  val clip: Boolean,
+)
 
 internal fun createRetainedGlassOpticalRenderEffect(
   merged: Boolean = false,

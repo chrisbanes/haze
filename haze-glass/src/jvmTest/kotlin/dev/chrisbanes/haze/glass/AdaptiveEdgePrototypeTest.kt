@@ -20,11 +20,12 @@ import assertk.assertions.isEqualTo
 import assertk.assertions.isGreaterThan
 import assertk.assertions.isLessThanOrEqualTo
 import dev.chrisbanes.haze.createRuntimeShaderRenderEffect
+import dev.chrisbanes.haze.test.ContextTest
 import kotlin.math.abs
 import kotlin.test.Test
 import org.jetbrains.skia.RuntimeEffect
 
-class AdaptiveEdgePrototypeTest {
+class AdaptiveEdgePrototypeTest : ContextTest() {
   private val key = GlassRimEffectKey(
     coordinates = GlassCoordinates(Size(128f, 96f), Offset(8f, 6f), Size(112f, 84f), 1f),
     specularIntensity = 0.8f,

@@ -1093,6 +1093,7 @@ internal class GlassRuntimeEffect() :
               blurPlan = if (params.depth > 0f && params.blurRadiusPx > 0f) params.blurEffectKey().plan else null,
               refractionDetailActive = refractionDetailActive,
             ),
+            presentedRimSize = params.presentedRimSize(),
           )
         }
       }

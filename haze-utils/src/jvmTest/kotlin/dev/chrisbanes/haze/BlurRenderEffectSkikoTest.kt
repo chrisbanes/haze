@@ -5,6 +5,7 @@
 
 package dev.chrisbanes.haze
 
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.TileMode
 import assertk.assertFailure
 import assertk.assertThat
@@ -89,6 +90,16 @@ class BlurRenderEffectSkikoTest {
     val horizontalUnfiltered = renderStripe(horizontal = true, imageFilter = null)
     val horizontalFiltered = renderStripe(horizontal = true, imageFilter = effect)
     assertThat(horizontalFiltered).isNotEqualTo(horizontalUnfiltered)
+  }
+
+  @Test
+  fun createBlendColorFilter_preservesDestinationForDstMode() {
+    createBlendColorFilter(Color.RED, BlendMode.Dst).use { colorFilter ->
+      createColorFilterRenderEffect(colorFilter).use { effect ->
+        assertThat(renderStripe(horizontal = true, imageFilter = effect))
+          .isEqualTo(renderStripe(horizontal = true, imageFilter = null))
+      }
+    }
   }
 
   private fun renderStripe(horizontal: Boolean, imageFilter: ImageFilter?): List<Byte> {

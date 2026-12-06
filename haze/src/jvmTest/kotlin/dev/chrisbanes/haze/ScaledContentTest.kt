@@ -37,11 +37,12 @@ import assertk.assertions.isNull
 import assertk.assertions.isSameInstanceAs
 import assertk.assertions.isTrue
 import assertk.assertions.prop
+import dev.chrisbanes.haze.test.ContextTest
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.test.Test
 import kotlinx.coroutines.CoroutineScope
 
-class ScaledContentTest {
+class ScaledContentTest : ContextTest() {
 
   @Test
   fun translate_finiteOffset_translatesBlock() {

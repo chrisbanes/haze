@@ -35,61 +35,70 @@ per-pass P90s. Other style choices stay fixed within each sample.
 
 | Workload | Quality | Balanced | Performance |
 | --- | ---: | ---: | ---: |
-| Stable source | 4.62 / -9.16 | 4.37 / -9.24 | 4.58 / -9.20 |
-| Continuously changing source | 5.03 / -6.46 | 5.05 / -7.15 | 5.01 / -7.55 |
+| Stable source | 4.59 / -9.17 | 4.42 / -9.29 | 4.50 / -9.13 |
+| Continuously changing source | 5.07 / -6.46 | 4.97 / -7.15 | 5.04 / -7.66 |
 
 ### Glass
 
 | Workload | Quality | Balanced | Performance |
 | --- | ---: | ---: | ---: |
-| Stable source | 4.13 / -10.22 | 4.20 / -10.18 | 4.36 / -10.01 |
-| Continuously changing source | 4.63 / -7.18 | 4.66 / -8.20 | 4.61 / -9.09 |
+| Stable source | 4.34 / -10.08 | 4.38 / -10.04 | 4.35 / -10.10 |
+| Continuously changing source | 4.86 / -7.01 | 4.69 / -8.09 | 4.64 / -9.05 |
 
 All configurations had spare time at P90. For changing-input Glass, `Balanced` left about
-8.2 ms of deadline margin and `Performance` about 9.1 ms, compared with 7.2 ms for `Quality`.
+8.1 ms of deadline margin and `Performance` about 9.1 ms, compared with 7.0 ms for `Quality`.
 `Performance` used about 14% less peak GPU memory than `Quality` in both Glass workloads, and
 `Balanced` about 10% less. This compares each method's `memoryGpuMaxKb` median over the 16
-iterations: 96,736 KB (`Performance`) and 101,992 KB (`Balanced`) versus 113,214 KB for the
-stable source, and 96,740 KB and 102,000 KB versus 113,024 KB for the changing source. CPU frame
+iterations: 96,740 KB (`Performance`) and 102,084 KB (`Balanced`) versus 113,124 KB for the
+stable source, and 96,828 KB and 101,996 KB versus 113,122 KB for the changing source. CPU frame
 duration did not follow one mode ordering across workloads.
 
 !!! warning "These results are not a universal mode ranking"
 
     Differences of a few tenths of a millisecond in CPU P90 are within the spread between the
-    two passes, which reached 0.78 ms (Blur stable `Performance`: 4.91 ms in the first pass and
-    4.13 ms in the second). The order of the modes was not consistent across workloads.
+    two passes, which reached 0.32 ms (Blur changing-source `Quality`: 4.89 ms in the first pass
+    and 5.21 ms in the second). Runs on different days drift by a similar amount: Glass stable
+    `Quality` measured 0.21 ms higher than in the previous published run, but in a same-session
+    comparison with that run's APKs, this build measured 4.20 ms against 4.28 ms. The order of the
+    modes was not consistent across workloads.
     CPU placement was not examined, and fixed-performance mode does not fix it. CPU frame
     duration also does not measure GPU shader cost. Check appearance on your screen and
     repeat with reversed run order before choosing an override.
 
 ??? info "Measurement details"
 
-    The `benchmarkRelease` APKs were built from commit `9a7901064` (`2.1.0-SNAPSHOT`), with
-    `androidx.benchmark` raised locally to `1.6.0-alpha02`: the `1.5.0` on-device trace processor
-    crashed on this Android build. The sample APK SHA-256 was
-    `ef3290fa3a11d9c56a754bbd61bb180cefcdd8e467aadb930abd75f74d00ef32` and the benchmark APK
-    `0855d56a7d7817b529a8a5b223ecd0dca734664f863e0ed596f6837f106b5d45`, hashed from the build
+    The `benchmarkRelease` APKs were built from commit `180d394d1` (`2.2.0-SNAPSHOT`) with
+    `androidx.benchmark` `1.6.0-alpha02`; the `1.5.0` on-device trace processor crashed on this
+    Android build. The sample APK SHA-256 was
+    `aef20498e2722b3813920787dc958f10af599977292e269f9d18b5b55d7a9bfb` and the benchmark APK
+    `2bdb9a6a10876fdf3fa2d3c1fae56266e7e55221c2982fc2c56657fbce412996`, hashed from the build
     outputs at the start and end of each pass; the installed copies were not read back. The
-    Android build was `DP11.261030.003`. The device was on AC power at 100% charge, reported
+    Android build was `DP11.261030.003`. The device was on AC power at 80% charge, reported
     thermal status 0 at the start and end of each pass, and had a battery temperature at or below
     30.0°C before each invocation. Brightness was not recorded.
 
     The first pass ran Blur stable, Blur changing, Glass stable, then Glass changing, each in
-    Quality, Balanced, then Performance order. The second pass ran the exact reverse. A script
-    fault re-ran Blur stable `Quality` after the second pass's first method; those runs were
-    discarded, and the pass resumed in reverse order with Blur stable `Quality` in its proper
-    last position. Each method ran in its own invocation, which produced 192 retained measured
-    iterations and 192 Perfetto traces across both passes. Method identity, XML success, eight
-    metric runs, and eight distinct non-empty trace references were verified for every archive.
-    Slower completed iterations were retained.
+    Quality, Balanced, then Performance order. The second pass ran the exact reverse. Each method
+    ran in its own invocation, which produced 192 retained measured iterations and 192 Perfetto
+    traces across both passes. Method identity, XML success, eight metric runs, and eight distinct
+    non-empty trace references were verified for every archive. Slower completed iterations were
+    retained.
 
-    The Google app was not running. Fixed-performance mode was disabled and the sample process
-    stopped afterward. The sample ran under the default CPU scheduling; no affinity mask was
-    applied.
+    The Google app was force-stopped before the run but restarted during it. Its Chromium trace
+    producer then delayed the start of Perfetto tracing by about 20 seconds in some iterations,
+    before the measured window. Fixed-performance mode was disabled afterward. The sample ran
+    under the default CPU scheduling; no affinity mask was applied.
+
+    The same-session comparison with the previous run's APKs (commit `9a7901064`, sample APK
+    SHA-256 `ef3290fa3a11d9c56a754bbd61bb180cefcdd8e467aadb930abd75f74d00ef32`) ran Glass stable
+    `Quality`, stable `Balanced`, changing-source `Quality` and stable `Performance` with two
+    eight-iteration invocations per build, in old, new, new, old order. Pooled CPU P90s for the
+    previous and current builds were 4.28 and 4.20 ms, 4.27 and 4.22 ms, 4.60 and 4.60 ms, and
+    4.25 and 4.38 ms. The Google app was disabled during that comparison and re-enabled afterward.
 
     Blur rows other than `Quality` did not record GPU memory. Raw JSON, XML, benchmark messages and
     traces are retained locally under
-    `internal/benchmark/build/benchmark-results/pixel8a-dp11-modes-containers/modes/`.
+    `internal/benchmark/build/benchmark-results/pixel8a-dp11-2.2.0/modes/`.
 
     See [ADR-0004][blur-adr] and [ADR-0005][glass-adr] for adaptive-policy decisions, and
     [ADR-0006][performance-mode-adr] for the public terminology.
@@ -229,17 +238,17 @@ separately. The container row wraps the same surfaces in `hazeGlassContainer(mer
 
 | Row | CPU frame duration P50 (ms) | CPU frame duration P90 (ms) | Frame overrun P90 (ms) | Peak GPU memory (KB) |
 | --- | ---: | ---: | ---: | ---: |
-| Independent surfaces | 2.67 | 4.61 | -6.71 | 104,241 |
-| One container cluster | 2.80 | 4.58 | -2.99 | 107,984 |
+| Independent surfaces | 2.67 | 4.56 | -6.85 | 104,340 |
+| One container cluster | 2.66 | 4.66 | -2.83 | 107,990 |
 
-HWUI's `drawLayer [graphicsLayer]` slice shows what each row drew: 4.00–4.01 layers per frame for
-the independent surfaces and 2.00 for the cluster, which draws one Glass layer that covers both
+HWUI's `drawLayer [graphicsLayer]` slice shows what each row drew: 3.98–4.02 layers per frame for
+the independent surfaces and 1.99–2.01 for the cluster, which draws one Glass layer that covers both
 members and the bridge between them. Each Glass layer also draws a layer holding its reduced
 blurred source, so these counts are twice the number of Glass layers.
 
-CPU frame duration P90 was 0.03 ms lower for the container, within the 0.12 ms spread between the
-independent row's passes. The container row finished about 3.7 ms closer to the frame deadline at
-P90 and used 3,743 KB (about 4%) more peak GPU memory. CPU frame duration does not measure GPU
+CPU frame duration P90 was 0.10 ms higher for the container, within the 0.47 ms spread between the
+independent row's passes. The container row finished about 4.0 ms closer to the frame deadline at
+P90 and used 3,650 KB (about 3.5%) more peak GPU memory. CPU frame duration does not measure GPU
 shader cost. These runs did not measure GPU timings, so they do not show why the container
 finished closer to its deadline. Neither row missed its deadline at P90.
 
@@ -252,22 +261,22 @@ share its Glass settings and changing source.
 
 | Workload | What changes | CPU frame duration P90 (ms) | Per-pass CPU P90 (ms) | Frame overrun P90 (ms) | Peak GPU memory (KB) |
 | --- | --- | ---: | --- | ---: | ---: |
-| Resting gap | Two members rest 24 dp apart, between half and the full merge distance | 4.60 | 4.57, 4.63 | -1.67 | 107,985 |
-| Group | Three members 48 dp apart, beyond the merge distance, share one `groupKey` | 4.62 | 4.55, 4.68 | -3.96 | 107,972 |
-| Press | The first member is pressed and released three times | 6.02 | 5.79, 6.25 | -1.57 | 107,997 |
-| Join and leave | Two to four 60 × 120 dp members; one joins or leaves every half second | 5.66 | 5.72, 5.61 | -2.74 | 108,134 |
+| Resting gap | Two members rest 24 dp apart, between half and the full merge distance | 4.66 | 4.65, 4.67 | -1.64 | 107,989 |
+| Group | Three members 48 dp apart, beyond the merge distance, share one `groupKey` | 4.65 | 4.58, 4.71 | -3.82 | 107,979 |
+| Press | The first member is pressed and released three times | 6.48 | 6.27, 6.68 | -1.30 | 108,189 |
+| Join and leave | Two to four 60 × 120 dp members; one joins or leaves every half second | 6.00 | 5.95, 6.05 | -2.13 | 108,228 |
 
-The 12 dp container row's CPU frame duration P90 was 4.58 ms (4.57 and 4.59 ms per pass), with
--2.99 ms frame overrun P90. Every row drew one Glass layer (2.00–2.02 layers per frame).
+The 12 dp container row's CPU frame duration P90 was 4.66 ms (4.59 and 4.73 ms per pass), with
+-2.83 ms frame overrun P90. Every row drew one Glass layer (1.99–2.03 layers per frame).
 
 - A resting gap between half and the full merge distance matched the 12 dp pair's CPU frame
-  duration and peak GPU memory, but finished about 1.3 ms closer to the deadline at P90.
+  duration and peak GPU memory, but finished about 1.2 ms closer to the deadline at P90.
 - The three-member group matched the two-member container's CPU frame duration within pass spread.
-- Pressing a merged member raised CPU frame duration P90 by about 1.4 ms. The join and leave
-  workload raised it by about 1.1 ms, and its P99 was 10.4 ms against 6.8 ms. Both rows were above
-  the container row in both passes; the press row's passes differed by 0.46 ms, so treat its size
+- Pressing a merged member raised CPU frame duration P90 by about 1.8 ms. The join and leave
+  workload raised it by about 1.3 ms, and its P99 was 11.1 ms against 6.8 ms. Both rows were above
+  the container row in both passes; the press row's passes differed by 0.41 ms, so treat its size
   as approximate.
-- Peak GPU memory was within 0.2% across these rows. Join and leave's member size and count differ
+- Peak GPU memory was within 0.3% across these rows. Join and leave's member size and count differ
   from the control, so it compares workloads and does not isolate the cost of membership changes.
 
 <a id="glass-container-lazy-scroll"></a>
@@ -282,12 +291,13 @@ surfaces, with no container.
 
 | Row | CPU frame duration P50 (ms) | CPU frame duration P90 (ms) | CPU frame duration P99 (ms) | Frame overrun P50 (ms) | Frame overrun P90 (ms) | Peak GPU memory (KB) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Independent members | 21.8 | 31.8 | 35.6 | 12.5 | 23.7 | 168,704 |
-| Container | 23.6 | 32.3 | 36.5 | 14.2 | 24.1 | 170,392 |
+| Independent members | 19.4 | 30.4 | 34.6 | 10.2 | 22.3 | 168,761 |
+| Container | 22.0 | 32.0 | 35.9 | 12.6 | 23.7 | 169,502 |
 
-The container ranked higher in CPU frame duration P90 in both passes, at 32.5 and 32.0 ms against
-32.2 and 31.3 ms for the independent members, a gap of about 0.5 ms. Its P50 was about 1.8 ms
-higher, and peak GPU memory was about 1% higher. CPU placement was not controlled or examined.
+The container ranked higher in CPU frame duration P90 in both passes, at 31.9 and 32.1 ms against
+29.4 and 31.4 ms for the independent members, a gap of about 1.6 ms. The independent row's passes
+differed by 1.9 ms, so treat the gap's size as approximate. The container's P50 was about 2.6 ms
+higher, and peak GPU memory was about 0.4% higher. CPU placement was not controlled or examined.
 
 Neither row met the 60 Hz deadline: the median frame overran in both. These runs did not measure
 GPU timings, so they do not show where the remaining frame time goes. The result describes this
@@ -301,12 +311,13 @@ member counts differ.
 
 | Row | CPU frame duration P50 (ms) | CPU frame duration P90 (ms) | Frame overrun P90 (ms) | Peak GPU memory (KB) |
 | --- | ---: | ---: | ---: | ---: |
-| One independent surface | 5.03 | 5.78 | -8.28 | 97,232 |
-| Two-member container | 6.02 | 7.21 | -4.18 | 100,268 |
+| One independent surface | 5.45 | 7.68 | -6.38 | 97,230 |
+| Two-member container | 6.42 | 8.59 | -3.26 | 100,273 |
 
 Each pass recorded only 9 frames across its eight iterations, so these percentiles come from 18
-frames per row and are indicative only. The container had a CPU frame duration P50 about 1.0 ms
-higher and about 4.1 ms less deadline margin at P90. Neither row missed its deadline at P90.
+frames per row and are indicative only; per-pass CPU frame duration P90 ranged from 6.2 to 9.2 ms
+for the independent surface and from 6.9 to 10.3 ms for the container. The container had a CPU
+frame duration P50 about 1.0 ms higher and about 3.1 ms less deadline margin at P90. Neither row missed its deadline at P90.
 
 These results describe a few two- and three-member layouts and one dense grid on one device. They
 do not establish the cost of other cluster sizes, other styles, or higher refresh rates. Measure
@@ -315,22 +326,33 @@ clustered screens against independent surfaces before adopting a container.
 ??? info "Measurement details"
 
     These runs followed the [performance mode](#performance-mode-calibration) passes on the same
-    device, build and APKs: commit `9a7901064` (`2.1.0-SNAPSHOT`) with `androidx.benchmark` raised
-    locally to `1.6.0-alpha02`, sample APK SHA-256
-    `ef3290fa3a11d9c56a754bbd61bb180cefcdd8e467aadb930abd75f74d00ef32` and benchmark APK SHA-256
-    `0855d56a7d7817b529a8a5b223ecd0dca734664f863e0ed596f6837f106b5d45`. The Android build was
+    device, build and APKs: commit `180d394d1` (`2.2.0-SNAPSHOT`) with `androidx.benchmark`
+    `1.6.0-alpha02`, sample APK SHA-256
+    `aef20498e2722b3813920787dc958f10af599977292e269f9d18b5b55d7a9bfb` and benchmark APK SHA-256
+    `2bdb9a6a10876fdf3fa2d3c1fae56266e7e55221c2982fc2c56657fbce412996`. The Android build was
     `DP11.261030.003`. The device was on AC power, reported thermal status 0 at the start and end
     of each pass, and had a battery temperature at or below 30.0°C before each invocation.
 
     The second pass ran the first pass's ten methods in exactly the opposite order. Each method ran
     eight measured iterations in its own Gradle invocation, which produced 160 iterations and 160
-    Perfetto traces. No completed iteration was discarded. The per-frame layer gates passed on the
-    two-member, resting-gap, group and press rows, with bands of 3.6–4.4 layers per frame for the
-    independent row and 1.8–2.2 for the container rows. The Google app was not running.
+    Perfetto traces. No completed iteration was discarded. The first pass stopped partway through
+    its fourth method when the driving session reached its time limit; that invocation archived
+    nothing and was rerun when the pass resumed about 45 minutes later. The per-frame layer gates
+    passed on the two-member, resting-gap, group and press rows, with bands of 3.6–4.4 layers per
+    frame for the independent row and 1.8–2.2 for the container rows. The Google app was running
+    for the first three methods, where its Chromium trace producer delayed Perfetto's start before
+    the measured window, and was disabled for the rest of the run, then re-enabled.
+
+    The press and join-and-leave rows measured about 0.4 ms higher in CPU frame duration P90 than
+    in the previous published run, from commit `9a7901064`. A same-session comparison with that
+    run's APKs, two eight-iteration invocations per build in old, new, new, old order, measured
+    this build lower: 5.94 ms against 6.35 ms for press and 5.36 ms against 5.72 ms for join and
+    leave. Treat differences of that size between runs on different days as drift.
 
     CPU placement was not controlled or examined. Raw JSON, traces and condition logs are
     retained locally under
-    `internal/benchmark/build/benchmark-results/pixel8a-dp11-modes-containers/containers/`.
+    `internal/benchmark/build/benchmark-results/pixel8a-dp11-2.2.0/containers/`, and the
+    same-session comparisons under `internal/benchmark/build/benchmark-results/pixel8a-dp11-2.2.0/ab-9a7901064/`.
 
 <a id="continuous-corner-optics"></a>
 

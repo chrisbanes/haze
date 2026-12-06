@@ -178,7 +178,7 @@ tasks.register<org.gradle.api.tasks.Exec>("verifyDesktopWindowTests") {
 
 val verifyAndroidAarCompileSdk = tasks.register("verifyAndroidAarCompileSdk") {
   group = "verification"
-  description = "Verifies that the Android AAR supports consumers compiling with SDK 37.0."
+  description = "Verifies that the Android AAR supports consumers compiling with SDK 37.1."
 
   dependsOn("bundleAndroidMainAar")
   inputs.file(layout.buildDirectory.file("outputs/aar/haze.aar"))
@@ -194,8 +194,8 @@ val verifyAndroidAarCompileSdk = tasks.register("verifyAndroidAarCompileSdk") {
     check(metadata.getProperty("minCompileSdk") == "37") {
       "Expected Android AAR minCompileSdk=37, found ${metadata.getProperty("minCompileSdk")}"
     }
-    check(metadata.getProperty("minCompileMinorSdk") == "0") {
-      "Expected Android AAR minCompileMinorSdk=0, " +
+    check(metadata.getProperty("minCompileMinorSdk") == "1") {
+      "Expected Android AAR minCompileMinorSdk=1, " +
         "found ${metadata.getProperty("minCompileMinorSdk")}"
     }
   }

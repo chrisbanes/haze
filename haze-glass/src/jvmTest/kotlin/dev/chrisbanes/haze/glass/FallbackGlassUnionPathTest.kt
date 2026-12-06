@@ -30,10 +30,11 @@ import assertk.assertions.isNotEqualTo
 import assertk.assertions.isNull
 import assertk.assertions.isTrue
 import assertk.assertions.prop
+import dev.chrisbanes.haze.test.ContextTest
 import kotlin.math.abs
 import kotlin.test.Test
 
-class FallbackGlassUnionPathTest {
+class FallbackGlassUnionPathTest : ContextTest() {
   @Test
   fun inputMasks_excludeWinningReducedMemberIncludingDowngrade() {
     val reduced = GlassMergedMember(

@@ -61,6 +61,7 @@ import dev.chrisbanes.haze.InternalHazeApi
 import dev.chrisbanes.haze.PlatformContext
 import dev.chrisbanes.haze.TrimMemoryLevel
 import dev.chrisbanes.haze.hazeEffect
+import dev.chrisbanes.haze.test.ContextTest
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.math.abs
@@ -69,7 +70,7 @@ import kotlinx.coroutines.CoroutineScope
 import sun.misc.Unsafe
 
 @OptIn(ExperimentalTestApi::class, InternalHazeApi::class)
-class FallbackGlassDelegateTest {
+class FallbackGlassDelegateTest : ContextTest() {
 
   @OptIn(androidx.compose.ui.InternalComposeUiApi::class)
   @Suppress("DEPRECATION")

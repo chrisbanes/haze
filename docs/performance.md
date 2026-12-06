@@ -169,8 +169,8 @@ keeps the platform blur.
 !!! note "Measured quality trade-offs"
 
     In a two-pass test on a Pixel 8a (Android 17, 60 Hz, fixed-performance mode) with a changing
-    background, Glass `Balanced` left about **8.2 ms** of frame-deadline headroom at P90 and
-    `Performance` about **9.1 ms**, compared with **7.2 ms** for `Quality`. Glass `Performance`
+    background, Glass `Balanced` left about **8.1 ms** of frame-deadline headroom at P90 and
+    `Performance` about **9.1 ms**, compared with **7.0 ms** for `Quality`. Glass `Performance`
     used about **14% less peak GPU memory** than `Quality` in both stable and changing-background
     tests, comparing each method's peak-memory median. Each method ran eight measured iterations
     in each pass. These are reference points, not guaranteed savings or a universal mode ranking.
@@ -210,14 +210,14 @@ shares one optical size, so one large member changes the diffusion of the small 
 it.
 
 On a Pixel 8a (Android 17, 60 Hz, fixed-performance mode), in two passes run in opposite orders,
-merging two nearby Regular Glass surfaces into one cluster over a changing source left about 3.7 ms
-less frame deadline margin at P90 and used about 4% more peak GPU memory than drawing them
-independently, with about the same CPU frame duration P90 (4.58 against 4.61 ms). Members resting
-between half and the full merge distance left about 1.3 ms less margin again, and pressing a merged
-member raised CPU frame duration P90 by about 1.4 ms.
+merging two nearby Regular Glass surfaces into one cluster over a changing source left about 4.0 ms
+less frame deadline margin at P90 and used about 3.5% more peak GPU memory than drawing them
+independently, with CPU frame duration P90 within the spread between passes (4.66 against 4.56 ms).
+Members resting between half and the full merge distance left about 1.2 ms less margin again, and
+pressing a merged member raised CPU frame duration P90 by about 1.8 ms.
 
-A container around a dense scrolling grid cost slightly more. With 40–45 visible members, its CPU
-frame duration P90 was about 0.5 ms above the same grid of independent members, and neither met the
+A container around a dense scrolling grid cost more. With 40–45 visible members, its CPU frame
+duration P90 was about 1.6 ms above the same grid of independent members, and neither met the
 60 Hz deadline ([conditions and limits](benchmark-results.md#glass-containers)).
 
 For styling examples, see the [Glass overview](effects/glass/index.md).
