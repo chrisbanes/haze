@@ -41,6 +41,7 @@ import assertk.assertions.isGreaterThan
 import assertk.assertions.isLessThan
 import assertk.assertions.isLessThanOrEqualTo
 import assertk.assertions.isNotEqualTo
+import assertk.assertions.isTrue
 import dev.chrisbanes.haze.sample.GlassContainerShowcaseSample
 import dev.chrisbanes.haze.sample.GlassContainerShowcaseSampleContent
 import dev.chrisbanes.haze.sample.GlassContainerShowcaseState
@@ -113,7 +114,7 @@ class GlassContainerShowcaseInteractionTest {
     listOf("Brush", "Stroke").forEach { label ->
       val node = onNodeWithText(label, useUnmergedTree = true).assertIsDisplayed()
       val results = mutableListOf<TextLayoutResult>()
-      node.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(results) }
+      node.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { assertThat(it(results)).isTrue() }
       assertThat(results.single().lineCount, "$label must fit on one line").isEqualTo(1)
       val bounds = node.fetchSemanticsNode().boundsInRoot
       assertThat(bounds.height, "$label must not be clipped by its control").isGreaterThan(results.single().getLineBottom(0) - 1f)
@@ -221,7 +222,7 @@ class GlassContainerShowcaseInteractionTest {
     waitForIdle()
     val controls = listOf(onNodeWithText("Brush"), onNodeWithText("Stroke"), onNodeWithContentDescription("Blue ink"))
     controls.forEach { control ->
-      control.performSemanticsAction(SemanticsActions.RequestFocus) { it() }
+      control.performSemanticsAction(SemanticsActions.RequestFocus) { assertThat(it()).isTrue() }
       waitForIdle()
       val pixels = onRoot().captureToImage().toPixelMap()
       val bounds = control.fetchSemanticsNode().boundsInRoot

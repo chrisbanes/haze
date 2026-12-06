@@ -70,7 +70,7 @@ class SharedRuntimeShaderTest {
       if (child === other) seenWhenBindingC = bound.toMap()
       bound[name] = child
     }
-    runCatching {
+    assertFailure {
       shader.createEffect(
         RecordedUniforms().apply {
           setChildShader("a", real)

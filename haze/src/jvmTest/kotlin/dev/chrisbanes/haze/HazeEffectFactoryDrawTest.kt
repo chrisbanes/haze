@@ -451,6 +451,7 @@ private class ObservationRenderer(
   var layoutCalls = 0
   var lastExpansion = 0f
 
+  @Suppress("RETURN_VALUE_NOT_USED") // These reads register snapshot observations.
   override fun HazeEffectDrawScope.draw(style: DrawStyle) {
     drawCalls++
     drawState()
