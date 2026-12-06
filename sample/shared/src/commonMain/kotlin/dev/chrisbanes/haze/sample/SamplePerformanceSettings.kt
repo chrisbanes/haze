@@ -18,8 +18,10 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
@@ -125,7 +127,6 @@ internal fun SamplePerformanceSettingsSheet(
       )
       performanceModes.forEach { mode ->
         ListItem(
-          headlineContent = { Text(mode.sampleLabel) },
           leadingContent = {
             RadioButton(
               selected = state.selectedMode == mode,
@@ -140,11 +141,13 @@ internal fun SamplePerformanceSettingsSheet(
             )
             .testTag("sample_performance_${mode.sampleLabel.lowercase()}")
             .semantics { contentDescription = "${mode.sampleLabel} performance mode" },
-        )
+        ) { Text(mode.sampleLabel) }
       }
       Text("Custom quality: ${state.customQuality.formatFraction()}")
+      val sliderState = rememberSliderState(state.customQuality)
+      SideEffect { sliderState.value = state.customQuality }
       Slider(
-        value = state.customQuality,
+        state = sliderState,
         onValueChange = state::updateCustomQuality,
         modifier = Modifier
           .fillMaxWidth()
@@ -152,7 +155,6 @@ internal fun SamplePerformanceSettingsSheet(
           .semantics { contentDescription = "Custom performance quality fraction" },
       )
       ListItem(
-        headlineContent = { Text("Live frame metrics") },
         supportingContent = { Text("Diagnostic readings affected by this observer.") },
         trailingContent = {
           Switch(
@@ -161,7 +163,7 @@ internal fun SamplePerformanceSettingsSheet(
             modifier = Modifier.testTag("sample_metrics_enabled"),
           )
         },
-      )
+      ) { Text("Live frame metrics") }
       Button(
         onClick = onDismissRequest,
         modifier = Modifier

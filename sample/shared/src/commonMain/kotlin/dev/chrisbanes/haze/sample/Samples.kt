@@ -518,12 +518,11 @@ internal fun EffectList(
     ) {
       items(effects) { effect ->
         ListItem(
-          headlineContent = { Text(text = effect.label) },
           modifier = Modifier
             .fillMaxWidth()
             .testTag("sample_effect_${effect.name.lowercase()}")
             .clickable { onEffectSelected(effect) },
-        )
+        ) { Text(text = effect.label) }
       }
     }
   }
@@ -646,7 +645,6 @@ internal fun SamplesList(
       items(samples) { sample ->
         val selected = sample === selectedSample
         ListItem(
-          headlineContent = { Text(text = sample.title) },
           colors = ListItemDefaults.colors(
             containerColor = if (selected) {
               MaterialTheme.colorScheme.secondaryContainer
@@ -663,7 +661,7 @@ internal fun SamplesList(
                 if (!selected) onSampleSelected(sample)
               },
             ),
-        )
+        ) { Text(text = sample.title) }
       }
     }
   }
