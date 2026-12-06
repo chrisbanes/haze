@@ -8,6 +8,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.GraphicsContext
 import androidx.compose.ui.graphics.SkiaGraphicsContext
 import androidx.compose.ui.graphics.layer.GraphicsLayer
+import androidx.compose.ui.platform.registerSkikoComposeImplementation
 import assertk.assertThat
 import assertk.assertions.isEmpty
 import assertk.assertions.isNull
@@ -16,6 +17,9 @@ import kotlin.test.Test
 
 @OptIn(InternalComposeUiApi::class)
 class HazeAreaReleaseContentLayerTest {
+  init {
+    registerSkikoComposeImplementation()
+  }
 
   @Test
   fun releaseContentLayer_releasesAndClearsTheLayer() {

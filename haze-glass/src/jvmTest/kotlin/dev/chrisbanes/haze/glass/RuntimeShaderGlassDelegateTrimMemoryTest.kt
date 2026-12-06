@@ -14,6 +14,7 @@ import androidx.compose.ui.graphics.SkiaGraphicsContext
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.layer.GraphicsLayer
+import androidx.compose.ui.platform.registerSkikoComposeImplementation
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
@@ -55,6 +56,9 @@ import sun.misc.Unsafe
 
 @OptIn(ExperimentalHazeApi::class, InternalComposeUiApi::class)
 class RuntimeShaderGlassDelegateTrimMemoryTest {
+  init {
+    registerSkikoComposeImplementation()
+  }
 
   @Test
   fun nativeEffectConstructionFailure_isReportedAsRuntimeShaderConstructionFailure() {
