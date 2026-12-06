@@ -80,6 +80,8 @@ class SamplesJvmTest {
   ) {
     val launch = mapOf("embed" to "true", "sample" to "glass-press-to-grow", "effect" to "glass")
     val selection = resolveSampleLaunch(launch, CommonSamples) as SampleLaunchRequest.Selected
+
+    @Suppress("DEPRECATION") // The screenshot assertion needs full pressed opacity.
     val ripple = RippleConfiguration(
       color = Color.Magenta,
       rippleAlpha = RippleAlpha(draggedAlpha = 0f, focusedAlpha = 0f, hoveredAlpha = 0f, pressedAlpha = 1f),

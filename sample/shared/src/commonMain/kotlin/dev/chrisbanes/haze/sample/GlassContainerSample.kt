@@ -40,7 +40,9 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -278,10 +280,11 @@ public fun GlassContainerSampleContent(
           color = Color.White,
           style = MaterialTheme.typography.bodyMedium,
         )
+        val sliderState = rememberSliderState(mergeDistance.value, trackRange = 0f..64f)
+        SideEffect { sliderState.value = mergeDistance.value }
         Slider(
-          value = mergeDistance.value,
+          state = sliderState,
           onValueChange = { onMergeDistanceChange(it.dp) },
-          valueRange = 0f..64f,
         )
       }
 
