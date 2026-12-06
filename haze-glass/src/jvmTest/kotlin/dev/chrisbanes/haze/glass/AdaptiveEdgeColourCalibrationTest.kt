@@ -17,12 +17,13 @@ import assertk.assertThat
 import assertk.assertions.isEqualTo
 import assertk.assertions.isLessThanOrEqualTo
 import dev.chrisbanes.haze.createRuntimeShaderRenderEffect
+import dev.chrisbanes.haze.test.ContextTest
 import java.io.File
 import kotlin.math.abs
 import kotlin.test.Test
 import org.jetbrains.skia.RuntimeEffect
 
-class AdaptiveEdgeColourCalibrationTest {
+class AdaptiveEdgeColourCalibrationTest : ContextTest() {
   @Test
   fun taggedSrgbChild_reportsWorkingColourConvention() {
     val shader = RuntimeEffect.makeForShader(

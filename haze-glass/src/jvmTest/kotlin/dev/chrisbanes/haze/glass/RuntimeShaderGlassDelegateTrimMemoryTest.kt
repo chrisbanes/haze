@@ -14,7 +14,6 @@ import androidx.compose.ui.graphics.SkiaGraphicsContext
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.layer.GraphicsLayer
-import androidx.compose.ui.platform.registerSkikoComposeImplementation
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
@@ -47,6 +46,7 @@ import dev.chrisbanes.haze.RuntimeShaderRenderEffectException
 import dev.chrisbanes.haze.TrimMemoryLevel
 import dev.chrisbanes.haze.createMutableRuntimeShaderRenderEffect
 import dev.chrisbanes.haze.createRuntimeEffect
+import dev.chrisbanes.haze.test.ContextTest
 import dev.chrisbanes.haze.wrapRuntimeShaderConstruction
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
@@ -55,10 +55,7 @@ import kotlinx.coroutines.CoroutineScope
 import sun.misc.Unsafe
 
 @OptIn(ExperimentalHazeApi::class, InternalComposeUiApi::class)
-class RuntimeShaderGlassDelegateTrimMemoryTest {
-  init {
-    registerSkikoComposeImplementation()
-  }
+class RuntimeShaderGlassDelegateTrimMemoryTest : ContextTest() {
 
   @Test
   fun nativeEffectConstructionFailure_isReportedAsRuntimeShaderConstructionFailure() {

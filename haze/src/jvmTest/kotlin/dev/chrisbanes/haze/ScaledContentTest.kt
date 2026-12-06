@@ -24,7 +24,6 @@ import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.layout.ScaleFactor
-import androidx.compose.ui.platform.registerSkikoComposeImplementation
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
@@ -38,14 +37,12 @@ import assertk.assertions.isNull
 import assertk.assertions.isSameInstanceAs
 import assertk.assertions.isTrue
 import assertk.assertions.prop
+import dev.chrisbanes.haze.test.ContextTest
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.test.Test
 import kotlinx.coroutines.CoroutineScope
 
-class ScaledContentTest {
-  init {
-    registerSkikoComposeImplementation()
-  }
+class ScaledContentTest : ContextTest() {
 
   @Test
   fun translate_finiteOffset_translatesBlock() {

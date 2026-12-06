@@ -19,9 +19,11 @@ import assertk.assertThat
 import assertk.assertions.isEqualTo
 import assertk.assertions.isNull
 import assertk.assertions.isSameInstanceAs
+import dev.chrisbanes.haze.test.ContextTest
 import kotlin.test.Test
 
-class PaintPoolSkikoTest {
+class PaintPoolSkikoTest : ContextTest() {
+
   @Test
   fun usePaint_reusedPaintMatchesFreshPaint() {
     val pool = ArrayDeque<Paint>()

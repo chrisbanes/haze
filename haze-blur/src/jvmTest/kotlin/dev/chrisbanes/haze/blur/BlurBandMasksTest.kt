@@ -20,9 +20,11 @@ import assertk.assertions.isNotSameInstanceAs
 import assertk.assertions.isSameInstanceAs
 import assertk.assertions.isTrue
 import dev.chrisbanes.haze.HazeProgressive
+import dev.chrisbanes.haze.test.ContextTest
 import kotlin.test.Test
 
-class BlurBandMasksTest {
+class BlurBandMasksTest : ContextTest() {
+
   private val gradient = HazeProgressive.verticalGradient()
 
   @Test

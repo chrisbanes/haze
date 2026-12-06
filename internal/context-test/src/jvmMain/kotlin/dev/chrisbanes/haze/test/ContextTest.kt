@@ -3,4 +3,12 @@
 
 package dev.chrisbanes.haze.test
 
-actual abstract class ContextTest
+import androidx.compose.ui.InternalComposeUiApi
+import androidx.compose.ui.platform.registerSkikoComposeImplementation
+
+@OptIn(InternalComposeUiApi::class)
+actual abstract class ContextTest {
+  init {
+    registerSkikoComposeImplementation()
+  }
+}

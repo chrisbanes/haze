@@ -24,6 +24,12 @@ kotlin {
       }
     }
 
+    jvmMain {
+      dependencies {
+        implementation(libs.compose.ui)
+      }
+    }
+
     androidMain {
       dependencies {
         implementation(libs.androidx.test.ext.junit)

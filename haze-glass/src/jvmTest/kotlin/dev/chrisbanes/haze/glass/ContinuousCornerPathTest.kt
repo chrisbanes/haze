@@ -18,10 +18,11 @@ import assertk.assertions.isEqualTo
 import assertk.assertions.isInstanceOf
 import assertk.assertions.isTrue
 import assertk.assertions.prop
+import dev.chrisbanes.haze.test.ContextTest
 import kotlin.test.Test
 
 /** Path geometry needs a real [androidx.compose.ui.graphics.Path], so it runs on Skiko. */
-class ContinuousCornerPathTest {
+class ContinuousCornerPathTest : ContextTest() {
 
   @Test
   fun createOutline_fullSmoothingIsGenericPathFillingSize() {
