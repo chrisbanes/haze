@@ -46,12 +46,27 @@ sample/effect pair, or invalid theme shows a compact error instead of selecting 
 | `sample` | A route from the catalog below | Required |
 | `effect` | `blur` or `glass`, when the chosen sample supports it | Required |
 | `theme` | `system`, `light`, or `dark` | `system` |
+| `style` | `regular` or `clear`, for `glass-playground` only | `regular` |
 
 The theme works for both direct sample links and embeds. It changes the sample app theme only.
 It does not synchronize with the parent page or recolor artwork that deliberately uses its own dark
-scene design. Each embed starts with the ordinary defaults
-for that sample. Its own controls remain available, including artwork paging, dialogs, drag gestures,
+scene design. The sample's own controls remain available, including artwork paging, dialogs, drag gestures,
 playback, reset, and recording controls; navigation back to the sample browser is hidden.
+
+### Glass Playground and Press to Grow
+
+Append one of these query strings to the `index.html` of a newly built sample bundle:
+
+```text
+?sample=glass-playground&effect=glass&style=clear
+?embed=true&sample=glass-playground&effect=glass&style=clear
+?embed=true&sample=glass-press-to-grow&effect=glass
+```
+
+The first two links open the Playground in Clear with its Regular/Clear selector available.
+Omit `style` to start in Regular. An unsupported `style` value on a Playground link shows the
+invalid-link screen. In Press to Grow, hold either control to join the Glass and release to
+separate it again. These links require a bundle built with these sample changes.
 
 ## Sample catalog
 
@@ -73,6 +88,7 @@ playback, reset, and recording controls; navigation back to the sample browser i
 | Layer Transformations | `layer-transformations` | `blur`, `glass` |
 | Glass — Product | `glass-product` | `glass` |
 | Glass — Playground | `glass-playground` | `glass` |
+| Glass — Press to Grow | `glass-press-to-grow` | `glass` |
 | Glass — Music Player | `glass-music-player` | `glass` |
 | Glass — Shape Morph | `glass-shape-morph` | `glass` |
 | Glass — Container | `glass-container` | `glass` |

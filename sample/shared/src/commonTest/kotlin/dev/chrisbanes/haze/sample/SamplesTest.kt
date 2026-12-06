@@ -38,6 +38,7 @@ class SamplesTest : ContextTest() {
       listOf(
         "Glass — Product",
         "Glass — Playground",
+        "Glass — Press to Grow",
         "Glass — Music Player",
         "Glass — Shape Morph",
         "Glass — Container",
@@ -51,10 +52,11 @@ class SamplesTest : ContextTest() {
   fun commonSamples_catalogsIncludeCustomVisualEffectAndGlassShowcases() {
     assertThat(CommonSamples.forEffect(SampleEffect.Blur).map(Sample::title))
       .contains("Custom VisualEffect")
-    assertThat(CommonSamples.forEffect(SampleEffect.Glass).size).isEqualTo(20)
+    assertThat(CommonSamples.forEffect(SampleEffect.Glass).size).isEqualTo(21)
     val glassTitles = CommonSamples.forEffect(SampleEffect.Glass).map(Sample::title)
     assertThat(glassTitles).contains("Glass — Product")
     assertThat(glassTitles).contains("Glass — Playground")
+    assertThat(glassTitles).contains("Glass — Press to Grow")
     assertThat(glassTitles).contains("Glass — Music Player")
     assertThat(glassTitles).contains("Glass — Shape Morph")
     assertThat(glassTitles).contains("Glass — Container")
