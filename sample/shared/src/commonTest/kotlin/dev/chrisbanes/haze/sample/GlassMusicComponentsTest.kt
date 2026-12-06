@@ -108,7 +108,10 @@ class GlassMusicComponentsTest : ContextTest() {
     setContent { GlassSlider(value, { value = it }, HazeInput.Content, Modifier.testTag("slider"), enabled = false) }
     onNodeWithTag("slider").performTouchInput { click() }
     onNode(hasProgressBarRangeInfo(ProgressBarRangeInfo(0f, 0f..1f, 0)))
-      .performSemanticsAction(SemanticsActions.SetProgress) { action -> action(0.8f) }
+      .performSemanticsAction(SemanticsActions.SetProgress) { action ->
+        @Suppress("UNUSED_VARIABLE")
+        val ignored = action(0.8f)
+      }
     runOnIdle { assertThat(value).isEqualTo(0f) }
   }
 
@@ -118,7 +121,10 @@ class GlassMusicComponentsTest : ContextTest() {
     setContent {
       GlassSlider(value, { value = it }, HazeInput.Content, Modifier.testTag("slider"))
     }
-    onNodeWithTag("slider").performSemanticsAction(SemanticsActions.RequestFocus) { action -> action() }
+    onNodeWithTag("slider").performSemanticsAction(SemanticsActions.RequestFocus) { action ->
+      @Suppress("UNUSED_VARIABLE")
+      val ignored = action()
+    }
     onNodeWithTag("slider").assertIsFocused()
     onNodeWithTag("slider").performKeyInput {
       keyDown(Key.DirectionRight)
@@ -203,7 +209,10 @@ class GlassMusicComponentsTest : ContextTest() {
       GlassBottomTabs(selectedIndex = tab, tabs = listOf("Now Playing", "Library"), onSelected = { tab = it }, input = HazeInput.Content)
     }
     onNode(hasProgressBarRangeInfo(ProgressBarRangeInfo(0f, 0f..1f, 0)))
-      .performSemanticsAction(SemanticsActions.SetProgress) { action -> action(0.6f) }
+      .performSemanticsAction(SemanticsActions.SetProgress) { action ->
+        @Suppress("UNUSED_VARIABLE")
+        val ignored = action(0.6f)
+      }
     onNodeWithText("Library").performClick()
     runOnIdle {
       assertThat(progress).isEqualTo(0.6f)

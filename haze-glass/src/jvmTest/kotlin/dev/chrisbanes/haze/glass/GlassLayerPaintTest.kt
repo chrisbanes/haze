@@ -15,8 +15,10 @@ import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
+import assertk.assertFailure
 import assertk.assertThat
 import assertk.assertions.isEqualTo
+import assertk.assertions.isInstanceOf
 import assertk.assertions.isNotSameInstanceAs
 import assertk.assertions.isNull
 import assertk.assertions.isSameInstanceAs
@@ -62,9 +64,9 @@ class GlassLayerPaintTest {
   @Test
   fun withLayerPaint_throwingBlockReleasesItsDepth() {
     val layers = drawLayers {
-      runCatching {
+      assertFailure {
         withLayerPaint(low, BlendMode.SrcOver) { error("boom") }
-      }
+      }.isInstanceOf<IllegalStateException>()
       withLayerPaint(high, BlendMode.Plus) {}
     }
 

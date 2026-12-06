@@ -42,7 +42,7 @@ internal object SharedRenderScript {
       val rs = renderScript
       renderScript = null
       if (rs != null) {
-        val _ = runCatching { destroy(rs) }
+        runCatching { destroy(rs) }.getOrDefault(Unit)
       }
     }
   }

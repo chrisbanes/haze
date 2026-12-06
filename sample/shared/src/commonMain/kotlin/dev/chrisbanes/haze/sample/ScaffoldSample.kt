@@ -167,7 +167,8 @@ fun ScaffoldSample(
           ),
           modifier = Modifier
             .drawWithContent {
-              profilingDrawProgress?.invoke()
+              @Suppress("UNUSED_VARIABLE")
+              val ignored = profilingDrawProgress?.invoke()
               drawContent()
             }
             .hazeBlur(
@@ -200,7 +201,8 @@ fun ScaffoldSample(
           onBack = if (navigationEnabled) ({ navController.navigateUp() }) else null,
           modifier = Modifier
             .drawWithContent {
-              profilingDrawProgress?.invoke()
+              @Suppress("UNUSED_VARIABLE")
+              val ignored = profilingDrawProgress?.invoke()
               drawContent()
             }
             .fillMaxWidth(),
@@ -221,7 +223,8 @@ fun ScaffoldSample(
             onItemClicked = { selectedIndex = it },
             modifier = Modifier
               .drawWithContent {
-                profilingDrawProgress?.invoke()
+                @Suppress("UNUSED_VARIABLE")
+                val ignored = profilingDrawProgress?.invoke()
                 drawContent()
               }
               .hazeBlur(
@@ -245,7 +248,8 @@ fun ScaffoldSample(
             onItemClicked = { selectedIndex = it },
             modifier = Modifier
               .drawWithContent {
-                profilingDrawProgress?.invoke()
+                @Suppress("UNUSED_VARIABLE")
+                val ignored = profilingDrawProgress?.invoke()
                 drawContent()
               }
               .fillMaxWidth(),
@@ -266,7 +270,8 @@ fun ScaffoldSample(
         .testTag("lazy_grid")
         .hazeSource(state = hazeState)
         .drawWithContent {
-          sourceDrawProgress?.invoke()
+          @Suppress("UNUSED_VARIABLE")
+          val ignored = sourceDrawProgress?.invoke()
           drawContent()
         }
         .graphicsLayer { translationY = sourceOffset?.invoke() ?: 0f },

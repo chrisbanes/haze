@@ -40,7 +40,10 @@ class GlassGalleryVisualsTest : ContextTest() {
     }
 
     onAllNodesWithContentDescription("Back").assertCountEquals(0)
-    onNodeWithContentDescription("Reset demo").performSemanticsAction(SemanticsActions.OnClick) { action -> action() }
+    onNodeWithContentDescription("Reset demo").performSemanticsAction(SemanticsActions.OnClick) { action ->
+      @Suppress("UNUSED_VARIABLE")
+      val ignored = action()
+    }
     assertThat(resetCount).isEqualTo(1)
   }
 
@@ -74,11 +77,20 @@ class GlassGalleryVisualsTest : ContextTest() {
     onNodeWithContentDescription("Reset demo").assertIsDisplayed()
 
     onNodeWithContentDescription("Pause animation")
-      .performSemanticsAction(SemanticsActions.OnClick) { action -> action() }
+      .performSemanticsAction(SemanticsActions.OnClick) { action ->
+        @Suppress("UNUSED_VARIABLE")
+        val ignored = action()
+      }
     onNodeWithContentDescription("Reset demo")
-      .performSemanticsAction(SemanticsActions.OnClick) { action -> action() }
+      .performSemanticsAction(SemanticsActions.OnClick) { action ->
+        @Suppress("UNUSED_VARIABLE")
+        val ignored = action()
+      }
     onNodeWithContentDescription("Enter recording mode")
-      .performSemanticsAction(SemanticsActions.OnClick) { action -> action() }
+      .performSemanticsAction(SemanticsActions.OnClick) { action ->
+        @Suppress("UNUSED_VARIABLE")
+        val ignored = action()
+      }
 
     assertThat(playPauseCount).isEqualTo(1)
     assertThat(resetCount).isEqualTo(1)

@@ -56,7 +56,10 @@ class SamplePerformanceSettingsTest : ContextTest() {
     setContent { SamplePerformanceSettingsSheet(settings, onDismissRequest = {}) }
 
     onNodeWithTag("sample_performance_custom_slider")
-      .performSemanticsAction(SemanticsActions.SetProgress) { action -> action(0.7f) }
+      .performSemanticsAction(SemanticsActions.SetProgress) { action ->
+        @Suppress("UNUSED_VARIABLE")
+        val ignored = action(0.7f)
+      }
     runOnIdle {
       assertThat(settings.performanceMode).isEqualTo(HazePerformanceMode.Fixed(0.7f))
     }
@@ -69,10 +72,16 @@ class SamplePerformanceSettingsTest : ContextTest() {
     setContent { SamplePerformanceSettingsSheet(settings, onDismissRequest = {}) }
 
     onNodeWithTag("sample_metrics_enabled")
-      .performSemanticsAction(SemanticsActions.OnClick) { action -> action() }
+      .performSemanticsAction(SemanticsActions.OnClick) { action ->
+        @Suppress("UNUSED_VARIABLE")
+        val ignored = action()
+      }
     runOnIdle { assertThat(settings.metricsEnabled).isEqualTo(true) }
     onNodeWithTag("sample_metrics_enabled")
-      .performSemanticsAction(SemanticsActions.OnClick) { action -> action() }
+      .performSemanticsAction(SemanticsActions.OnClick) { action ->
+        @Suppress("UNUSED_VARIABLE")
+        val ignored = action()
+      }
     runOnIdle { assertThat(settings.metricsEnabled).isEqualTo(false) }
   }
 

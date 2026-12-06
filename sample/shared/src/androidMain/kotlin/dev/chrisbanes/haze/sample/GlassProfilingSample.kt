@@ -497,7 +497,8 @@ private fun GlassProfilingEffectGrid(
               .fillMaxHeight()
               .weight(1f)
               .drawWithContent {
-                drawProgress?.invoke()
+                @Suppress("UNUSED_VARIABLE")
+                val ignored = drawProgress?.invoke()
                 drawContent()
               }
               .hazeGlass(

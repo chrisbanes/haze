@@ -120,7 +120,7 @@ internal class GlassPlaygroundState(
     activeSurface = id
     frozenProgress[id] = progress()
     returnFractions.remove(id)
-    dragOffsets.getOrPut(id) { Offset.Zero }
+    if (id !in dragOffsets) dragOffsets[id] = Offset.Zero
   }
 
   fun dragBy(id: GlassPlaygroundSurfaceId, delta: Offset) {

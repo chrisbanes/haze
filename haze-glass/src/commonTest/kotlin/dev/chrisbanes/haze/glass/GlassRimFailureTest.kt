@@ -45,6 +45,9 @@ class GlassRimFailureTest {
   fun lazyGlassProgram_nonRuntimeFailure_propagates() {
     val failure = Error("Fatal rim failure")
     val program = lazyGlassProgram<Any> { throw failure }
-    assertFailure { program.value }.isSameInstanceAs(failure)
+    assertFailure {
+      @Suppress("UNUSED_VARIABLE")
+      val ignored = program.value
+    }.isSameInstanceAs(failure)
   }
 }
