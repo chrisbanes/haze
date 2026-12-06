@@ -41,7 +41,9 @@ internal object SharedRenderScript {
     if (--references == 0) {
       val rs = renderScript
       renderScript = null
-      if (rs != null) runCatching { destroy(rs) }
+      if (rs != null) {
+        val _ = runCatching { destroy(rs) }
+      }
     }
   }
 
