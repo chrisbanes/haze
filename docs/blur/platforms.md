@@ -6,7 +6,7 @@ Haze works on every platform [Compose Multiplatform](https://www.jetbrains.com/c
 
 ## Android
 
-Haze supports Android 6.0 (API 23) and newer.
+Haze supports Android 7.0 (API 24) and newer. Android projects need compile SDK 37.1 or newer.
 
 ### Android 13+
 

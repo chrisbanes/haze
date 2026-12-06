@@ -30,7 +30,7 @@ Blur is available on every platform Haze supports:
 
 | Platform      | Notes                                                                      |
 |---------------|----------------------------------------------------------------------------|
-| Android       | Android 6.0 (API 23)+. Blurs by default on Android 12+; a translucent scrim is drawn on Android 11 and below unless you opt in. |
+| Android       | Android 7.0 (API 24)+. Blurs by default on Android 12+; a translucent scrim is drawn on Android 11 and below unless you opt in. |
 | Desktop (JVM) | Full support.                                                              |
 | iOS & macOS   | Full support.                                                              |
 | Web (Wasm, JS)| Full support.                                                              |

@@ -17,6 +17,7 @@ import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.test.ComposeUiTestConfig
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
@@ -61,7 +62,7 @@ class SamplesJvmTest {
   }
 
   @Test
-  fun playgroundEmbedLink_startsInClearAndStillAllowsSelectingRegular() = runComposeUiTest(effectContext = NoMotion) {
+  fun playgroundEmbedLink_startsInClearAndStillAllowsSelectingRegular() = runComposeUiTest(ComposeUiTestConfig(effectContext = NoMotion)) {
     val launch = mapOf("embed" to "true", "sample" to "glass-playground", "effect" to "glass", "style" to "clear")
     val selection = resolveSampleLaunch(launch, CommonSamples) as SampleLaunchRequest.Selected
     setContent { EmbeddedSample(selection) }

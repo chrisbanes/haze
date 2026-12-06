@@ -55,11 +55,11 @@ fun Project.configureKotlinMultiplatformAndroidLibrary() {
         minSdk = Versions.MIN_SDK
 
         project.pluginManager.withPlugin("com.vanniktech.maven.publish") {
-          // AndroidX Compose test and sample dependencies need a newer SDK than Haze consumers.
+          // Match the compile SDK floor of the published Compose runtime dependencies.
           aarMetadata {
             minCompileSdk {
               version = release(Versions.COMPILE_SDK) {
-                minorApiLevel = 0
+                minorApiLevel = Versions.PUBLISHED_MIN_COMPILE_SDK_MINOR
               }
             }
           }

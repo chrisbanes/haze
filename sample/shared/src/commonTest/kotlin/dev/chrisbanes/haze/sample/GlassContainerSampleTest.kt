@@ -5,6 +5,7 @@ package dev.chrisbanes.haze.sample
 
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.MotionDurationScale
+import androidx.compose.ui.test.ComposeUiTestConfig
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -40,9 +41,8 @@ class GlassContainerSampleTest : ContextTest() {
   }
 
   // Each animation frame renders the whole sample. This test checks state only, so snap transitions.
-  @Suppress("DEPRECATION") // Compose Multiplatform 1.12.2 does not have ComposeUiTestConfig.
   @Test
-  fun extraMemberToggle_addsAndRemovesMember() = runComposeUiTest(effectContext = NoMotion) {
+  fun extraMemberToggle_addsAndRemovesMember() = runComposeUiTest(ComposeUiTestConfig(effectContext = NoMotion)) {
     setContent {
       GlassContainerSample(navController = rememberNavController())
     }

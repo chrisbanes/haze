@@ -6,7 +6,7 @@ It supports every [Compose Multiplatform](https://www.jetbrains.com/lp/compose-m
 
 | Platform      | Supported                |
 |---------------|--------------------------|
-| Android       | ✅ (API 23+)             |
+| Android       | ✅ (API 24+)             |
 | Desktop (JVM) | ✅                       |
 | iOS           | ✅                       |
 | macOS         | ✅ (Apple silicon)       |

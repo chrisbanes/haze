@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Haze now requires Android 7.0 (API 24) and compile SDK 37.1 or newer with Compose
+  Multiplatform 1.13.0 ([#1969](https://github.com/chrisbanes/haze/pull/1969)).
+
 - Merged `hazeGlassContainer` surfaces with circular corners take their refraction and lighting
   direction from the merged shape's exact gradient instead of sampling the shape four times, which
   lowers their GPU cost. Refraction into the bridge between members is slightly sharper.
