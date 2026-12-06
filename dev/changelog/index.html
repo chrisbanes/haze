@@ -7754,9 +7754,15 @@ and this project adheres to <a href="https://semver.org/spec/v2.0.0.html">Semant
 <h2 id="unreleased">Unreleased<a class="headerlink" href="#unreleased" title="Permanent link">¶</a></h2>
 <h3 id="changed">Changed<a class="headerlink" href="#changed" title="Permanent link">¶</a></h3>
 <ul>
-<li>Merged <code>hazeGlassContainer</code> surfaces with circular corners take their refraction and lighting
+<li>
+<p>Haze now requires Android 7.0 (API 24) and compile SDK 37.1 or newer with Compose
+  Multiplatform 1.13.0 (<a href="https://github.com/chrisbanes/haze/pull/1969">#1969</a>).</p>
+</li>
+<li>
+<p>Merged <code>hazeGlassContainer</code> surfaces with circular corners take their refraction and lighting
   direction from the merged shape's exact gradient instead of sampling the shape four times, which
-  lowers their GPU cost. Refraction into the bridge between members is slightly sharper.</li>
+  lowers their GPU cost. Refraction into the bridge between members is slightly sharper.</p>
+</li>
 <li>On Android, merged <code>hazeGlassContainer</code> surfaces keep their rim in a screen-resolution layer once
   it stops changing, instead of drawing it again every frame, which lowers their GPU cost. Each
   merged cluster holds one more layer the size of its on-screen bounds.</li>
