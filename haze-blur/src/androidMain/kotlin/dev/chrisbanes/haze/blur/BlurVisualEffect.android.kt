@@ -13,26 +13,26 @@ internal actual fun BlurVisualEffect.updateDelegate(
   drawScope: DrawScope,
 ): BlurVisualEffect.Delegate {
   val isHardwareAccelerated = drawScope.drawContext.canvas.nativeCanvas.isHardwareAccelerated
-  if (!needsDelegateSelection && selectedForHardwareCanvas == isHardwareAccelerated) return delegate
-  selectedForHardwareCanvas = isHardwareAccelerated
-
-  val canUseRenderEffect = canUseRenderEffect(
+  val supportsRenderEffect = canUseRenderEffect(
     sdkInt = Build.VERSION.SDK_INT,
-    isHardwareAccelerated = isHardwareAccelerated,
+    isHardwareAccelerated = true,
   )
-
   val blurEnabled = blurEnabled
+  val useSoftwareDrawDelegate = blurEnabled && supportsRenderEffect && !isHardwareAccelerated
+  if (!needsDelegateSelection && usesSoftwareDrawDelegate == useSoftwareDrawDelegate) return delegate
+  usesSoftwareDrawDelegate = useSoftwareDrawDelegate
+  val current = selectedDelegate
 
-  if (blurEnabled && canUseRenderEffect) {
-    return when (delegate) {
-      is RenderEffectBlurVisualEffectDelegate -> delegate
+  if (blurEnabled && supportsRenderEffect && isHardwareAccelerated) {
+    return when (current) {
+      is RenderEffectBlurVisualEffectDelegate -> current
       else -> RenderEffectBlurVisualEffectDelegate(this)
     }
   }
 
   if (blurEnabled) {
-    val newDelegate = when (delegate) {
-      is RenderScriptBlurVisualEffectDelegate -> delegate
+    val newDelegate = when (current) {
+      is RenderScriptBlurVisualEffectDelegate -> current
       else -> RenderScriptBlurVisualEffectDelegate.createOrNull(this, context)
     }
     if (newDelegate != null) {
@@ -41,8 +41,8 @@ internal actual fun BlurVisualEffect.updateDelegate(
   }
 
   // If we reach here, this is the fallback case of using a scrim
-  return if (delegate is ScrimBlurVisualEffectDelegate) {
-    delegate
+  return if (current is ScrimBlurVisualEffectDelegate) {
+    current
   } else {
     ScrimBlurVisualEffectDelegate(this)
   }

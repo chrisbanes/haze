@@ -19,6 +19,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   it stops changing, instead of drawing it again every frame, which lowers their GPU cost. Each
   merged cluster holds one more layer the size of its on-screen bounds.
 
+### Fixed
+
+- Android blur survives the software warm-up draw in Compose Preview Screenshot Testing
+  ([#2010](https://github.com/chrisbanes/haze/issues/2010)).
+
 ## 2.2.0 <small>2026-12-02</small> { id="2.2.0" }
 
 ### Added
