@@ -157,6 +157,7 @@ jobs:
             # --max-workers=3 trades checks wall time for memory headroom (#1693).
             tasks: >-
               check assembleDebug
+              :internal:layoutlib-smoke:validateDebugScreenshotTest
               -x :haze-glass:jvmTest
               -x :haze-screenshot-tests:jvmTest
               -x :sample:screenshot-tests:jvmTest

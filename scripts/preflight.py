@@ -14,6 +14,7 @@ GRADLE_FLAGS = ["--no-scan", "-Phaze.disableAppleTargets", "-Pandroidx.baselinep
 # CI's `linux_build (checks)` shard in .github/workflows/build.yml; test_preflight.py keeps them equal.
 CHECKS_TASKS = [
     "check", "assembleDebug",
+    ":internal:layoutlib-smoke:validateDebugScreenshotTest",
     "-x", ":haze-glass:jvmTest",
     "-x", ":haze-screenshot-tests:jvmTest",
     "-x", ":sample:screenshot-tests:jvmTest",
@@ -52,6 +53,7 @@ DESKTOP_WINDOW_NOTE = (
 DIRECT_TASKS = {
     # CI runs the screenshot matrix gates instead of the module's raw test tasks.
     ":haze-screenshot-tests": ["spotlessCheck", "verifyScreenshotMatrixPr"],
+    ":internal:layoutlib-smoke": ["spotlessCheck", "validateDebugScreenshotTest"],
     ":sample:android": ["check", "assembleDebug"],
 }
 
@@ -59,6 +61,7 @@ DIRECT_TASKS = {
 # Default: `allTests`. Apps and doc/benchmark modules are left to CI.
 DEPENDENT_TASKS = {
     ":haze-screenshot-tests": ["verifyScreenshotMatrixPr"],
+    ":internal:layoutlib-smoke": ["validateDebugScreenshotTest"],
     ":sample:shared": [],
     ":sample:android": [],
     ":sample:desktop": [],
