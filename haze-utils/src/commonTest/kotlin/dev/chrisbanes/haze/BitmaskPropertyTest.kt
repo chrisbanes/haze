@@ -12,7 +12,12 @@ import kotlin.test.Test
 class BitmaskPropertyTest {
   @Test
   fun bitmask_matchesSetAlgebraAcrossAll32Bits() {
-    seededCases({ Triple(nextInt(), nextInt(), nextInt()) }) { (a, b, c) ->
+    seededCases({
+      val a = nextInt()
+      val flags = nextInt()
+      val b = if (nextBoolean()) a and flags else flags
+      Triple(a, b, nextInt())
+    }) { (a, b, c) ->
       val set = a.bits()
       val flags = b.bits()
       val mask = Bitmask(a)
