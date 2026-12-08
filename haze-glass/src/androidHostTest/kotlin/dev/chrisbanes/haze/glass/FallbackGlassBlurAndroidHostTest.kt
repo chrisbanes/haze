@@ -325,9 +325,8 @@ class FallbackGlassBlurAndroidHostTest : ScreenshotTest() {
     }
     val oldLayer = checkNotNull(delegate.filteredInputLayerForTest)
     assertThat(oldLayer.isReleased).isFalse()
-    val retainedInput = delegate.filteredInputForTest
     val records = delegate.filteredInputRecordCountForTest
-    assertThat(retainedInput.prepareForCapture(IntSize(3000, 3000), groupSize = null)).isFalse()
+    assertThat(delegate.prepareFilteredInputForCaptureForTest(IntSize(3000, 3000), groupSize = null)).isFalse()
     assertThat(oldLayer.isReleased).isTrue()
     assertThat(delegate.filteredInputLayerForTest).isNull()
     assertThat(delegate.filteredInputRecordCountForTest).isEqualTo(records)
@@ -346,7 +345,7 @@ class FallbackGlassBlurAndroidHostTest : ScreenshotTest() {
     progressive.value = HazeProgressive.verticalGradient(startIntensity = 0.5f, endIntensity = 0.5f)
     captureRootPixels()
     val retainedLayers = listOf(
-      checkNotNull(retainedInput.sourceLayerForTest),
+      checkNotNull(delegate.filteredInputSourceLayerForTest),
       checkNotNull(delegate.filteredInputLayerForTest),
     )
     assertThat(retainedLayers).hasSize(2)

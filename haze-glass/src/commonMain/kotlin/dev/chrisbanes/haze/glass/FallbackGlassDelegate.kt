@@ -58,7 +58,7 @@ internal class FallbackGlassDelegate(
   internal val preparedEdgeStrokeForTest get() = preparedDraw?.edgeStroke
   internal val preparedEdgeShadowBrushForTest get() = preparedDraw?.edgeShadowBrush
   internal val preparedEdgeOutlineStrokeForTest get() = preparedDraw?.edgeOutlineStroke
-  internal val filteredInputForTest get() = filteredInput
+  internal val filteredInputSourceLayerForTest get() = filteredInput.sourceLayerForTest
   internal val filteredInputLayerForTest get() = filteredInput.filtered
   internal val filteredInputEffectForTest get() = filteredInput.lastEffectForTest
   internal val filteredInputRecordCountForTest: Int get() = filteredInput.filteredRecordCount
@@ -69,6 +69,13 @@ internal class FallbackGlassDelegate(
   internal var groupAlphaSizeForTest: IntSize? = null
     private set
   private var graphicsContext: GraphicsContext? = null
+
+  internal fun prepareFilteredInputForCaptureForTest(captureSize: IntSize, groupSize: IntSize?): Boolean =
+    filteredInput.prepareForCapture(captureSize, groupSize)
+
+  internal fun releaseGroupAlphaForTest(graphicsContext: GraphicsContext) {
+    groupAlpha.release(graphicsContext)
+  }
 
   override val drawsContentBehind: Boolean get() = true
 

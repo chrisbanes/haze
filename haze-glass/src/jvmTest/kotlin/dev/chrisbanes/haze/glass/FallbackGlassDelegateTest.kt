@@ -805,7 +805,7 @@ private class FallbackOnlyVisualEffect(
     val context = this
     with(fallback) { prepareDraw(context) }
     if (!prepareGroup) {
-      fallback.groupAlphaLayerForTest?.let(context.requireGraphicsContext()::releaseGraphicsLayer)
+      fallback.releaseGroupAlphaForTest(context.requireGraphicsContext())
     }
   }
 
