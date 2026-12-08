@@ -429,11 +429,11 @@ class GlassContainerInteractionTest : ContextTest() {
     fixture.assertFallback()
     fixture.capture()
     val idlePaths = fixture.mergedPaths()
-    assertThat(idlePaths.exclusiveBuilt()).isFalse()
+    assertThat(idlePaths.exclusiveBuiltForTest).isFalse()
     fixture.press(fixture.firstSource)
     fixture.capture()
     val litPaths = fixture.mergedPaths()
-    assertThat(litPaths.exclusiveBuilt()).isFalse()
+    assertThat(litPaths.exclusiveBuiltForTest).isFalse()
     assertThat(litPaths).isSameInstanceAs(idlePaths)
   }
 
@@ -972,15 +972,8 @@ class GlassContainerInteractionTest : ContextTest() {
     }
 
     fun mergedPaths(): FallbackMergedPaths {
-      val delegate = owner().renderer.runtimeSurfaces.single().delegate
-      val prepared = delegate.javaClass.getDeclaredField("preparedDraw").run {
-        isAccessible = true
-        get(delegate)
-      }
-      return prepared.javaClass.getDeclaredField("mergedPaths").run {
-        isAccessible = true
-        get(prepared) as FallbackMergedPaths
-      }
+      val delegate = owner().renderer.runtimeSurfaces.single().delegate as FallbackGlassDelegate
+      return checkNotNull(delegate.preparedMergedPathsForTest)
     }
 
     fun capture() = test.onNodeWithTag("root").captureToImage().toPixelMap()
@@ -1165,11 +1158,6 @@ private fun regionDifference(
     count += 3
   }
   return difference / count
-}
-
-internal fun FallbackMergedPaths.exclusiveBuilt(): Boolean = javaClass.getDeclaredField("exclusive\$delegate").run {
-  isAccessible = true
-  (get(this@exclusiveBuilt) as Lazy<*>).isInitialized()
 }
 
 private fun Assert<Rect>.isCloseTo(expected: Rect) = all {

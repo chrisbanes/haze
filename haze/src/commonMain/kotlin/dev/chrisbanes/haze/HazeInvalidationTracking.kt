@@ -24,19 +24,21 @@ internal data class HazeInvalidationEvent(
   val reason: HazeInvalidationReason,
 )
 
-@PublishedApi
-internal class HazeInvalidationRecorder {
+private class HazeInvalidationRecorder {
   val events = mutableListOf<HazeInvalidationEvent>()
 }
 
-@PublishedApi
-internal var activeHazeInvalidationRecorder: HazeInvalidationRecorder? = null
+private var activeHazeInvalidationRecorder: HazeInvalidationRecorder? = null
 
 internal val isHazeInvalidationTrackingActive: Boolean
   get() = activeHazeInvalidationRecorder != null
 
 internal inline fun recordHazeInvalidation(event: () -> HazeInvalidationEvent) {
-  activeHazeInvalidationRecorder?.events?.add(event())
+  if (isHazeInvalidationTrackingActive) addHazeInvalidation(event())
+}
+
+internal fun addHazeInvalidation(event: HazeInvalidationEvent) {
+  activeHazeInvalidationRecorder?.events?.add(event)
 }
 
 private val ModifierLocalHazeInvalidationTag: ProvidableModifierLocal<String?> =

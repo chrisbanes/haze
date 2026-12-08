@@ -56,6 +56,7 @@ internal class RenderScriptContext(
 
   @Volatile
   private var isDestroyed = false
+  internal val isDestroyedForTest: Boolean get() = lock.withLock { isDestroyed }
 
   init {
     val width = size.width

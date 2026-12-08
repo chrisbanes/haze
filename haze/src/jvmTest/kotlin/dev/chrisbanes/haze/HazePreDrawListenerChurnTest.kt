@@ -23,6 +23,7 @@ import assertk.assertions.isEmpty
 import assertk.assertions.isEqualTo
 import assertk.assertions.isNotEmpty
 import dev.chrisbanes.haze.test.ContextTest
+import dev.chrisbanes.haze.test.createTestWindow
 import java.awt.Frame
 import kotlin.test.Test
 

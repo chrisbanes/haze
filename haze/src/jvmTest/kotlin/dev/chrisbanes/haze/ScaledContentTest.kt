@@ -17,7 +17,6 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.LinearGradientShader
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.PixelMap
-import androidx.compose.ui.graphics.SkiaGraphicsContext
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.layer.GraphicsLayer
@@ -38,6 +37,7 @@ import assertk.assertions.isSameInstanceAs
 import assertk.assertions.isTrue
 import assertk.assertions.prop
 import dev.chrisbanes.haze.test.ContextTest
+import dev.chrisbanes.haze.test.testGraphicsContext
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.test.Test
 import kotlinx.coroutines.CoroutineScope
@@ -188,7 +188,7 @@ class ScaledContentTest : ContextTest() {
     )
 
     assertFailure { capture(existing = null) }.isInstanceOf<RuntimeShaderRenderEffectException>()
-    assertThat(context.graphicsContext.created.single().isReleased).isTrue()
+    assertThat(context.graphicsContext.createdLayers.single().isReleased).isTrue()
 
     // A live layer the caller passed in stays the caller's to release.
     val existing = context.graphicsContext.createGraphicsLayer()
@@ -321,23 +321,13 @@ class ScaledContentTest : ContextTest() {
     return bitmap.toPixelMap()
   }
 
-  private class CountingGraphicsContext : GraphicsContext {
-    private val delegate = SkiaGraphicsContext()
-    val created = mutableListOf<GraphicsLayer>()
-    val createdLayers: Int get() = created.size
-
-    override fun createGraphicsLayer(): GraphicsLayer = delegate.createGraphicsLayer().also { created += it }
-
-    override fun releaseGraphicsLayer(layer: GraphicsLayer) = delegate.releaseGraphicsLayer(layer)
-  }
-
   /** A runtime draw scope with configurable recorded input. */
   private class FakeRuntimeDrawScope(
     drawScope: CanvasDrawScope = CanvasDrawScope(),
     private val onDrawInput: DrawScope.() -> Unit = {},
   ) : HazeEffectRuntimeDrawScope, DrawScope by drawScope {
-    val graphicsContext = CountingGraphicsContext()
-    val createdLayers: Int get() = graphicsContext.createdLayers
+    val graphicsContext = testGraphicsContext()
+    val createdLayers: Int get() = graphicsContext.createdLayers.size
 
     override val modifierBounds: Rect = Rect.Zero
     override val sampling: HazeSampling = HazeSampling.FullResolution

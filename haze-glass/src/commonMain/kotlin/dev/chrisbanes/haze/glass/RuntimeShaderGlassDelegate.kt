@@ -155,9 +155,11 @@ internal class RuntimeShaderGlassDelegate(
   private var graphicsContext: GraphicsContext? = null
   private var preparedRender: GlassPreparedRender? = null
   private var preparedParams: GlassRenderParams? = null
+  internal val preparedParamsForTest get() = preparedParams
   private var preparedRenderEffects: GlassRenderEffects? = null
   private var preparedInteractionUniforms: GlassInteractionUniforms? = null
   private var preparedInteractionPatch: GlassInteractionPatch? = null
+  internal val preparedInteractionPatchForTest get() = preparedInteractionPatch
   private var preparedSourceAvailable: Boolean = false
   private var preparedStageAvailability: GlassStageAvailability? = null
   private var retainedOutputAvailable: Boolean = false

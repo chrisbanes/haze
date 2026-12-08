@@ -26,7 +26,6 @@ import androidx.compose.ui.graphics.GraphicsContext
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.translate
-import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -62,12 +61,12 @@ import dev.chrisbanes.haze.PlatformContext
 import dev.chrisbanes.haze.TrimMemoryLevel
 import dev.chrisbanes.haze.hazeEffect
 import dev.chrisbanes.haze.test.ContextTest
+import dev.chrisbanes.haze.test.testGraphicsContext
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.math.abs
 import kotlin.test.Test
 import kotlinx.coroutines.CoroutineScope
-import sun.misc.Unsafe
 
 @OptIn(ExperimentalTestApi::class, InternalHazeApi::class)
 class FallbackGlassDelegateTest : ContextTest() {
@@ -221,10 +220,10 @@ class FallbackGlassDelegateTest : ContextTest() {
     val context = FallbackRecordingContext(size = Size(100f, 100f))
 
     delegate.prepare(context)
-    val first = checkNotNull(delegate.groupAlphaForTest().layer)
+    val first = checkNotNull(delegate.groupAlphaLayerForTest)
     delegate.prepare(context)
 
-    assertThat(delegate.groupAlphaForTest().layer).isSameInstanceAs(first)
+    assertThat(delegate.groupAlphaLayerForTest).isSameInstanceAs(first)
     assertThat(context.graphicsContext.createdLayers).isEqualTo(listOf(first))
   }
 
@@ -236,19 +235,19 @@ class FallbackGlassDelegateTest : ContextTest() {
 
     delegate.prepare(context)
 
-    assertThat(delegate.preparedDrawForTest()).isNull()
+    assertThat(delegate.preparedDrawForTest).isNull()
     assertThat(context.graphicsContext.createdLayers).isEqualTo(emptyList())
 
     effect.style = effect.style.then { alpha(0.5f) }
     delegate.prepare(context)
-    val groupLayer = checkNotNull(delegate.groupAlphaForTest().layer)
-    val prepared = checkNotNull(delegate.preparedDrawForTest())
+    val groupLayer = checkNotNull(delegate.groupAlphaLayerForTest)
+    val prepared = checkNotNull(delegate.preparedDrawForTest)
 
     effect.style = effect.style.then { alpha(0f) }
     delegate.prepare(context)
 
-    assertThat(delegate.preparedDrawForTest()).isSameInstanceAs(prepared)
-    assertThat(delegate.groupAlphaForTest().layer).isSameInstanceAs(groupLayer)
+    assertThat(delegate.preparedDrawForTest).isSameInstanceAs(prepared)
+    assertThat(delegate.groupAlphaLayerForTest).isSameInstanceAs(groupLayer)
     assertThat(context.graphicsContext.createdLayers).isEqualTo(listOf(groupLayer))
     assertThat(context.graphicsContext.releasedLayers).isEqualTo(emptyList())
   }
@@ -261,7 +260,7 @@ class FallbackGlassDelegateTest : ContextTest() {
 
     delegate.prepare(context)
 
-    assertThat(delegate.groupAlphaForTest().isAvailable).isFalse()
+    assertThat(delegate.groupAlphaAvailableForTest).isFalse()
     assertThat(context.graphicsContext.createdLayers).isEqualTo(emptyList())
   }
 
@@ -273,7 +272,7 @@ class FallbackGlassDelegateTest : ContextTest() {
 
     delegate.prepare(context)
 
-    assertThat(delegate.groupAlphaForTest().isAvailable).isTrue()
+    assertThat(delegate.groupAlphaAvailableForTest).isTrue()
   }
 
   @Test
@@ -284,7 +283,7 @@ class FallbackGlassDelegateTest : ContextTest() {
 
     delegate.prepare(context)
 
-    assertThat(delegate.groupAlphaForTest().isAvailable).isFalse()
+    assertThat(delegate.groupAlphaAvailableForTest).isFalse()
     assertThat(context.graphicsContext.createdLayers).isEqualTo(emptyList())
   }
 
@@ -317,7 +316,7 @@ class FallbackGlassDelegateTest : ContextTest() {
         sample.y.toInt(),
       ]
 
-      assertThat(fallback.groupAlphaForTest().isAvailable).isFalse()
+      assertThat(fallback.groupAlphaAvailableForTest).isFalse()
       assertThat(opaque.alpha).isGreaterThan(0.01f)
       assertThat(abs(direct.alpha - opaque.alpha / 2f)).isLessThan(0.03f)
     }
@@ -716,12 +715,7 @@ class FallbackGlassDelegateTest : ContextTest() {
     }
     val delegate = FallbackGlassDelegate(effect)
     val context = FallbackRecordingContext(size = Size(100f, 100f))
-    fun stroke(): Any? = checkNotNull(delegate.preparedDrawForTest()).run {
-      javaClass.getDeclaredField("edgeOutlineStroke").let { field ->
-        field.isAccessible = true
-        field.get(this)
-      }
-    }
+    fun stroke() = checkNotNull(delegate.preparedDrawForTest).let { delegate.preparedEdgeOutlineStrokeForTest }
 
     delegate.prepare(context)
     val first = checkNotNull(stroke())
@@ -743,39 +737,16 @@ class FallbackGlassDelegateTest : ContextTest() {
     }
   }
 
-  private fun FallbackGlassDelegate.groupAlphaForTest(): RetainedGlassGroupAlphaLayer =
-    javaClass.getDeclaredField("groupAlpha").run {
-      isAccessible = true
-      get(this@groupAlphaForTest) as RetainedGlassGroupAlphaLayer
-    }
-
-  private fun FallbackGlassDelegate.preparedDrawForTest(): Any? =
-    javaClass.getDeclaredField("preparedDraw").run {
-      isAccessible = true
-      get(this@preparedDrawForTest)
-    }
-
-  private fun FallbackGlassDelegate.preparedResourcesForTest(): PreparedResourcesForTest {
-    val prepared = javaClass.getDeclaredField("preparedDraw").run {
-      isAccessible = true
-      get(this@preparedResourcesForTest)
-    }
-    checkNotNull(prepared)
-    fun field(name: String): Any? = prepared.javaClass.getDeclaredField(name).run {
-      isAccessible = true
-      get(prepared)
-    }
-    return PreparedResourcesForTest(
-      prepared = prepared,
-      style = field("style"),
-      shapePath = field("shapePath"),
-      highlightBrush = field("highlightBrush"),
-      edgeBrush = field("edgeBrush"),
-      edgeDirectBrush = field("edgeDirectBrush"),
-      edgeStroke = field("edgeStroke"),
-      edgeShadowBrush = field("edgeShadowBrush"),
-    )
-  }
+  private fun FallbackGlassDelegate.preparedResourcesForTest() = PreparedResourcesForTest(
+    prepared = checkNotNull(preparedDrawForTest),
+    style = preparedStyleForTest,
+    shapePath = preparedShapePathForTest,
+    highlightBrush = preparedHighlightBrushForTest,
+    edgeBrush = preparedEdgeBrushForTest,
+    edgeDirectBrush = preparedEdgeDirectBrushForTest,
+    edgeStroke = preparedEdgeStrokeForTest,
+    edgeShadowBrush = preparedEdgeShadowBrushForTest,
+  )
 
   @Composable
   private fun FallbackTestContent(
@@ -834,7 +805,7 @@ private class FallbackOnlyVisualEffect(
     val context = this
     with(fallback) { prepareDraw(context) }
     if (!prepareGroup) {
-      fallback.releaseGroupWithoutInvalidation(context)
+      fallback.groupAlphaLayerForTest?.let(context.requireGraphicsContext()::releaseGraphicsLayer)
     }
   }
 
@@ -872,16 +843,6 @@ private class FallbackOnlyVisualEffect(
     fallback.detach()
     glass.detach()
   }
-
-  private fun FallbackGlassDelegate.releaseGroupWithoutInvalidation(
-    context: HazeEffectRuntimeDrawScope,
-  ) {
-    val groupAlpha = javaClass.getDeclaredField("groupAlpha").run {
-      isAccessible = true
-      get(this@releaseGroupWithoutInvalidation) as RetainedGlassGroupAlphaLayer
-    }
-    groupAlpha.release(context.requireGraphicsContext())
-  }
 }
 
 @OptIn(InternalHazeApi::class)
@@ -895,7 +856,7 @@ private class FallbackRecordingContext(
   override val modifierBounds: Rect get() = Rect(Offset.Zero, size)
   override val sampling: HazeSampling = HazeSampling.FullResolution
   override val layerSize: Size = size
-  val graphicsContext = FallbackTestGraphicsContext()
+  val graphicsContext = testGraphicsContext()
   override val layerOffset: Offset = Offset.Zero
   override val hasDrawableInput: Boolean = true
   override val inputSnapshot: HazeEffectInputSnapshot = FallbackInputSnapshot
@@ -918,22 +879,3 @@ private class FallbackRecordingContext(
 
 @OptIn(InternalHazeApi::class)
 private object FallbackInputSnapshot : HazeEffectInputSnapshot
-
-private class FallbackTestGraphicsContext : GraphicsContext {
-  val createdLayers = mutableListOf<GraphicsLayer>()
-  val releasedLayers = mutableListOf<GraphicsLayer>()
-
-  override fun createGraphicsLayer(): GraphicsLayer =
-    (fallbackUnsafe.allocateInstance(GraphicsLayer::class.java) as GraphicsLayer).also {
-      createdLayers += it
-    }
-
-  override fun releaseGraphicsLayer(layer: GraphicsLayer) {
-    releasedLayers += layer
-  }
-}
-
-private val fallbackUnsafe: Unsafe = Unsafe::class.java.getDeclaredField("theUnsafe").run {
-  isAccessible = true
-  get(null) as Unsafe
-}

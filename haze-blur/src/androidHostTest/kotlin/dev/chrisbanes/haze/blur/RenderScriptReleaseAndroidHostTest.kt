@@ -365,11 +365,7 @@ class RenderScriptReleaseAndroidHostTest : ContextTest() {
   ).also(delegates::add)
 }
 
-internal fun RenderScriptContext.isDestroyed(): Boolean =
-  RenderScriptContext::class.java.getDeclaredField("isDestroyed").run {
-    isAccessible = true
-    getBoolean(this@isDestroyed)
-  }
+internal fun RenderScriptContext.isDestroyed(): Boolean = isDestroyedForTest
 
 internal fun BaseObj.isDestroyed(): Boolean =
   BaseObj::class.java.getDeclaredField("mDestroyed").run {

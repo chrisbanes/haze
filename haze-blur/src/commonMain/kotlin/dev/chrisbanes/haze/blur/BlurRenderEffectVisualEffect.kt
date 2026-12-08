@@ -55,6 +55,10 @@ internal class RenderEffectBlurVisualEffectDelegate(
   private var retainedOutputAvailable: Boolean = false
   private var inputCaptureKey: InputCaptureKey? = null
 
+  internal val retainedOutputAvailableForTest get() = retainedOutputAvailable
+  internal val lastScaledLayerSizeForTest get() = lastScaledLayerSize
+  internal val graphicsContextForTest get() = graphicsContext
+
   override fun DrawScope.draw(context: HazeEffectRuntimeDrawScope) {
     if (blurVisualEffect.alpha == 0f) return
 

@@ -31,6 +31,7 @@ import assertk.assertions.isFalse
 import assertk.assertions.isNotSameInstanceAs
 import assertk.assertions.isSameInstanceAs
 import dev.chrisbanes.haze.test.ContextTest
+import dev.chrisbanes.haze.test.createTestWindow
 import java.awt.Frame
 import kotlin.test.Test
 import kotlinx.coroutines.Job

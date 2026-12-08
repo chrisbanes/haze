@@ -24,6 +24,7 @@ import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.HazeProgressive
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.test.BlurTestGradientBox
 import dev.chrisbanes.haze.test.ContextTest
 import dev.chrisbanes.haze.test.RecompositionCounter
 import kotlin.test.Test

@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import assertk.assertThat
+import assertk.assertions.containsExactlyInAnyOrder
 import assertk.assertions.each
 import assertk.assertions.isCloseTo
 import assertk.assertions.isEmpty
@@ -54,6 +55,7 @@ import dev.chrisbanes.haze.HazeProgressive
 import dev.chrisbanes.haze.HazeSampling
 import dev.chrisbanes.haze.TrimMemoryLevel
 import dev.chrisbanes.haze.hazeEffect
+import dev.chrisbanes.haze.test.CountingGraphicsContext
 import dev.chrisbanes.haze.test.ScreenshotTest
 import dev.chrisbanes.haze.test.ScreenshotUiTest
 import dev.chrisbanes.haze.test.runScreenshotTest
@@ -268,7 +270,7 @@ class RenderScriptLayerReuseAndroidHostTest : ScreenshotTest() {
     val h = Harness(NOISY)
     setContent { h.Content() }
     frame()
-    val graphicsContext = checkNotNull(h.factory.graphicsContext)
+    val graphicsContext = CountingGraphicsContext(checkNotNull(h.factory.graphicsContext))
     val capture = h.delegate.captureLayer.acquire(graphicsContext)
     val padded = h.delegate.paddedLayer.acquire(graphicsContext, key = 1L)
     val presentation = checkNotNull(h.delegate.presentationLayer.layer)
@@ -281,6 +283,7 @@ class RenderScriptLayerReuseAndroidHostTest : ScreenshotTest() {
     assertThat(h.delegate.presentationLayer.layer).isNotNull().isSameInstanceAs(presentation)
     assertThat(capture.isReleased).isFalse()
     assertThat(padded.isReleased).isFalse()
+    assertThat(graphicsContext.releasedLayers).isEmpty()
     assertThat(presentation.isReleased).isFalse()
     assertThat(h.delegate.noiseShaders.buildCount).isEqualTo(1)
   }
@@ -291,7 +294,7 @@ class RenderScriptLayerReuseAndroidHostTest : ScreenshotTest() {
     val h = Harness(NOISY)
     setContent { h.Content() }
     frame()
-    val graphicsContext = checkNotNull(h.factory.graphicsContext)
+    val graphicsContext = CountingGraphicsContext(checkNotNull(h.factory.graphicsContext))
     val capture = h.delegate.captureLayer.acquire(graphicsContext)
     val padded = h.delegate.paddedLayer.acquire(graphicsContext, key = 1L)
 
@@ -302,6 +305,7 @@ class RenderScriptLayerReuseAndroidHostTest : ScreenshotTest() {
 
     assertThat(capture.isReleased).isTrue()
     assertThat(padded.isReleased).isTrue()
+    assertThat(graphicsContext.releasedLayers).containsExactlyInAnyOrder(capture, padded)
     assertThat(h.delegate.captureLayer.layer).isNull()
     assertThat(h.delegate.paddedLayer.layer).isNull()
   }

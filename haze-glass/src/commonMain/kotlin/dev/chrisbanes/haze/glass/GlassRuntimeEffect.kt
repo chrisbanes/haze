@@ -178,6 +178,7 @@ internal class GlassRuntimeEffect() :
   private var attachedContext: HazeEffectLifecycleScope? = null
   private var memberBinding: GlassMemberBinding? = null
   private var surfaceSnapshot: GlassSurfaceSnapshot? = null
+  internal val surfaceSnapshotForTest get() = surfaceSnapshot
   override val alpha: Float get() = surfaceSnapshot?.material?.alpha ?: super.alpha
   internal val memberBindingForTest: GlassMemberBinding? get() = memberBinding
   internal var updateCallsForTest = 0
