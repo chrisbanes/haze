@@ -5,6 +5,10 @@ set -eu
 # Pass --offline before the ProperDocs arguments to use cached build dependencies and metadata.
 offline=
 if [ "${1:-}" = "--offline" ]; then
+    if [ "${GITHUB_ACTIONS:-}" = "true" ]; then
+        printf '%s\n' 'GitHub Actions docs builds must refresh snapshot metadata. Remove --offline.' >&2
+        exit 1
+    fi
     offline=--offline
     shift
 fi

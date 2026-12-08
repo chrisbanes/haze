@@ -52,7 +52,7 @@ jobs:
     needs: changes
     # Required check: a failed change-detection job must fail it, not skip it. Skipping on
     # run_apple == 'false' reports as passing.
-    if: ${{ !cancelled() && (needs.changes.result != 'success' || (needs.changes.outputs.run_build == 'true' && needs.changes.outputs.run_apple == 'true' && (github.event_name == 'pull_request' || !contains(github.event.head_commit.message, 'skip ci')))) }}
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || (needs.changes.outputs.run_build == 'true' && needs.changes.outputs.run_apple == 'true' && !contains(github.event.head_commit.message, 'skip ci'))) }}
 
     # Report a change-detection failure without waiting for a macOS runner.
     runs-on: ${{ needs.changes.result == 'success' && 'macos-26' || 'ubuntu-latest' }}
@@ -146,7 +146,7 @@ jobs:
   linux_build_shards:
     name: ${{ matrix.name }}
     needs: changes
-    if: needs.changes.outputs.run_build == 'true' && (github.event_name == 'pull_request' || !contains(github.event.head_commit.message, 'skip ci'))
+    if: needs.changes.outputs.run_build == 'true' && !contains(github.event.head_commit.message, 'skip ci')
 
     strategy:
       fail-fast: false
@@ -276,7 +276,7 @@ jobs:
   # Required check: keep this job name. `always()` turns a failed or cancelled shard, or a failed
   # change-detection job, into a failure here rather than a skipped (and therefore passing) check.
   linux_build:
-    if: always() && (needs.changes.result != 'success' || (needs.changes.outputs.run_build == 'true' && (github.event_name == 'pull_request' || !contains(github.event.head_commit.message, 'skip ci'))))
+    if: always() && (needs.changes.result != 'success' || (needs.changes.outputs.run_build == 'true' && !contains(github.event.head_commit.message, 'skip ci')))
     needs:
       - changes
       - linux_build_shards
@@ -291,7 +291,7 @@ jobs:
   screenshot_tests:
     name: Screenshot tests (android)
     needs: changes
-    if: needs.changes.outputs.run_build == 'true' && (github.event_name == 'pull_request' || !contains(github.event.head_commit.message, 'skip ci'))
+    if: needs.changes.outputs.run_build == 'true' && !contains(github.event.head_commit.message, 'skip ci')
 
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -344,7 +344,7 @@ jobs:
     needs: changes
     # Keep matrix jobs reporting on docs-only PRs; emulator_tests aggregates their results.
     env:
-      RUN_EMULATOR_TESTS: ${{ needs.changes.outputs.run_emulator_tests == 'true' && (github.event_name == 'pull_request' || !contains(github.event.head_commit.message, 'skip ci')) }}
+      RUN_EMULATOR_TESTS: ${{ needs.changes.outputs.run_emulator_tests == 'true' && !contains(github.event.head_commit.message, 'skip ci') }}
 
     strategy:
       fail-fast: false
@@ -418,7 +418,7 @@ jobs:
 
   emulator_tests:
     # A failed change-detection job must fail this required check, not skip it.
-    if: always() && (needs.changes.result != 'success' || (needs.changes.outputs.run_emulator_tests == 'true' && (github.event_name == 'pull_request' || !contains(github.event.head_commit.message, 'skip ci'))))
+    if: always() && (needs.changes.result != 'success' || (needs.changes.outputs.run_emulator_tests == 'true' && !contains(github.event.head_commit.message, 'skip ci')))
     needs:
       - changes
       - emulator_tests_matrix

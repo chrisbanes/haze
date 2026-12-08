@@ -1,3 +1,5 @@
+import subprocess
+import sys
 import tempfile
 import unittest
 import xml.etree.ElementTree as ET
@@ -31,6 +33,21 @@ class VerifyDesktopWindowTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Malformed JUnit report"):
             verify_report(self.report)
 
+    def test_rejects_unexpected_root(self):
+        self.root.tag = "report"
+        with self.assertRaisesRegex(ValueError, "Unexpected JUnit root element"):
+            self.verify()
+
+    def test_rejects_empty_suite(self):
+        self.suite.clear()
+        with self.assertRaisesRegex(ValueError, "JUnit report has no test cases"):
+            self.verify()
+
+    def test_rejects_invalid_suite_total(self):
+        self.root.set("errors", "unknown")
+        with self.assertRaisesRegex(ValueError, "Invalid errors total"):
+            self.verify()
+
     def test_rejects_nonzero_suite_totals(self):
         for suite in (self.root, self.suite):
             for attribute in ("failures", "errors", "skipped"):
@@ -63,6 +80,18 @@ class VerifyDesktopWindowTests(unittest.TestCase):
         ET.SubElement(self.suite, "testcase", name=sorted(EXPECTED_METHODS)[0], classname=EXPECTED_CLASS)
         with self.assertRaisesRegex(ValueError, "Duplicate test cases"):
             self.verify()
+
+    def test_main_exit_codes_for_missing_and_passing_reports(self):
+        script = Path(__file__).with_name("verify_desktop_window_tests.py")
+        command = [sys.executable, str(script), str(self.report)]
+        missing = subprocess.run(command, capture_output=True, text=True)
+        self.assertEqual(missing.returncode, 1)
+        self.assertIn("JUnit report does not exist", missing.stderr)
+
+        ET.ElementTree(self.root).write(self.report)
+        passing = subprocess.run(command, capture_output=True, text=True)
+        self.assertEqual(passing.returncode, 0)
+        self.assertIn("Verified Desktop window test methods", passing.stdout)
 
 
 if __name__ == "__main__":
