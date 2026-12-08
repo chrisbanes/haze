@@ -1106,6 +1106,34 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="PR coverage">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#layoutlib-smoke-tests" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Layoutlib smoke tests
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#screenshot-matrix" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Screenshot matrix
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1185,6 +1213,15 @@ registered Sources.</p>
 JUnit report adds SDK suffixes for 28 and 32; Robolectric omits the suffix for the last configured
 SDK (35). Baseline paths always include the SDK explicitly.</p>
 <h2 id="pr-coverage">PR coverage<a class="headerlink" href="#pr-coverage" title="Permanent link">¶</a></h2>
+<h3 id="layoutlib-smoke-tests">Layoutlib smoke tests<a class="headerlink" href="#layoutlib-smoke-tests" title="Permanent link">¶</a></h3>
+<p>Two Compose previews exercise Blur and Glass through Android Studio's Layoutlib renderer,
+including its software warm-up draw. They use the Haze modules from the current checkout.</p>
+<div class="highlight"><pre><span></span><code>./gradlew<span class="w"> </span>:internal:layoutlib-smoke:validateDebugScreenshotTest<span class="w"> </span>--no-scan
+</code></pre></div>
+<p>For an intentional visual change, re-record with
+<code>./gradlew :internal:layoutlib-smoke:updateDebugScreenshotTest --no-scan</code>, then review the
+PNGs under <code>internal/layoutlib-smoke/src/screenshotTestDebug/reference/</code> before committing.</p>
+<h3 id="screenshot-matrix">Screenshot matrix<a class="headerlink" href="#screenshot-matrix" title="Permanent link">¶</a></h3>
 <div class="highlight"><pre><span></span><code>./gradlew<span class="w"> </span>:haze-screenshot-tests:verifyScreenshotMatrixPr<span class="w"> </span>--no-scan
 </code></pre></div>
 <p>This runs the legacy library suite and verifies the exact enrolled matrix case set in JUnit XML,
