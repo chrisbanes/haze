@@ -30,6 +30,7 @@ import assertk.assertions.isFalse
 import assertk.assertions.isInstanceOf
 import assertk.assertions.isNotNull
 import assertk.assertions.isSameInstanceAs
+import assertk.assertions.isTrue
 import dev.chrisbanes.haze.HazeEffectInputSnapshot
 import dev.chrisbanes.haze.HazeEffectRuntimeDrawScope
 import dev.chrisbanes.haze.HazePerformanceMode
@@ -71,6 +72,46 @@ class BlurDelegateCanvasSwitchAndroidHostTest {
 
     context.prepare(effect, configuration, hardware = true)
     assertThat(effect.delegate).isInstanceOf<RenderEffectBlurVisualEffectDelegate>()
+  }
+
+  @Test
+  @Config(sdk = [35])
+  fun sourceGap_afterSoftwareDrawReportsOnlyPrimaryRetainedOutput() {
+    val scope = HostLifecycleScope(ApplicationProvider.getApplicationContext())
+    val effect = BlurVisualEffect()
+    val configuration = BlurConfiguration(HazeBlurStyle, HazePerformanceMode.Quality)
+    effect.attach(scope)
+    effect.update(scope, configuration, HazeSampling.FullResolution)
+    val context = CanvasSwitchContext()
+    try {
+      context.prepare(effect, configuration, hardware = true)
+      val hardwareDelegate = effect.delegate
+
+      context.prepare(effect, configuration, hardware = false)
+      // Robolectric selects a scrim. Supply retained output as RenderScript would on a device.
+      val softwareDelegate = object : BlurVisualEffect.Delegate {
+        private var hasOutput = false
+
+        override fun DrawScope.draw(context: HazeEffectRuntimeDrawScope) {
+          hasOutput = true
+        }
+
+        override fun canDrawRetainedOutput() = hasOutput
+      }
+      effect.delegate = softwareDelegate
+      val bitmap = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888)
+      context.draw(effect, configuration, Canvas(android.graphics.Canvas(bitmap)))
+      assertThat(softwareDelegate.canDrawRetainedOutput()).isTrue()
+      assertThat(hardwareDelegate.canDrawRetainedOutput()).isFalse()
+
+      // The node asks before it prepares the next hardware draw.
+      assertThat(effect.shouldDrawRetainedOutput()).isFalse()
+      assertThat(effect.canDrawRetainedOutput()).isFalse()
+      context.prepare(effect, configuration, hardware = true)
+      assertThat(effect.delegate).isSameInstanceAs(hardwareDelegate)
+    } finally {
+      effect.detach()
+    }
   }
 
   @Test
