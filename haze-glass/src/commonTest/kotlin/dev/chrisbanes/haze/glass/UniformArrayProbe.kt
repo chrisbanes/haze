@@ -48,6 +48,7 @@ internal object UniformArrayProbe {
   }
 
   private val comments = Regex("""//[^\n]*|/\*[\s\S]*?\*/""")
+  private val uniformToken = Regex("""\buniform\b""")
   private val declaration = Regex(
     """(layout\s*\(\s*color\s*\)\s*)?\buniform\s+(\w+)\s+(\w+)(?:\s*\[\s*(\d+)\s*])?\s*;""",
   )
@@ -70,6 +71,10 @@ internal object UniformArrayProbe {
         floatType.matches(type) -> "float[${count * width}]"
         else -> type
       }
+    }
+    val declarationCount = uniformToken.findAll(uncommented).count()
+    if (declared.size != declarationCount) {
+      return listOf("Uniform parser read ${declared.size} of $declarationCount declarations")
     }
     val body = if (unusedDeclarations.isNotEmpty()) uncommented.replace(declaration, " ") else ""
     val uploaded = uniforms.uploads

@@ -1856,8 +1856,7 @@ internal class RuntimeShaderGlassDelegate(
   ) {
     // The output effect replaces this layer's effect, so the optical effect is not attached.
     interactionOptical.bind(layer, key, uniforms, attach = !outputTargetsLayer) {
-      setOpticalUniforms(key, mergedFieldScratch)
-      setInteractionOpticalUniforms(uniforms)
+      setInteractiveOpticalUniforms(key, uniforms, mergedFieldScratch)
     }
   }
 
@@ -1867,8 +1866,7 @@ internal class RuntimeShaderGlassDelegate(
     uniforms: GlassInteractionUniforms,
   ) {
     interactionDetail.bind(layer, key, uniforms) {
-      setRefractionDetailUniforms(key, mergedFieldScratch)
-      setInteractionDetailUniforms(uniforms)
+      setRefractionDetailStageUniforms(key, uniforms, mergedFieldScratch)
     }
   }
 
@@ -1878,8 +1876,7 @@ internal class RuntimeShaderGlassDelegate(
     uniforms: GlassInteractionUniforms,
   ) {
     interactionDetailCoverage.bind(layer, key, uniforms) {
-      setRefractionDetailUniforms(key, mergedFieldScratch)
-      setInteractionDetailUniforms(uniforms)
+      setRefractionDetailStageUniforms(key, uniforms, mergedFieldScratch)
     }
   }
 
@@ -2255,9 +2252,7 @@ internal class RuntimeShaderGlassDelegate(
           refractionDetailShader = it
         }
         val updateDetailUniforms: RuntimeShaderUniformProvider.() -> Unit = {
-          setRefractionDetailUniforms(detailKey, mergedFieldScratch)
-          key.interaction?.let(::setInteractionDetailUniforms)
-          if (nextInputKey.circularOptics) setCircularOpticsUniforms(detailKey.cornerRadii, detailKey.mergedField, mergedFieldScratch)
+          setRefractionDetailStageUniforms(detailKey, key.interaction, mergedFieldScratch, nextInputKey.circularOptics)
         }
         val detail = if (existingDetailShader != null && inputChanged) {
           detailShader.updateInputs(inputs = arrayOf(backdropInput), uniforms = updateDetailUniforms)
@@ -2873,6 +2868,15 @@ internal fun RuntimeShaderUniformProvider.setOpticalUniforms(
   key.mergedField?.let { setMergedFieldUniforms(it, includeTint = true, includeOptics = true, scratch = scratch) }
 }
 
+internal fun RuntimeShaderUniformProvider.setInteractiveOpticalUniforms(
+  key: GlassOpticalEffectKey,
+  interaction: GlassInteractionUniforms,
+  scratch: MergedFieldUniformScratch,
+) {
+  setOpticalUniforms(key, scratch)
+  setInteractionOpticalUniforms(interaction)
+}
+
 internal fun RuntimeShaderUniformProvider.setFusedUniforms(
   optical: GlassOpticalEffectKey,
   detail: GlassRefractionDetailEffectKey?,
@@ -2913,6 +2917,17 @@ internal fun RuntimeShaderUniformProvider.setRefractionDetailUniforms(
   setFloatUniform("detailIntensity", key.detailIntensity)
   setFloatUniform("detailVisibility", key.detailVisibility)
   key.mergedField?.let { setMergedFieldUniforms(it, includeOptics = true, scratch = scratch) }
+}
+
+internal fun RuntimeShaderUniformProvider.setRefractionDetailStageUniforms(
+  key: GlassRefractionDetailEffectKey,
+  interaction: GlassInteractionUniforms?,
+  scratch: MergedFieldUniformScratch,
+  circularOptics: Boolean = false,
+) {
+  setRefractionDetailUniforms(key, scratch)
+  if (interaction != null) setInteractionDetailUniforms(interaction)
+  if (circularOptics) setCircularOpticsUniforms(key.cornerRadii, key.mergedField, scratch)
 }
 
 internal fun RuntimeShaderUniformProvider.setRimUniforms(
@@ -2959,7 +2974,7 @@ internal fun RuntimeShaderUniformProvider.setRimUniforms(
   }
 }
 
-internal fun RuntimeShaderUniformProvider.setInteractionOpticalUniforms(
+private fun RuntimeShaderUniformProvider.setInteractionOpticalUniforms(
   uniforms: GlassInteractionUniforms,
 ) {
   setInteractionPositionUniforms(uniforms)
@@ -2967,7 +2982,7 @@ internal fun RuntimeShaderUniformProvider.setInteractionOpticalUniforms(
   setFloatUniform("interactionWhitePointDelta", uniforms.whitePointDelta)
 }
 
-internal fun RuntimeShaderUniformProvider.setInteractionDetailUniforms(
+private fun RuntimeShaderUniformProvider.setInteractionDetailUniforms(
   uniforms: GlassInteractionUniforms,
 ) {
   setInteractionPositionUniforms(uniforms)

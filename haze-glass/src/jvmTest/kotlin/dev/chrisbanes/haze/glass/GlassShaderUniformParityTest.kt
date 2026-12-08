@@ -49,8 +49,12 @@ class GlassShaderUniformParityTest {
       val (merged, corner, outset, interactive) = variant
       val source = GlassShaders.buildOptical(interactive, merged, corner.isContinuous, outset, corner.isOverlapping)
       verify("optical $variant", source) {
-        setOpticalUniforms(params(merged, corner, outset).opticalEffectKey())
-        if (interactive) setInteractionOpticalUniforms(interactionUniforms)
+        val key = params(merged, corner, outset).opticalEffectKey()
+        if (interactive) {
+          setInteractiveOpticalUniforms(key, interactionUniforms, MergedFieldUniformScratch())
+        } else {
+          setOpticalUniforms(key)
+        }
       }
     }
   }
@@ -60,19 +64,17 @@ class GlassShaderUniformParityTest {
     for (variant in opticalVariants()) {
       val (merged, corner, outset, interactive) = variant
       val key = params(merged, corner, outset).refractionDetailEffectKey()
+      val interaction = if (interactive) interactionUniforms else null
       for (coverageOnly in booleans) {
         val source = GlassShaders.buildRefractionDetail(interactive, coverageOnly, merged, corner.isContinuous, outset, corner.isOverlapping)
         verify("refraction detail $variant coverageOnly=$coverageOnly", source) {
-          setRefractionDetailUniforms(key)
-          if (interactive) setInteractionDetailUniforms(interactionUniforms)
+          setRefractionDetailStageUniforms(key, interaction, MergedFieldUniformScratch())
         }
       }
       if (corner.isContinuous) {
         val circular = GlassShaders.buildRefractionDetailWithCircularOptics(interactive, merged, outset, corner.isOverlapping)
         verify("refraction detail circular optics $variant", circular) {
-          setRefractionDetailUniforms(key)
-          if (interactive) setInteractionDetailUniforms(interactionUniforms)
-          setCircularOpticsUniforms(key.cornerRadii, key.mergedField)
+          setRefractionDetailStageUniforms(key, interaction, MergedFieldUniformScratch(), circularOptics = true)
         }
       }
     }
@@ -158,6 +160,21 @@ class GlassShaderUniformParityTest {
       "Missing uniform: content (shader)",
       "Uniform type mismatch: values declared float[16], uploaded [float[16], float[1]]",
       "Undeclared upload: unexpected ([float[1]])",
+    )
+  }
+
+  @Test
+  fun uniformProbe_reportsDeclarationsThatDoNotMatchTheParser() {
+    val source = """
+      // uniform float commentedOut;
+      uniform float supported;
+      uniform float first, second;
+      uniform float4 values[SLOT_COUNT];
+      uniform highp float opacity;
+      /* uniform float alsoCommentedOut; */
+    """
+    assertThat(UniformArrayProbe.diff(source, ArrayCapturingUniforms())).containsExactly(
+      "Uniform parser read 1 of 4 declarations",
     )
   }
 
