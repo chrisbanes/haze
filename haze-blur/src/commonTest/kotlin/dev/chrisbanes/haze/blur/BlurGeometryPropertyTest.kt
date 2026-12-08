@@ -8,12 +8,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Canvas
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.layout.ScaleFactor
 import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import assertk.assertThat
 import assertk.assertions.isEqualTo
@@ -21,11 +18,10 @@ import assertk.assertions.isNotSameInstanceAs
 import assertk.assertions.isSameInstanceAs
 import assertk.assertions.isTrue
 import dev.chrisbanes.haze.HazeProgressive
-import dev.chrisbanes.haze.test.ContextTest
 import kotlin.math.ceil
 import kotlin.test.Test
 
-class BlurGeometryPropertyTest : ContextTest() {
+class BlurGeometryPropertyTest {
   @Test
   fun progressiveCaptureCrop_clampsEachAxisAndRoundsOnlyUnboundedSize() {
     seededCases({
@@ -52,10 +48,11 @@ class BlurGeometryPropertyTest : ContextTest() {
 
   @Test
   fun bandMasks_reuseOnlyUnchangedGeometryAndKeepDrawStepsBounded() {
-    val canvas = Canvas(ImageBitmap(1, 1))
     val scope = CanvasDrawScope()
+    scope.drawContext.density = Density(1f)
     seededCases({ Triple(nextInt(1, 129), nextInt(8, 33), nextBoolean()) }) { (length, step, descending) ->
       val size = Size(1f, length.toFloat())
+      scope.drawContext.size = size
       val progressive = HazeProgressive.LinearGradient(
         start = Offset.Zero,
         end = Offset(0f, size.height),
@@ -64,7 +61,7 @@ class BlurGeometryPropertyTest : ContextTest() {
       )
       val cache = BandMasks()
       val brushes = mutableListOf<Brush>()
-      scope.draw(Density(1f), LayoutDirection.Ltr, canvas, size) {
+      with(scope) {
         drawProgressiveWithMultipleLayers(progressive, step.dp, cache) { brush, intensity ->
           brushes += brush
           assertThat(intensity in 0f..1f).isTrue()
@@ -75,7 +72,7 @@ class BlurGeometryPropertyTest : ContextTest() {
       assertThat(cache.buildCount).isEqualTo(brushes.size)
       val modifiedIntensity = progressive.copy(easing = Easing { if (it < 0.5f) -0.25f else 1.25f })
       var drawIndex = 0
-      scope.draw(Density(1f), LayoutDirection.Ltr, canvas, size) {
+      with(scope) {
         drawProgressiveWithMultipleLayers(modifiedIntensity, step.dp, cache) { brush, intensity ->
           assertThat(brush).isSameInstanceAs(brushes[drawIndex++])
           assertThat(intensity in 0f..1f).isTrue()
