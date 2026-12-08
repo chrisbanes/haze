@@ -31,7 +31,7 @@ class CountingGraphicsContext(private val delegate: GraphicsContext) : GraphicsC
 sealed interface LayerEvent {
   val layer: GraphicsLayer
 
-  data class Create(override val layer: GraphicsLayer) : LayerEvent
+  class Create(override val layer: GraphicsLayer) : LayerEvent
 
-  data class Release(override val layer: GraphicsLayer) : LayerEvent
+  class Release(override val layer: GraphicsLayer) : LayerEvent
 }
