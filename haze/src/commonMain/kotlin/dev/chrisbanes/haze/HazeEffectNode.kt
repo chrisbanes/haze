@@ -895,11 +895,7 @@ internal class HazeEffectNode(
 
   @OptIn(InternalHazeApi::class)
   private fun ContentDrawScope.drawBackdropEffect(shouldPrepareDraw: Boolean) {
-    if (!shouldPrepareDraw) {
-      withVisualEffectTransform { drawContentSafely() }
-      return
-    }
-    if (backdropBackendState.usesFallback && resolvedSourcesInput() == null) {
+    if (!shouldPrepareDraw || backdropBackendState.usesFallback) {
       withVisualEffectTransform { drawContentSafely() }
       return
     }

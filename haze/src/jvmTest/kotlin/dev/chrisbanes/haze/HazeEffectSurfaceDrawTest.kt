@@ -32,6 +32,7 @@ import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.LayerOutsets
 import androidx.compose.ui.graphics.Matrix
+import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.PixelMap
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
@@ -53,6 +54,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import assertk.assertAll
 import assertk.assertFailure
 import assertk.assertThat
 import assertk.assertions.contains
@@ -146,9 +148,10 @@ class HazeEffectSurfaceDrawTest {
   }
 
   @Test
-  fun relocatedBackdrop_overBudget_reportsCaptureWithoutRepreparing() = runComposeUiTest {
+  fun relocatedBackdrop_rejectedIsolation_doesNotDrawNative() = runComposeUiTest {
     val owner = SurfaceOwnerNode()
     val portable = SurfaceFactory(owner)
+    val state = HazeState()
     var prepares = 0
     var configures = 0
     val native = object : HazeBackdropRenderer {
@@ -174,20 +177,23 @@ class HazeEffectSurfaceDrawTest {
     HazeFeatureFlags.isPlatformBackdropEnabled = true
     try {
       val effect = HazeEffectNode { native }.apply {
-        explicitInput = HazeInput.Backdrop()
+        explicitInput = HazeInput.Backdrop(state)
         updateTypedEffect(factory, Unit, HazeSampling.Default)
       }
       setContent {
         Box(Modifier.size(80.dp).then(OwnerElement(owner))) {
+          Box(Modifier.fillMaxSize().hazeSource(state).background(Color.Red))
           // The overlapping portable member makes the component require native isolation.
           Box(Modifier.offset(20.dp, 20.dp).size(20.dp).hazeEffect(portable, HazeInput.Content, Unit))
           Box(Modifier.offset(20.dp, 20.dp).size(20.dp).then(EffectElement(effect)))
         }
       }
       waitForIdle()
-      runOnIdle {
+      val configuresBeforeRejection = runOnIdle {
+        assertThat(configures).isGreaterThan(0)
         owner.canComposeNative = false
         owner.redraw()
+        configures
       }
       waitForIdle()
       var overBudgetPrepares = 0
@@ -205,14 +211,27 @@ class HazeEffectSurfaceDrawTest {
         assertThat(prepares).isEqualTo(overBudgetPrepares)
         // The reported capture keeps the component isolated, so the owner re-asks its budget.
         assertThat(owner.nativeCompositionChecks - checksBefore).isGreaterThanOrEqualTo(3)
+        assertThat(state.areas.single().captureConsumerCount).isEqualTo(1)
         configuresBefore = configures
         owner.canComposeNative = true
         owner.redraw()
       }
       waitForIdle()
-      runOnIdle {
+      val configuresBeforeSaveLayerFailure = runOnIdle {
         assertThat(prepares).isGreaterThan(overBudgetPrepares)
         assertThat(configures).isGreaterThan(configuresBefore)
+        owner.failNextSaveLayer = true
+        owner.redraw()
+        configures
+      }
+      waitForIdle()
+      runOnIdle {
+        assertThat(owner.failNextSaveLayer).isFalse()
+        assertThat(state.areas.single().captureConsumerCount).isEqualTo(1)
+        assertAll {
+          assertThat(configuresBefore - configuresBeforeRejection, "native configurations after budget rejection").isEqualTo(0)
+          assertThat(configures - configuresBeforeSaveLayerFailure, "native configurations after saveLayer failure").isEqualTo(0)
+        }
       }
     } finally {
       HazeFeatureFlags.isPlatformBackdropEnabled = previousFlag
@@ -2604,6 +2623,7 @@ class HazeEffectSurfaceDrawTest {
       if (isAttached) invalidateDraw()
     }
     var canComposeNative = true
+    var failNextSaveLayer = false
     var nativeCompositionChecks = 0
     var lastCompositionBounds: Rect? = null
     override fun canComposeNativeSurfaces(bounds: Rect): Boolean {
@@ -2614,7 +2634,21 @@ class HazeEffectSurfaceDrawTest {
     override fun ContentDrawScope.draw() {
       draws++
       beforeRecord()
-      drawHazeEffectSurfaces(this@SurfaceOwnerNode, { resolveSurfaces?.invoke() ?: surfaces.toList() }, children)
+      val canvas = drawContext.canvas
+      if (failNextSaveLayer) {
+        drawContext.canvas = object : Canvas by canvas {
+          override fun saveLayer(bounds: Rect, paint: Paint) {
+            failNextSaveLayer = false
+            drawContext.canvas = canvas
+            error("test isolation layer failure")
+          }
+        }
+      }
+      try {
+        drawHazeEffectSurfaces(this@SurfaceOwnerNode, { resolveSurfaces?.invoke() ?: surfaces.toList() }, children)
+      } finally {
+        drawContext.canvas = canvas
+      }
       afterRecord()
     }
   }
