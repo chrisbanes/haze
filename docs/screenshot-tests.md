@@ -48,6 +48,21 @@ SDK (35). Baseline paths always include the SDK explicitly.
 
 ## PR coverage
 
+### Layoutlib smoke tests
+
+Two Compose previews exercise Blur and Glass through Android Studio's Layoutlib renderer,
+including its software warm-up draw. They use the Haze modules from the current checkout.
+
+```sh
+./gradlew :internal:layoutlib-smoke:validateDebugScreenshotTest --no-scan
+```
+
+For an intentional visual change, re-record with
+`./gradlew :internal:layoutlib-smoke:updateDebugScreenshotTest --no-scan`, then review the
+PNGs under `internal/layoutlib-smoke/src/screenshotTestDebug/reference/` before committing.
+
+### Screenshot matrix
+
 ```sh
 ./gradlew :haze-screenshot-tests:verifyScreenshotMatrixPr --no-scan
 ```

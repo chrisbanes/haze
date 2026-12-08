@@ -124,6 +124,7 @@ include(
   ":internal:benchmark",
   ":internal:context-test",
   ":internal:dokka",
+  ":internal:layoutlib-smoke",
   ":internal:screenshot-test",
   ":sample:shared",
   ":sample:screenshot-tests",

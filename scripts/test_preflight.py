@@ -46,6 +46,12 @@ class PreflightPlanTest(unittest.TestCase):
             [":haze-screenshot-tests:spotlessCheck", ":haze-screenshot-tests:verifyScreenshotMatrixPr"],
         )
 
+    def test_layoutlib_smoke_runs_for_haze_sources_and_smoke_changes(self):
+        for module in ("haze", "haze-blur", "haze-glass", "internal/layoutlib-smoke"):
+            with self.subTest(module=module):
+                tasks, _, _ = self.plan(f"{module}/src/Foo.kt")
+                self.assertEqual(tasks.count(":internal:layoutlib-smoke:validateDebugScreenshotTest"), 1)
+
     def test_benchmark_change_does_not_cascade_through_baseline_profiles(self):
         tasks, _, _ = self.plan("internal/benchmark/src/main/kotlin/Foo.kt")
         self.assertEqual(tasks, [":internal:benchmark:check"])
