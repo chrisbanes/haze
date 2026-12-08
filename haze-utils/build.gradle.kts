@@ -33,6 +33,13 @@ kotlin {
       }
     }
 
+    commonTest {
+      dependencies {
+        implementation(kotlin("test"))
+        implementation(libs.assertk)
+      }
+    }
+
     androidMain {
       dependencies {
         implementation(libs.androidx.tracing)
@@ -41,16 +48,12 @@ kotlin {
 
     jvmTest {
       dependencies {
-        implementation(kotlin("test"))
-        implementation(libs.assertk)
         implementation(compose.desktop.currentOs)
       }
     }
 
     named("androidHostTest") {
       dependencies {
-        implementation(kotlin("test"))
-        implementation(libs.assertk)
         implementation(projects.internal.contextTest)
       }
     }
