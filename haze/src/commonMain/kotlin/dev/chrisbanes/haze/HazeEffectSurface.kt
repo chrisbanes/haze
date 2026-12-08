@@ -134,8 +134,8 @@ public fun ContentDrawScope.drawHazeEffectSurfaces(
     trace("HazeSurfaces.portable") {
       val drawable = current.filter { it.preparePortableDraw(this) }
       drawable.forEach { it.draw(this) }
+      drawable.forEach { it.completeDraw() }
     }
-    current.forEach { it.completeDraw() }
     drawLayer(children)
     return
   }

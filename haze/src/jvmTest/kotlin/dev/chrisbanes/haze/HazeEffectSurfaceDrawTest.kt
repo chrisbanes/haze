@@ -401,10 +401,11 @@ class HazeEffectSurfaceDrawTest {
   }
 
   @Test
-  fun relocatedPortableMember_emptyLayerAfterChildRecording_doesNotDraw() = runComposeUiTest {
+  fun relocatedPortableMember_emptyLayerAfterChildRecording_keepsDirtyBounds() = runComposeUiTest {
     val owner = SurfaceOwnerNode()
     val member = SurfaceFactory(owner)
     var empty = false
+    var dirtyAfterSkippedDraw: Bitmask? = null
     owner.resolveSurfaces = {
       if (empty) {
         empty = false
@@ -412,6 +413,11 @@ class HazeEffectSurfaceDrawTest {
         member.scope.invalidateLayerBounds()
       }
       listOf(member.surface)
+    }
+    owner.afterRecord = {
+      if (member.layerBounds == Rect.Zero && dirtyAfterSkippedDraw == null) {
+        dirtyAfterSkippedDraw = member.surface.node.dirtyTracker
+      }
     }
     setContent {
       Box(Modifier.size(80.dp).then(OwnerElement(owner))) {
@@ -429,6 +435,7 @@ class HazeEffectSurfaceDrawTest {
     runOnIdle {
       assertThat(member.draws).isEqualTo(0)
       assertThat(member.prepares).isEqualTo(0)
+      assertThat(checkNotNull(dirtyAfterSkippedDraw).any(DirtyFields.VisualEffectLayerBounds)).isTrue()
     }
   }
 

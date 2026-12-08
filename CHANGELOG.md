@@ -23,6 +23,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Android blur survives the software warm-up draw in Compose Preview Screenshot Testing
   ([#2010](https://github.com/chrisbanes/haze/issues/2010)).
+- Haze defers source capture requests when a native backdrop falls back, skips deferred redraws
+  after detachment, and preserves pending redraw state for portable surfaces that could not draw
+  ([#2020](https://github.com/chrisbanes/haze/issues/2020)).
 
 ## 2.2.0 <small>2026-12-02</small> { id="2.2.0" }
 
