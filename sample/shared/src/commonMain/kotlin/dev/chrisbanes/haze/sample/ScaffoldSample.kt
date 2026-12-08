@@ -48,7 +48,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.computedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
@@ -107,7 +107,7 @@ fun ScaffoldSample(
   }
   val gridState = rememberLazyGridState()
   val showNavigationBar by remember(gridState) {
-    derivedStateOf { gridState.firstVisibleItemIndex == 0 }
+    computedStateOf { gridState.firstVisibleItemIndex == 0 }
   }
   // The benchmark reads a changing value while resolving to the same Style on every frame.
   val styleChurnPhase = if (mode == ScaffoldSampleMode.StyleChurn) {
