@@ -87,21 +87,7 @@ class BlurDelegateCanvasSwitchAndroidHostTest {
       context.prepare(effect, configuration, hardware = true)
       val hardwareDelegate = effect.delegate
 
-      context.prepare(effect, configuration, hardware = false)
-      // Robolectric selects a scrim. Supply retained output as RenderScript would on a device.
-      val softwareDelegate = object : BlurVisualEffect.Delegate {
-        private var hasOutput = false
-
-        override fun DrawScope.draw(context: HazeEffectRuntimeDrawScope) {
-          hasOutput = true
-        }
-
-        override fun canDrawRetainedOutput() = hasOutput
-      }
-      effect.delegate = softwareDelegate
-      val bitmap = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888)
-      context.draw(effect, configuration, Canvas(android.graphics.Canvas(bitmap)))
-      assertThat(softwareDelegate.canDrawRetainedOutput()).isTrue()
+      context.drawRetainedSoftwareOutput(effect, configuration)
       assertThat(hardwareDelegate.canDrawRetainedOutput()).isFalse()
 
       // The node asks before it prepares the next hardware draw.
@@ -109,6 +95,49 @@ class BlurDelegateCanvasSwitchAndroidHostTest {
       assertThat(effect.canDrawRetainedOutput()).isFalse()
       context.prepare(effect, configuration, hardware = true)
       assertThat(effect.delegate).isSameInstanceAs(hardwareDelegate)
+    } finally {
+      effect.detach()
+    }
+  }
+
+  @Test
+  @Config(sdk = [30, 35])
+  fun sourceGap_softwareOnlyDrawReportsRetainedOutput() {
+    val scope = HostLifecycleScope(ApplicationProvider.getApplicationContext())
+    val effect = BlurVisualEffect()
+    val configuration = BlurConfiguration(HazeBlurStyle, HazePerformanceMode.Quality)
+    val context = CanvasSwitchContext()
+    effect.attach(scope)
+    effect.update(scope, configuration, HazeSampling.FullResolution)
+    try {
+      context.drawRetainedSoftwareOutput(effect, configuration)
+
+      assertThat(effect.shouldDrawRetainedOutput()).isTrue()
+      assertThat(effect.canDrawRetainedOutput()).isTrue()
+    } finally {
+      effect.detach()
+    }
+  }
+
+  @Test
+  @Config(sdk = [35])
+  fun sourceGap_softwareDrawAfterReattachReportsRetainedOutput() {
+    val scope = HostLifecycleScope(ApplicationProvider.getApplicationContext())
+    val effect = BlurVisualEffect()
+    val configuration = BlurConfiguration(HazeBlurStyle, HazePerformanceMode.Quality)
+    val context = CanvasSwitchContext()
+    effect.attach(scope)
+    effect.update(scope, configuration, HazeSampling.FullResolution)
+    context.draw(effect, configuration, canvas(hardware = true))
+    effect.detach()
+
+    effect.attach(scope)
+    effect.update(scope, configuration, HazeSampling.FullResolution)
+    try {
+      context.drawRetainedSoftwareOutput(effect, configuration)
+
+      assertThat(effect.shouldDrawRetainedOutput()).isTrue()
+      assertThat(effect.canDrawRetainedOutput()).isTrue()
     } finally {
       effect.detach()
     }
@@ -190,12 +219,26 @@ private class CanvasSwitchContext(
   override val coroutineScope: CoroutineScope = CoroutineScope(EmptyCoroutineContext)
 
   fun prepare(effect: BlurVisualEffect, configuration: BlurConfiguration, hardware: Boolean) {
-    val canvas = object : android.graphics.Canvas(Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888)) {
-      override fun isHardwareAccelerated() = hardware
-    }
-    drawScope.draw(Density(1f), LayoutDirection.Ltr, Canvas(canvas), modifierSize) {
+    drawScope.draw(Density(1f), LayoutDirection.Ltr, canvas(hardware), modifierSize) {
       with(effect) { this@CanvasSwitchContext.prepareDraw(configuration) }
     }
+  }
+
+  fun drawRetainedSoftwareOutput(effect: BlurVisualEffect, configuration: BlurConfiguration) {
+    prepare(effect, configuration, hardware = false)
+    // Robolectric selects a scrim. Supply retained output as RenderScript would on a device.
+    val softwareDelegate = object : BlurVisualEffect.Delegate {
+      private var hasOutput = false
+
+      override fun DrawScope.draw(context: HazeEffectRuntimeDrawScope) {
+        hasOutput = true
+      }
+
+      override fun canDrawRetainedOutput() = hasOutput
+    }
+    effect.delegate = softwareDelegate
+    draw(effect, configuration, canvas(hardware = false))
+    assertThat(softwareDelegate.canDrawRetainedOutput()).isTrue()
   }
 
   fun draw(effect: BlurVisualEffect, configuration: BlurConfiguration, canvas: Canvas) {
@@ -222,3 +265,9 @@ private class CanvasSwitchContext(
   override fun drawInput() = Unit
   override fun DrawScope.drawInput() = drawRect(Color.Blue)
 }
+
+private fun canvas(hardware: Boolean): Canvas = Canvas(
+  object : android.graphics.Canvas(Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888)) {
+    override fun isHardwareAccelerated() = hardware
+  },
+)

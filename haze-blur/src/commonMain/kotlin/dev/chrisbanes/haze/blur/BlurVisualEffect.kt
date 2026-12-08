@@ -52,6 +52,7 @@ internal class BlurVisualEffect(
 
   // Android can draw a software frame between hardware frames without releasing the primary delegate.
   internal var usesSoftwareDrawDelegate: Boolean = false
+  internal var hasSelectedHardwareCanvas: Boolean = false
   private var needsLayerBoundsInvalidation: Boolean = false
   internal val renderEffectCache =
     LruCache<RenderEffectCacheKey, PlatformRenderEffect>(maxSize = 50)
@@ -107,6 +108,7 @@ internal class BlurVisualEffect(
     if (isAttached) {
       primaryDelegate.detach()
       clearSoftwareDrawDelegate()
+      hasSelectedHardwareCanvas = false
       isAttached = false
       needsDelegateSelection = true
       clearRenderEffectCache()
@@ -196,10 +198,14 @@ internal class BlurVisualEffect(
     clearRenderEffectCache()
   }
 
-  // Retained-output queries can run before the next draw's canvas is known.
-  override fun canDrawRetainedOutput(): Boolean = primaryDelegate.canDrawRetainedOutput()
+  // Retained-output queries can run before the next draw's canvas is known. Once we have
+  // used hardware, software output cannot stand in for the primary delegate's output.
+  private val retainedOutputDelegate: Delegate
+    get() = if (hasSelectedHardwareCanvas) primaryDelegate else softwareDrawDelegate ?: primaryDelegate
 
-  override fun shouldDrawRetainedOutput(): Boolean = primaryDelegate.shouldDrawRetainedOutput()
+  override fun canDrawRetainedOutput(): Boolean = retainedOutputDelegate.canDrawRetainedOutput()
+
+  override fun shouldDrawRetainedOutput(): Boolean = retainedOutputDelegate.shouldDrawRetainedOutput()
 
   override fun clearRetainedOutput() {
     primaryDelegate.clearRetainedOutput()
