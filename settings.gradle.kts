@@ -37,7 +37,9 @@ dependencyResolutionManagement {
     // Compose Multiplatform pre-releases
     // maven("https://maven.pkg.jetbrains.space/public/p/compose/dev")
 
-    mavenLocal()
+    if (gradleBooleanProperty("haze.useMavenLocal")) {
+      mavenLocal()
+    }
   }
 }
 
