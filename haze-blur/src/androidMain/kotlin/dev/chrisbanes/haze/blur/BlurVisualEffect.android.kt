@@ -13,10 +13,7 @@ internal actual fun BlurVisualEffect.updateDelegate(
   drawScope: DrawScope,
 ): BlurVisualEffect.Delegate {
   val isHardwareAccelerated = drawScope.drawContext.canvas.nativeCanvas.isHardwareAccelerated
-  val supportsRenderEffect = canUseRenderEffect(
-    sdkInt = Build.VERSION.SDK_INT,
-    isHardwareAccelerated = true,
-  )
+  val supportsRenderEffect = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
   val blurEnabled = blurEnabled
   val useSoftwareDrawDelegate = blurEnabled && supportsRenderEffect && !isHardwareAccelerated
   if (!needsDelegateSelection && usesSoftwareDrawDelegate == useSoftwareDrawDelegate) return delegate

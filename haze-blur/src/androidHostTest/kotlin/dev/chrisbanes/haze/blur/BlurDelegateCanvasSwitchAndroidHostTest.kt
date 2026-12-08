@@ -7,6 +7,7 @@ package dev.chrisbanes.haze.blur
 
 import android.graphics.Bitmap
 import android.graphics.RenderNode
+import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocal
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -18,7 +19,8 @@ import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalGraphicsContext
-import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.v2.runAndroidComposeUiTest
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.test.core.app.ApplicationProvider
@@ -36,7 +38,6 @@ import dev.chrisbanes.haze.PlatformContext
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.test.Test
 import kotlinx.coroutines.CoroutineScope
-import org.junit.Rule
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
@@ -45,9 +46,6 @@ import org.robolectric.annotation.GraphicsMode
 /** The same attached node chooses a compatible delegate for each canvas. */
 @RunWith(RobolectricTestRunner::class)
 class BlurDelegateCanvasSwitchAndroidHostTest {
-  @get:Rule
-  val compose = createComposeRule()
-
   @Test
   @Config(sdk = [35])
   fun canvasSwitch_hardwareSoftwareHardware_reselectsAndReusesDelegate() {
@@ -78,55 +76,57 @@ class BlurDelegateCanvasSwitchAndroidHostTest {
   @Test
   @Config(sdk = [35])
   @GraphicsMode(GraphicsMode.Mode.NATIVE)
-  fun canvasSwitch_alternatingDrawsKeepHardwareDelegateAndItsLayer() {
-    lateinit var graphicsContext: GraphicsContext
-    compose.setContent { graphicsContext = LocalGraphicsContext.current }
-    compose.runOnIdle {
-      val scope = HostLifecycleScope(ApplicationProvider.getApplicationContext())
-      val configuration = BlurConfiguration(
-        HazeBlurStyle { fallbackColorEffect(HazeColorEffect.tint(Color.Red)) },
-        HazePerformanceMode.Quality,
-      )
-      val context = CanvasSwitchContext(graphicsContext = graphicsContext)
-      val effect = BlurVisualEffect()
-      effect.attach(scope)
-      effect.update(scope, configuration, HazeSampling.FullResolution)
-      try {
-        val recording = RenderNode("Blur canvas switch")
-        fun drawHardware() {
-          val previousDraws = context.drawableInputChecks
-          val canvas = recording.beginRecording(64, 64)
-          try {
-            context.draw(effect, configuration, Canvas(canvas))
-          } finally {
-            recording.endRecording()
+  @OptIn(ExperimentalTestApi::class)
+  fun canvasSwitch_alternatingDrawsKeepHardwareDelegateAndItsLayer() =
+    runAndroidComposeUiTest<ComponentActivity> {
+      lateinit var graphicsContext: GraphicsContext
+      setContent { graphicsContext = LocalGraphicsContext.current }
+      runOnIdle {
+        val scope = HostLifecycleScope(ApplicationProvider.getApplicationContext())
+        val configuration = BlurConfiguration(
+          HazeBlurStyle { fallbackColorEffect(HazeColorEffect.tint(Color.Red)) },
+          HazePerformanceMode.Quality,
+        )
+        val context = CanvasSwitchContext(graphicsContext = graphicsContext)
+        val effect = BlurVisualEffect()
+        effect.attach(scope)
+        effect.update(scope, configuration, HazeSampling.FullResolution)
+        try {
+          val recording = RenderNode("Blur canvas switch")
+          fun drawHardware() {
+            val previousDraws = context.drawableInputChecks
+            val canvas = recording.beginRecording(64, 64)
+            try {
+              context.draw(effect, configuration, Canvas(canvas))
+            } finally {
+              recording.endRecording()
+            }
+            assertThat(context.drawableInputChecks).isEqualTo(previousDraws + 1)
           }
-          assertThat(context.drawableInputChecks).isEqualTo(previousDraws + 1)
-        }
-
-        drawHardware()
-        val hardwareDelegate = effect.delegate as RenderEffectBlurVisualEffectDelegate
-        val hardwareLayer = checkNotNull(hardwareDelegate.scaledContentLayer)
-        assertThat(hardwareLayer.renderEffect).isNotNull()
-        repeat(3) {
-          val software = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888)
-          context.draw(effect, configuration, Canvas(android.graphics.Canvas(software)))
-          assertThat(effect.delegate).isInstanceOf<ScrimBlurVisualEffectDelegate>()
-          assertThat(software.getPixel(32, 32)).isEqualTo(Color.Red.toArgb())
-          assertThat(hardwareDelegate.scaledContentLayer).isSameInstanceAs(hardwareLayer)
-          assertThat(hardwareLayer.isReleased, "the software draw released the hardware layer").isFalse()
 
           drawHardware()
-          assertThat(effect.delegate).isSameInstanceAs(hardwareDelegate)
-          assertThat(hardwareDelegate.scaledContentLayer).isSameInstanceAs(hardwareLayer)
+          val hardwareDelegate = effect.delegate as RenderEffectBlurVisualEffectDelegate
+          val hardwareLayer = checkNotNull(hardwareDelegate.scaledContentLayer)
           assertThat(hardwareLayer.renderEffect).isNotNull()
+          repeat(3) {
+            val software = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888)
+            context.draw(effect, configuration, Canvas(android.graphics.Canvas(software)))
+            assertThat(effect.delegate).isInstanceOf<ScrimBlurVisualEffectDelegate>()
+            assertThat(software.getPixel(32, 32)).isEqualTo(Color.Red.toArgb())
+            assertThat(hardwareDelegate.scaledContentLayer).isSameInstanceAs(hardwareLayer)
+            assertThat(hardwareLayer.isReleased, "the software draw released the hardware layer").isFalse()
+
+            drawHardware()
+            assertThat(effect.delegate).isSameInstanceAs(hardwareDelegate)
+            assertThat(hardwareDelegate.scaledContentLayer).isSameInstanceAs(hardwareLayer)
+            assertThat(hardwareLayer.renderEffect).isNotNull()
+          }
+          recording.discardDisplayList()
+        } finally {
+          effect.detach()
         }
-        recording.discardDisplayList()
-      } finally {
-        effect.detach()
       }
     }
-  }
 }
 
 private class CanvasSwitchContext(
