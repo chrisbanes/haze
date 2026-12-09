@@ -8,6 +8,7 @@ internal enum class HazeBackdropBackendSelection {
   Native,
   FallbackUnavailable,
   FallbackFailed,
+  FallbackSurfaceBudget,
 }
 
 internal class HazeBackdropBackendState {
@@ -16,7 +17,11 @@ internal class HazeBackdropBackendState {
 
   val usesFallback: Boolean
     get() = selection == HazeBackdropBackendSelection.FallbackUnavailable ||
-      selection == HazeBackdropBackendSelection.FallbackFailed
+      selection == HazeBackdropBackendSelection.FallbackFailed ||
+      selection == HazeBackdropBackendSelection.FallbackSurfaceBudget
+
+  val canRecoverSurfaceBudget: Boolean
+    get() = selection == HazeBackdropBackendSelection.FallbackSurfaceBudget
 
   fun attach(platformBackdropEnabled: Boolean) {
     selection = if (platformBackdropEnabled) {
@@ -39,6 +44,18 @@ internal class HazeBackdropBackendState {
   fun fail() {
     if (!usesFallback) {
       selection = HazeBackdropBackendSelection.FallbackFailed
+    }
+  }
+
+  fun allowSurfaceBudgetRecovery() {
+    if (selection == HazeBackdropBackendSelection.FallbackUnavailable) {
+      selection = HazeBackdropBackendSelection.FallbackSurfaceBudget
+    }
+  }
+
+  fun discardSurfaceBudgetRecovery() {
+    if (canRecoverSurfaceBudget) {
+      selection = HazeBackdropBackendSelection.FallbackUnavailable
     }
   }
 

@@ -56,7 +56,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.yield
 
 internal class HazeEffectNode(
-  private val createBackdropRenderer: () -> HazeBackdropRenderer? = ::createHazeBackdropRenderer,
+  createBackdropRenderer: () -> HazeBackdropRenderer? = ::createHazeBackdropRenderer,
 ) :
   DelegatingNode(),
   CompositionLocalConsumerModifierNode,
@@ -83,7 +83,7 @@ internal class HazeEffectNode(
         dirtyTracker += DirtyFields.Areas
         field = value
         surfaceInputsChanged = true
-        reconcileSourceDemand()
+        backdrop.reconcileSourceDemand()
       }
     }
 
@@ -97,12 +97,7 @@ internal class HazeEffectNode(
         surfaceInputsChanged = true
         hasSurfaceNativeCapture = false
         if (previousInput is HazeInput.Backdrop && value !is HazeInput.Backdrop) {
-          releaseBackdropRenderer()
-          if (surfaceBudgetFallback) {
-            // A budget rejection is not a native failure: restore the attach-time selection.
-            surfaceBudgetFallback = false
-            backdropBackendState.attach(backdropEnabledAtAttach)
-          }
+          backdrop.leaveBackdropInput()
         }
         // The content layer is only drawn for Content; free it now rather than at detach.
         if (isAttached && previousInput === HazeInput.Content) {
@@ -112,18 +107,13 @@ internal class HazeEffectNode(
       }
     }
 
-  private val backdropBackendState = HazeBackdropBackendState()
+  private val backdrop = HazeBackdropController(this, createBackdropRenderer)
   private val configuredSurfaces = mutableSetOf<HazeConfiguredSurfaceDraw>()
-  private var backdropEnabledAtAttach = false
-  private var backdropRenderer: HazeBackdropRenderer? = null
-  private val captureConsumer = Any()
-  private var captureDemandAreas: List<HazeArea> = emptyList()
-  private var captureDemandDeferred = false
   private var preDrawListenerAreas: List<HazeArea> = emptyList()
 
-  private fun resolvedSourcesInput(): HazeInput.Sources? = when (val input = explicitInput) {
+  internal fun resolvedSourcesInput(): HazeInput.Sources? = when (val input = explicitInput) {
     is HazeInput.Sources -> input
-    is HazeInput.Backdrop -> if (backdropBackendState.usesFallback) {
+    is HazeInput.Backdrop -> if (backdrop.usesFallback) {
       input.fallback
     } else {
       null
@@ -145,7 +135,7 @@ internal class HazeEffectNode(
     retainOutputWhenSourceUnavailable = current?.retention?.keepsLastFrame() ?: true
     state = current?.state
     dirtyTracker += DirtyFields.Areas
-    if (!captureDemandDeferred) syncCaptureDemand()
+    if (!backdrop.captureDemandDeferred) backdrop.syncCaptureDemand()
   }
 
   private var needsPreDrawInvalidation = false
@@ -155,8 +145,6 @@ internal class HazeEffectNode(
   private var needsNextFrameLayerBounds = false
   private var layerBoundsRefreshPending = false
   private var needsContentInvalidation = false
-  private val sourceDemandKey = Any()
-  private var sourceDemandState: HazeState? = null
   private var hasRenderedTypedSourceOutput = false
   private var lastInputSnapshot: HazeEffectInputSnapshotImpl? = null
   internal var inputCaptureGeneration = 0L
@@ -165,7 +153,6 @@ internal class HazeEffectNode(
   private var lastKnownCoordinates: LayoutCoordinates? = null
   internal val surface = HazeEffectSurface(this)
   private var preparedSurfaceBackdrop: HazeEffectBackdrop? = null
-  private var surfaceBudgetFallback = false
 
   // Whether the last native preparation produced a capture, so a member over the composition budget
   // can report its capture without preparing again.
@@ -333,7 +320,7 @@ internal class HazeEffectNode(
         dirtyTracker += DirtyFields.Areas
         field = value
         surfaceInputsChanged = true
-        if (!captureDemandDeferred) syncCaptureDemand()
+        if (!backdrop.captureDemandDeferred) backdrop.syncCaptureDemand()
       }
     }
 
@@ -349,45 +336,6 @@ internal class HazeEffectNode(
       if (area !in preDrawListenerAreas) area.preDrawListeners += areaPreDrawListener
     }
     preDrawListenerAreas = desiredAreas
-  }
-
-  private fun syncCaptureDemand() {
-    val desiredAreas = desiredCaptureDemandAreas()
-    if (captureDemandAreas === desiredAreas) return
-    for (area in captureDemandAreas) {
-      if (area !in desiredAreas) area.removeCaptureConsumer(captureConsumer)
-    }
-    for (area in desiredAreas) {
-      if (area !in captureDemandAreas) area.addCaptureConsumer(captureConsumer)
-    }
-    captureDemandAreas = desiredAreas
-  }
-
-  private fun desiredCaptureDemandAreas(): List<HazeArea> =
-    if (resolvedSourcesInput() != null) _areas else emptyList()
-
-  private inline fun withDeferredCaptureDemand(block: () -> Unit) {
-    if (captureDemandDeferred) {
-      block()
-      return
-    }
-    // Keep input and geometry current for this frame while deferring the snapshot writes.
-    captureDemandDeferred = true
-    try {
-      block()
-    } finally {
-      captureDemandDeferred = false
-    }
-    if (!isAttached) return
-    val demandState = resolvedSourcesInput()?.state
-    if (sourceDemandState === demandState && captureDemandAreas === desiredCaptureDemandAreas()) return
-    coroutineScope.launch {
-      yield()
-      if (!isAttached) return@launch
-      // An input change can leave demand registered for the previous source.
-      reconcileSourceDemand()
-      syncCaptureDemand()
-    }
   }
 
   private val lazyContentDrawArea = lazy { HazeArea() }
@@ -538,8 +486,7 @@ internal class HazeEffectNode(
     // The trim-memory callback is bound below, once the renderer is attached.
     lifecycle = currentValueOf(LocalLifecycleOwner).lifecycle
     val previousSources = resolvedSourcesInput()
-    backdropEnabledAtAttach = HazeFeatureFlags.isPlatformBackdropEnabled
-    backdropBackendState.attach(backdropEnabledAtAttach)
+    backdrop.attach(HazeFeatureFlags.isPlatformBackdropEnabled)
     refreshResolvedSourcesInput(previousSources)
     val typedRenderer = typedEffectRenderer ?: createTypedRenderer?.invoke()?.also {
       typedEffectRenderer = it
@@ -550,7 +497,7 @@ internal class HazeEffectNode(
     updateTypedRenderer()
     rebindTrimMemoryCallback()
     update()
-    reconcileSourceDemand()
+    backdrop.reconcileSourceDemand()
 
     // Reactivation with an unchanged layout is not placed again (#1473); a first attach is unmeasured.
     val coordinates = requireLayoutCoordinates()
@@ -565,7 +512,7 @@ internal class HazeEffectNode(
     coordinatesConfirmed = false
     configuredSurfaces.toList().forEach { it.onAnchorDetach() }
     surface.release()
-    unregisterSourceDemand()
+    backdrop.unregisterSourceDemand()
     stopSourceSelectionSnapshotObserver()
     trimMemoryCallbackDisposable?.dispose()
     trimMemoryCallbackDisposable = null
@@ -574,7 +521,7 @@ internal class HazeEffectNode(
     resetPendingInvalidations()
     _areas = emptyList()
     // A draw may already have cleared the selection with the demand removal still pending.
-    syncCaptureDemand()
+    backdrop.syncCaptureDemand()
     syncPreDrawListeners()
     areaTransforms.clear()
     lastSeenStateAreas = emptyList()
@@ -596,28 +543,10 @@ internal class HazeEffectNode(
     visibleLayerBounds = Rect.Zero
     screenToEffectTransform = null
     lastInputSnapshot = null
-    releaseBackdropRenderer()
-    backdropBackendState.reset()
-    surfaceBudgetFallback = false
+    backdrop.detach()
     hasSurfaceNativeCapture = false
     disposeTypedRenderer()
     typedEffectRenderer = null
-  }
-
-  private fun reconcileSourceDemand() {
-    if (captureDemandDeferred) return
-    val demandState = resolvedSourcesInput()?.state
-    if (!isAttached) return
-    if (sourceDemandState !== demandState) {
-      sourceDemandState?.removeSourceDemand(sourceDemandKey)
-      demandState?.addSourceDemand(sourceDemandKey)
-      sourceDemandState = demandState
-    }
-  }
-
-  private fun unregisterSourceDemand() {
-    sourceDemandState?.removeSourceDemand(sourceDemandKey)
-    sourceDemandState = null
   }
 
   override fun onObservedReadsChanged() {
@@ -636,7 +565,7 @@ internal class HazeEffectNode(
       observeReads(::updateConfiguration)
       notifySurfaceIfGeometryChanged()
     } else {
-      withDeferredCaptureDemand { observeReads(::updateConfiguration) }
+      backdrop.withDeferredCaptureDemand { observeReads(::updateConfiguration) }
       if (surfaceInputsChanged) {
         // Input identity affects grouping even when draw-time geometry notification is deferred.
         surfaceInputsChanged = false
@@ -930,30 +859,28 @@ internal class HazeEffectNode(
 
   @OptIn(InternalHazeApi::class)
   private fun ContentDrawScope.drawBackdropEffect(shouldPrepareDraw: Boolean) {
-    if (!shouldPrepareDraw || backdropBackendState.usesFallback) {
+    if (!shouldPrepareDraw || backdrop.usesFallback) {
       withVisualEffectTransform { drawContentSafely() }
       return
     }
 
     val capability = typedEffectRenderer as? HazeEffectRendererBackdrop<Any?>
     if (capability == null) {
-      activateBackdropFallback(failed = false)
+      backdrop.activateFallback(failed = false)
       withVisualEffectTransform { drawContentSafely() }
       return
     }
 
-    val renderer = backdropRenderer ?: try {
-      createBackdropRenderer()?.also {
-        backdropRenderer = it
-      }
+    val renderer = try {
+      backdrop.rendererForDraw()
     } catch (exception: Exception) {
       HazeLogger.d(TAG, exception) { "Backdrop renderer creation failed" }
-      activateBackdropFallback(failed = true)
+      backdrop.activateFallback(failed = true)
       null
     }
     if (renderer == null) {
-      if (!backdropBackendState.usesFallback) {
-        activateBackdropFallback(failed = false)
+      if (!backdrop.usesFallback) {
+        backdrop.activateFallback(failed = false)
       }
       withVisualEffectTransform { drawContentSafely() }
       return
@@ -962,45 +889,37 @@ internal class HazeEffectNode(
       renderer.isSupported(drawContext.canvas)
     } catch (exception: Exception) {
       HazeLogger.d(TAG, exception) { "Backdrop renderer support check failed" }
-      activateBackdropFallback(failed = true)
+      backdrop.activateFallback(failed = true)
       false
     }
     if (!supported) {
-      if (!backdropBackendState.usesFallback) {
-        activateBackdropFallback(failed = false)
+      if (!backdrop.usesFallback) {
+        backdrop.activateFallback(failed = false)
       }
       withVisualEffectTransform { drawContentSafely() }
       return
     }
 
     val scope = effectDrawScope()
-    val backdrop = try {
+    val effect = try {
       preparedSurfaceBackdrop ?: if (surfaceBackdropPrepared) null else with(capability) { scope.backdropEffect(typedEffectStyle) }
     } catch (exception: Exception) {
       HazeLogger.d(TAG, exception) { "Backdrop effect preparation failed" }
-      activateBackdropFallback(failed = true)
+      backdrop.activateFallback(failed = true)
       withVisualEffectTransform { drawContentSafely() }
       return
     }
-    if (backdrop == null) {
-      // A renderer can decline single frames, such as Glass beyond its layer budget or a disabled
-      // Blur pass. Only an undecided node with a source fallback switches to it; any other node
-      // draws its content for this frame and retries native rendering on the next.
-      if (
-        backdropBackendState.selection == HazeBackdropBackendSelection.Undecided &&
-        (explicitInput as? HazeInput.Backdrop)?.fallback != null
-      ) {
-        activateBackdropFallback(failed = false)
-      }
+    if (effect == null) {
+      backdrop.onDeclinedEffect()
       withVisualEffectTransform { drawContentSafely() }
       return
     }
 
-    backdropBackendState.resolve(nativeAvailable = true)
+    backdrop.selectNative()
     var backdropDrawn = false
     withVisualEffectTransform {
       try {
-        withVisualEffectTransform(transform = backdrop.materialTransform) {
+        withVisualEffectTransform(transform = effect.materialTransform) {
           val bounds = Rect(
             offset = Offset.Zero - layerOffset,
             size = layerSize,
@@ -1011,8 +930,8 @@ internal class HazeEffectNode(
             renderer.configure(
               bounds = bounds,
               clip = clip,
-              effect = backdrop.getPlatformEffect(),
-              alpha = backdrop.alpha,
+              effect = effect.getPlatformEffect(),
+              alpha = effect.alpha,
             ) && renderer.draw(drawContext.canvas)
           }
         }
@@ -1021,7 +940,7 @@ internal class HazeEffectNode(
       }
       if (!backdropDrawn) {
         if (layerSize.width > 0f && layerSize.height > 0f) {
-          activateBackdropFallback(failed = true)
+          backdrop.activateFallback(failed = true)
         } else {
           HazeLogger.d(TAG) { "Backdrop layer is empty; retrying native rendering next frame" }
         }
@@ -1033,35 +952,12 @@ internal class HazeEffectNode(
     }
   }
 
-  private fun activateBackdropFallback(failed: Boolean) {
-    val input = explicitInput
-    val previousSources = resolvedSourcesInput()
-    if (failed) {
-      backdropBackendState.fail()
-    } else {
-      backdropBackendState.resolve(nativeAvailable = false)
+  internal fun refreshBackdropFallbackSources(previousSources: HazeInput.Sources?) {
+    refreshResolvedSourcesInput(previousSources)
+    if (resolvedSourcesInput() != null) {
+      invalidateVisualEffectLayerBounds()
+      update()
     }
-    HazeLogger.d(TAG) {
-      "Backdrop selected ${backdropBackendState.selection}; " +
-        if (resolvedSourcesInput() == null) "drawing content unchanged" else "using source fallback"
-    }
-    releaseBackdropRenderer()
-    coroutineScope.launch {
-      yield()
-      if (!isAttached || explicitInput !== input || !backdropBackendState.usesFallback) return@launch
-      // Source and capture demand are snapshot state and must be updated outside the draw pass.
-      refreshResolvedSourcesInput(previousSources)
-      if (resolvedSourcesInput() != null) {
-        invalidateVisualEffectLayerBounds()
-        update()
-      }
-    }
-  }
-
-  private fun releaseBackdropRenderer() {
-    runCatching { backdropRenderer?.release() }
-      .onFailure { HazeLogger.d(TAG, it) { "Failed to release backdrop renderer" } }
-    backdropRenderer = null
   }
 
   @OptIn(InternalHazeApi::class)
@@ -1674,7 +1570,7 @@ internal class HazeEffectNode(
   internal fun hasDrawableSourceLayers(): Boolean = areas.any { it.drawableContentLayer != null }
 
   internal fun hasDrawableInput(): Boolean =
-    (explicitInput is HazeInput.Backdrop && !backdropBackendState.usesFallback) ||
+    (explicitInput is HazeInput.Backdrop && !backdrop.usesFallback) ||
       hasDrawableSourceLayers()
 
   internal fun inputSnapshot(): HazeEffectInputSnapshot? {
@@ -1724,7 +1620,7 @@ internal class HazeEffectNode(
     surfaceDrawTransform = null
     onPostDraw()
   }
-  internal fun surfaceNativeEligible(): Boolean = !backdropBackendState.usesFallback || surfaceBudgetFallback
+  internal fun surfaceNativeEligible(): Boolean = !backdrop.usesFallback || backdrop.canRecoverSurfaceBudget
 
   /** Null means no drawable geometry (unlike an empty resolved selection). */
   internal fun surfaceInputEntries(owner: LayoutCoordinates?): List<HazeSurfaceInputEntry>? {
@@ -1795,28 +1691,28 @@ internal class HazeEffectNode(
     var material = layer
     // A temporary composition-budget rejection can recover without detaching the member.
     // Real native setup/draw failures keep the existing attachment-sticky fallback policy.
-    var native = explicitInput is HazeInput.Backdrop && (!backdropBackendState.usesFallback || surfaceBudgetFallback)
+    var native = explicitInput is HazeInput.Backdrop && surfaceNativeEligible()
     if (native) {
       try {
-        val renderer = backdropRenderer ?: createBackdropRenderer()?.also { backdropRenderer = it }
+        val renderer = backdrop.rendererForDraw()
         if (renderer?.isSupported(scope.drawContext.canvas) != true || typedEffectRenderer !is HazeEffectRendererBackdrop<*>) {
-          surfaceBudgetFallback = false
+          backdrop.discardSurfaceBudgetRecovery()
           hasSurfaceNativeCapture = false
-          activateBackdropFallback(failed = false)
+          backdrop.activateFallback(failed = false)
           native = false
         }
       } catch (exception: Exception) {
-        surfaceBudgetFallback = false
+        backdrop.discardSurfaceBudgetRecovery()
         hasSurfaceNativeCapture = false
         HazeLogger.d(TAG, exception) { "Relocated backdrop support check failed" }
-        activateBackdropFallback(failed = true)
+        backdrop.activateFallback(failed = true)
         native = false
       }
     }
     // A temporarily rejected member keeps drawing its portable fallback until the owner restores
     // native, so it measures its capture with the material's current transform instead of preparing
     // the effect again.
-    val awaitingNative = native && surfaceBudgetFallback && hasSurfaceNativeCapture
+    val awaitingNative = native && backdrop.canRecoverSurfaceBudget && hasSurfaceNativeCapture
     if (native && !awaitingNative) {
       surfaceBackdropPrepared = true
       preparedSurfaceBackdrop = try {
@@ -1825,9 +1721,9 @@ internal class HazeEffectNode(
           capability?.let { with(it) { HazeEffectDrawScopeImpl(this@withSurfaceScope, this@HazeEffectNode, typedEffectSampling).backdropEffect(typedEffectStyle) } }
         }
       } catch (exception: Exception) {
-        surfaceBudgetFallback = false
+        backdrop.discardSurfaceBudgetRecovery()
         HazeLogger.d(TAG, exception) { "Relocated backdrop preparation failed" }
-        activateBackdropFallback(failed = true)
+        backdrop.activateFallback(failed = true)
         native = false
         null
       }
@@ -1864,27 +1760,17 @@ internal class HazeEffectNode(
 
   internal fun usePortableSurfaceInput(failed: Boolean = false, temporary: Boolean = true) {
     if (explicitInput is HazeInput.Backdrop) {
-      // A group may include already failed/unavailable neighbours. Budget rejection cannot make
-      // their attachment-sticky fallback recoverable. A member already in sticky fallback is left
-      // untouched: re-activating it would refresh sources and invalidate the owner every pass.
-      val recoverable = temporary && !failed && (surfaceBudgetFallback || !backdropBackendState.usesFallback)
-      if (!backdropBackendState.usesFallback || (failed && surfaceBudgetFallback)) {
-        activateBackdropFallback(failed = failed)
-      }
-      surfaceBudgetFallback = recoverable
-      if (!recoverable) hasSurfaceNativeCapture = false
+      if (!backdrop.usePortableSurfaceInput(failed, temporary)) hasSurfaceNativeCapture = false
     }
     preparedSurfaceBackdrop = null
     surfaceBackdropPrepared = false
   }
 
   internal fun restoreSurfaceInput() {
-    if (!isAttached || explicitInput !is HazeInput.Backdrop || !surfaceBudgetFallback) return
-    surfaceBudgetFallback = false
+    if (!isAttached || explicitInput !is HazeInput.Backdrop || !backdrop.canRecoverSurfaceBudget) return
     val previousSources = resolvedSourcesInput()
-    releaseBackdropRenderer()
-    backdropBackendState.attach(backdropEnabledAtAttach)
-    withDeferredCaptureDemand {
+    backdrop.restoreNativeSelection()
+    backdrop.withDeferredCaptureDemand {
       refreshResolvedSourcesInput(previousSources)
       // Reached while the owner draws its surfaces, so it is not notified here.
       refreshObservedReads(notifySurface = false)
