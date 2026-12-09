@@ -30,6 +30,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Haze defers source capture requests when a native backdrop falls back, skips deferred redraws
   after detachment, and preserves pending redraw state for portable surfaces that could not draw
   ([#2020](https://github.com/chrisbanes/haze/issues/2020)).
+- Glass switches to its configured source fallback if native backdrop shader creation fails
+  after a successful draw and releases its foreground layers when backdrop preparation aborts
+  ([#2019](https://github.com/chrisbanes/haze/issues/2019)).
 - Glass keeps near-collapsed surfaces renderable by guarding size and scale divisions against zero
   ([#2021](https://github.com/chrisbanes/haze/issues/2021)).
 - Android falls back to a scrim after a RenderScript blur initialization failure and waits until
