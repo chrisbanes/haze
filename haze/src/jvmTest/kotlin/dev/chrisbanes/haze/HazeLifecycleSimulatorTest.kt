@@ -246,7 +246,7 @@ class HazeLifecycleSimulatorTest {
       verifyLifecycleInvariant("lifecycle trim preserves source demand and the selected backdrop backend") {
         assertThat(haze.hasSourceDemand).isEqualTo(model.demandsSource)
         if (model.input == Input.Backdrop) {
-          assertThat(attachedEffects.all { it.surfaceNativeEligible() == !model.stickyFallback }).isTrue()
+          assertThat(attachedEffects.all { it.surfaceRelocation.nativeEligible() == !model.stickyFallback }).isTrue()
         }
       }
       owner.lifecycle.handleLifecycleEvent(Lifecycle.Event.ON_START)
@@ -287,7 +287,7 @@ class HazeLifecycleSimulatorTest {
       }
       if (expected.mount == Mount.Active && expected.input == Input.Backdrop) {
         verifyLifecycleInvariant("backdrop selection") {
-          assertThat(activeEffects.all { it.surfaceNativeEligible() == !expected.stickyFallback }).isTrue()
+          assertThat(activeEffects.all { it.surfaceRelocation.nativeEligible() == !expected.stickyFallback }).isTrue()
         }
       }
     }
