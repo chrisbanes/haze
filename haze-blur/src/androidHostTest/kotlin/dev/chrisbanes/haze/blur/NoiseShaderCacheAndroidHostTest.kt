@@ -10,6 +10,7 @@ import assertk.assertThat
 import assertk.assertions.isEqualTo
 import assertk.assertions.isNotSameInstanceAs
 import assertk.assertions.isSameInstanceAs
+import dev.chrisbanes.haze.TrimMemoryLevel
 import dev.chrisbanes.haze.test.ContextTest
 import kotlin.test.Test
 import org.robolectric.annotation.Config
@@ -40,6 +41,18 @@ class NoiseShaderCacheAndroidHostTest : ContextTest() {
 
     assertThat(cache.get(context)).isNotSameInstanceAs(first)
     assertThat(cache.buildCount).isEqualTo(2)
+  }
+
+  @Test
+  fun logicalNoiseShader_completeTrimRebuildsTheShader() {
+    val effect = BlurVisualEffect()
+    val first = LogicalNoiseShaders.get(context)
+
+    effect.onTrimMemory(TrimMemoryLevel.MODERATE)
+    assertThat(LogicalNoiseShaders.get(context)).isSameInstanceAs(first)
+
+    effect.onTrimMemory(TrimMemoryLevel.COMPLETE)
+    assertThat(LogicalNoiseShaders.get(context)).isNotSameInstanceAs(first)
   }
 
   @Test

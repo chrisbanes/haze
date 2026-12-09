@@ -167,7 +167,7 @@ internal actual fun createCombinedNoiseTintRenderEffectOrNull(
   return trace("HazeBlur.combinedNoiseTint") {
     // Animated styles miss the node effect cache every frame; compile this source once per process.
     val postProcess = createRuntimeShaderRenderEffect(
-      effect = CombinedNoiseTintEffect,
+      effect = CombinedNoiseTintEffect.value,
       shaderNames = arrayOf("content"),
       inputs = arrayOf(null),
     ) {
@@ -180,7 +180,9 @@ internal actual fun createCombinedNoiseTintRenderEffectOrNull(
   }
 }
 
-private val CombinedNoiseTintEffect = createRuntimeEffect(COMBINED_NOISE_TINT_SKSL)
+internal val CombinedNoiseTintEffect = lazy(LazyThreadSafetyMode.NONE) {
+  createRuntimeEffect(COMBINED_NOISE_TINT_SKSL)
+}
 
 @RequiresApi(31)
 internal actual fun createNoiseEffect(

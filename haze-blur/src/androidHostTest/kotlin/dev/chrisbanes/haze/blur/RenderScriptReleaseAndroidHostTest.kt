@@ -54,6 +54,9 @@ import dev.chrisbanes.haze.test.ScreenshotTest
 import dev.chrisbanes.haze.test.ScreenshotUiTest
 import dev.chrisbanes.haze.test.runScreenshotTest
 import kotlin.test.Test
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.channels.ClosedReceiveChannelException
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.After
@@ -338,9 +341,24 @@ class RenderScriptReleaseAndroidHostTest : ContextTest() {
     val rsContext = delegate().getRenderScriptContext(IntSize(8, 8))
 
     rsContext.receiveInputBuffer { throw RSRuntimeException("injected") }
+    rsContext.receiveInputBuffer { }
 
     assertFailure { runBlocking { withTimeout(1_000) { rsContext.awaitSurfaceWritten() } } }
       .isInstanceOf<RSRuntimeException>()
+  }
+
+  @Test
+  fun release_closesTheChannelAndResumesAWaitingReceiver() = runBlocking<Unit> {
+    val context = delegate().getRenderScriptContext(IntSize(8, 8))
+    var failure: Throwable? = null
+    val waiter = launch(start = CoroutineStart.UNDISPATCHED) {
+      failure = runCatching { context.awaitSurfaceWritten() }.exceptionOrNull()
+    }
+
+    context.release()
+    withTimeout(1_000) { waiter.join() }
+
+    assertThat(checkNotNull(failure)).isInstanceOf<ClosedReceiveChannelException>()
   }
 
   @Test

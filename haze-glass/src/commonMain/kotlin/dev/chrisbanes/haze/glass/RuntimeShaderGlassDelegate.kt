@@ -2890,7 +2890,8 @@ internal fun RuntimeShaderUniformProvider.setFusedUniforms(
   scratch: MergedFieldUniformScratch,
 ) {
   setOpticalUniforms(optical, scratch)
-  detail?.let { setRefractionDetailUniforms(it, scratch) }
+  // Both keys come from the same render params; the optical stage already supplied the shared fields.
+  detail?.let { setRefractionDetailOnlyUniforms(it) }
   if (interaction != null) {
     setInteractionOpticalUniforms(interaction)
     setFloatUniform("interactionOpticalActive", if (interaction.hasOptics) 1f else 0f)
@@ -2918,10 +2919,14 @@ internal fun RuntimeShaderUniformProvider.setRefractionDetailUniforms(
   setFloatUniform("edgeRefractionWidth", key.edgeRefractionWidthPx)
   setFloatUniform("refractionScale", key.refractionScalePx)
   setFloatUniform("surfaceProfile", key.surfaceProfile)
+  setRefractionDetailOnlyUniforms(key)
+  key.mergedField?.let { setMergedFieldUniforms(it, includeOptics = true, scratch = scratch) }
+}
+
+private fun RuntimeShaderUniformProvider.setRefractionDetailOnlyUniforms(key: GlassRefractionDetailEffectKey) {
   setFloatUniform("detailWidth", key.detailWidthPx)
   setFloatUniform("detailIntensity", key.detailIntensity)
   setFloatUniform("detailVisibility", key.detailVisibility)
-  key.mergedField?.let { setMergedFieldUniforms(it, includeOptics = true, scratch = scratch) }
 }
 
 internal fun RuntimeShaderUniformProvider.setRefractionDetailStageUniforms(

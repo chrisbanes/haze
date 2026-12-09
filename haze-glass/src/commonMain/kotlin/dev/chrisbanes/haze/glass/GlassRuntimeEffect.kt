@@ -447,6 +447,8 @@ internal class GlassRuntimeEffect() :
     clearPreparedRenderCache()
   }
 
+  override fun dispose() = detach()
+
   private fun scheduleObservedStyleInvalidation() {
     if (geometryInvalidationJob?.isActive == true) return
     val context = attachedContext ?: return

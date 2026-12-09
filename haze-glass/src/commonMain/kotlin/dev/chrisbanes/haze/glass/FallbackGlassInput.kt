@@ -7,9 +7,7 @@ package dev.chrisbanes.haze.glass
 
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.GraphicsContext
@@ -29,16 +27,13 @@ import kotlin.math.ceil
 import kotlin.math.floor
 
 internal expect fun DrawScope.supportsFallbackGlassBlur(): Boolean
-internal expect fun createFallbackGlassInputEffect(style: ResolvedGlassStyle): PlatformRenderEffect?
+internal expect fun createFallbackGlassInputEffect(blurRadiusPx: Float, depth: Float): PlatformRenderEffect?
+internal expect fun HazeEffectRuntimeDrawScope.fallbackGlassInputRefreshSnapshot(): HazeEffectInputSnapshot?
 
 private data class FallbackGlassInputKey(
-  val input: HazeEffectInputSnapshot?,
-  val size: Size,
-  val offset: Offset,
-  val bounds: Rect,
-  val optics: ResolvedGlassOptics,
-  val backgroundColor: Color,
-  val memberBackgroundColors: List<Color>?,
+  val blurRadiusPx: Float,
+  val depth: Float,
+  val refreshSnapshot: HazeEffectInputSnapshot?,
 )
 
 private data class FallbackGlassToneKey(val contrast: Float, val whitePoint: Float, val chromaMultiplier: Float)
@@ -84,7 +79,7 @@ internal class FallbackGlassInput {
       release()
       return false
     }
-    if (source != null && source?.size != captureSize) release()
+    if (source != null && source?.size != captureSize) releaseLayers()
     return true
   }
 
@@ -98,7 +93,6 @@ internal class FallbackGlassInput {
     bounds: Rect,
     groupSize: IntSize?,
     drawScrim: (DrawScope.() -> Unit)? = null,
-    memberBackgroundColors: List<Color>? = null,
     drawBackground: (DrawScope.(effectOrigin: Offset, padding: Float) -> Unit)? = null,
   ): Boolean {
     if (!canDraw(context, style, bounds) || !prepareForCapture(context, style, bounds, groupSize)) {
@@ -127,17 +121,9 @@ internal class FallbackGlassInput {
     }
     source = capture
 
-    val nextKey = FallbackGlassInputKey(
-      context.inputSnapshot,
-      context.layerSize,
-      offset,
-      bounds,
-      optics,
-      style.backgroundColor,
-      memberBackgroundColors,
-    )
+    val nextKey = FallbackGlassInputKey(optics.blurRadiusPx, optics.depth, context.fallbackGlassInputRefreshSnapshot())
     if (nextKey != key) {
-      filteredEffect = createFallbackGlassInputEffect(style)
+      filteredEffect = createFallbackGlassInputEffect(nextKey.blurRadiusPx, nextKey.depth)
       key = nextKey
     }
     val blurred = filtered?.takeUnless { it.isReleased } ?: graphicsContext.createGraphicsLayer()
@@ -186,14 +172,18 @@ internal class FallbackGlassInput {
   }
 
   fun release() {
+    releaseLayers()
+    key = null
+    filteredEffect = null
+    owner = null
+  }
+
+  fun releaseLayers() {
     releaseLayer(source, owner)
     releaseLayer(filtered, owner)
     source = null
     filtered = null
-    key = null
-    filteredEffect = null
     lastEffectForTest = null
-    owner = null
   }
 }
 

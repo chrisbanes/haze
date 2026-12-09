@@ -6,6 +6,8 @@ package dev.chrisbanes.haze.blur
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import dev.chrisbanes.haze.HazeEffectRuntimeDrawScope
 
+internal actual fun clearPlatformBlurCaches() = Unit
+
 internal actual fun BlurVisualEffect.updateDelegate(
   context: HazeEffectRuntimeDrawScope,
   drawScope: DrawScope,

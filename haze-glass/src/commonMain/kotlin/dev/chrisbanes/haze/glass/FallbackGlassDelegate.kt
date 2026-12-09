@@ -329,7 +329,6 @@ internal class FallbackGlassDelegate(
                   captureBounds,
                   groupSize,
                   drawScrim,
-                  memberBackgroundColors = mergedPaths.field.members.map { it.backgroundColor },
                   drawBackground,
                 )
               }
@@ -460,6 +459,10 @@ internal class FallbackGlassDelegate(
 
   override fun clearRetainedOutput() {
     filteredInput.release()
+  }
+
+  override fun invalidateRetainedOutput() {
+    filteredInput.releaseLayers()
   }
 
   override fun detach() {

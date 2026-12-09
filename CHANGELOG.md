@@ -25,6 +25,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Blur releases its cached noise shader on a complete memory trim. Glass reuses unchanged grouped
+  surfaces and avoids repeated shader setup during rendering
+  ([#2022](https://github.com/chrisbanes/haze/issues/2022)).
 - Android blur survives the software warm-up draw in Compose Preview Screenshot Testing
   ([#2010](https://github.com/chrisbanes/haze/issues/2010)).
 - Haze defers source capture requests when a native backdrop falls back, skips deferred redraws
