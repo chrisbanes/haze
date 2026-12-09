@@ -14,7 +14,8 @@ import kotlin.test.Test
  * fused and optical sources, which skip the flat interior lighting gradient (#1766), and the
  * merged sources, whose field skips far members (#1766) and takes its exact gradient once per
  * fragment. The fused and optical sources were re-recorded when their Fresnel term clamped its dot
- * product (#1916).
+ * product (#1916). The merged sources were re-recorded when press transform denominators gained
+ * a normal float floor (#2021).
  * Pixel and profile regressions cover their rendering behavior.
  *
  * To re-record after an intended source change, run

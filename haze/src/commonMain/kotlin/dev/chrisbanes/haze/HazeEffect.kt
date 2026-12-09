@@ -129,7 +129,7 @@ private class TypedHazeEffectNodeElement<Style>(
   }
 
   override fun hashCode(): Int {
-    var result = 0
+    var result = factory.hashCode()
     result = 31 * result + input.hashCode()
     result = 31 * result + (style?.hashCode() ?: 0)
     result = 31 * result + sampling.hashCode()

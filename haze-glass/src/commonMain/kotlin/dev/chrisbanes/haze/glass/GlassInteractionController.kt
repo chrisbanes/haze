@@ -720,6 +720,5 @@ private fun Offset.isOutsideBounds(size: Size, slop: Float): Boolean =
 // Accepted spring targets can overshoot; constrain derived samples without changing authored validation.
 internal fun Float.validScaleForRender(): Float = when {
   !isFinite() -> 1f
-  this > 0f -> this
-  else -> Float.MIN_VALUE
+  else -> coerceAtLeast(MIN_GLASS_RENDER_VALUE)
 }

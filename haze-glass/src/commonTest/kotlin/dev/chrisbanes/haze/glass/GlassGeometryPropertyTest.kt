@@ -101,7 +101,7 @@ class GlassGeometryPropertyTest {
   }
 
   @Test
-  fun withPositiveSize_reopensCollapsedEdgesByOneUlp() {
+  fun withPositiveSize_reopensCollapsedEdgesAtTheOriginAndAtLargeOffsets() {
     seededCases({
       val left = nextInt(-100, 101) / 4f
       val top = nextInt(-100, 101) / 4f
@@ -139,7 +139,7 @@ class GlassGeometryPropertyTest {
   private fun nextFloatAbove(value: Float): Float = when {
     value < 0f -> Float.fromBits(value.toBits() - 1)
     value > 0f -> Float.fromBits(value.toBits() + 1)
-    else -> Float.MIN_VALUE
+    else -> 1e-12f
   }
 
   private fun weightAtGap(gap: Float): Float = GlassMergedField(

@@ -583,26 +583,22 @@ internal class RenderScriptBlurVisualEffectDelegate(
   internal companion object {
     const val TAG = "RenderScriptBlurVisualEffectDelegate"
 
-    // Robolectric 4.17 can create RenderScript, but its Allocation has no input Surface.
-    // Keep host tests on the scrim fallback rather than failing later during the draw.
-    private var isEnabled: Boolean = Build.FINGERPRINT != "robolectric"
-
     fun createOrNull(
       effect: BlurVisualEffect,
       context: HazeEffectRuntimeDrawScope,
     ): RenderScriptBlurVisualEffectDelegate? {
-      if (isEnabled) {
-        return runCatching {
-          RenderScriptBlurVisualEffectDelegate(
-            blurVisualEffect = effect,
-            graphicsContext = context.requireGraphicsContext(),
-            platformContext = context.requirePlatformContext(),
-          )
-        }
-          .onFailure { isEnabled = false }
-          .getOrNull()
-      }
-      return null
+      // Robolectric's RenderScript Allocation has no input Surface.
+      if (Build.FINGERPRINT == "robolectric") return null
+
+      return runCatching {
+        RenderScriptBlurVisualEffectDelegate(
+          blurVisualEffect = effect,
+          graphicsContext = context.requireGraphicsContext(),
+          platformContext = context.requirePlatformContext(),
+        )
+      }.onFailure { failure ->
+        HazeLogger.d(TAG, failure) { "Could not create the RenderScript blur delegate. Falling back to a scrim" }
+      }.getOrNull()
     }
   }
 

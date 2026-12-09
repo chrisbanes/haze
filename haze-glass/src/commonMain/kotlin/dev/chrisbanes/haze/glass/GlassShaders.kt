@@ -1070,8 +1070,8 @@ ${if (sharesFieldGradient(merged, continuous)) SHARED_SHAPE_GRADIENT else ""}   
         if (float(i) >= memberCount) break;
         if (shares[i] <= 0.0) continue;
         vec4 rect = memberRects[i];
-        vec2 size = memberLayoutRects[i].zw;
-        vec2 scale = rect.zw / size;
+        vec2 size = max(memberLayoutRects[i].zw, vec2($MIN_GLASS_RENDER_VALUE_SKSL));
+        vec2 scale = max(rect.zw / size, vec2($MIN_GLASS_RENDER_VALUE_SKSL));
         // Continue each standalone profile from its boundary into the emerging bridge.
         vec2 local = clamp((p - rect.xy) / scale, vec2(0.0), size);
         vec4 radii = memberRadii[i] / min(scale.x, scale.y);
@@ -1217,8 +1217,8 @@ ${if (merged && !continuous) MERGED_FIELD_SURFACE_GRADIENT else ""}    vec2 merg
         if (float(i) >= memberCount) break;
         if (shares[i] <= 0.0) continue;
         vec4 rect = memberRects[i];
-        vec2 size = memberLayoutRects[i].zw;
-        vec2 scale = rect.zw / size;
+        vec2 size = max(memberLayoutRects[i].zw, vec2($MIN_GLASS_RENDER_VALUE_SKSL));
+        vec2 scale = max(rect.zw / size, vec2($MIN_GLASS_RENDER_VALUE_SKSL));
         vec2 local = clamp((p - rect.xy) / scale, vec2(0.0), size);
         vec4 radii = memberRadii[i] / min(scale.x, scale.y);
 ${ifContinuous(continuous, "        vec4 exponents = memberCornerExponents[i];\n")}        float height = refractionHeight;
@@ -2062,7 +2062,7 @@ ${ifContinuous(continuous, "    uniform float4 memberCornerExponents[4];\n")}   
         if (float(i) >= memberCount) break;
         vec4 rect = memberRects[i];
         vec4 layoutRect = memberLayoutRects[i];
-        offset += w[i] * (layoutRect.xy + (localCoord - rect.xy) * (layoutRect.zw / rect.zw) - localCoord);
+        offset += w[i] * (layoutRect.xy + (localCoord - rect.xy) * (layoutRect.zw / max(rect.zw, vec2($MIN_GLASS_RENDER_VALUE_SKSL))) - localCoord);
       }
       return offset;
     }
@@ -2112,3 +2112,6 @@ ${ifContinuous(continuous, "    uniform float4 memberCornerExponents[4];\n")}   
 
 /** [EDGE_COVERAGE_OUTSET] as an SkSL literal. */
 internal const val GLASS_EDGE_COVERAGE_OUTSET_SKSL = "2.0"
+
+// Keep the same literal on every target and match MIN_GLASS_RENDER_VALUE.
+private const val MIN_GLASS_RENDER_VALUE_SKSL = "1e-12"

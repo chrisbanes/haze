@@ -1024,12 +1024,12 @@ class GlassInteractionControllerTest : ContextTest() {
   }
 
   @Test
-  fun derivedScale_preservesPositiveSamplesAndBoundsInvalidSamples() {
-    listOf(Float.MIN_VALUE, 0.000001f, 0.1f, 1f, 1.2f, Float.MAX_VALUE).forEach {
+  fun derivedScale_preservesRenderableSamplesAndFloorsCollapsedSamples() {
+    listOf(0.000001f, 0.1f, 1f, 1.2f, Float.MAX_VALUE).forEach {
       assertThat(it.validScaleForRender()).isEqualTo(it)
     }
-    listOf(0f, -0f, -0.1f).forEach {
-      assertThat(it.validScaleForRender()).isEqualTo(Float.MIN_VALUE)
+    listOf(Float.MIN_VALUE, 0f, -0f, -0.1f).forEach {
+      assertThat(it.validScaleForRender()).isEqualTo(1e-12f)
     }
     listOf(Float.NaN, Float.POSITIVE_INFINITY, Float.NEGATIVE_INFINITY).forEach {
       assertThat(it.validScaleForRender()).isEqualTo(1f)
@@ -1104,11 +1104,11 @@ class GlassInteractionControllerTest : ContextTest() {
           assertThat(state.scaleY.isFinite() && state.scaleY > 0f).isTrue()
           if (x == 1f) assertThat(state.scaleX).isEqualTo(1f)
           if (y == 1f) assertThat(state.scaleY).isEqualTo(1f)
-          floored = floored || state.scaleX == Float.MIN_VALUE || state.scaleY == Float.MIN_VALUE
+          floored = floored || state.scaleX == 1e-12f || state.scaleY == 1e-12f
         }
         if (x == 0.1f || y == 0.1f) assertThat(floored).isTrue()
         assertThat(controller.renderState.scaleX).isEqualTo(x)
-        assertThat(controller.renderState.scaleY).isEqualTo(y)
+        assertThat(controller.renderState.scaleY).isEqualTo(if (y == Float.MIN_VALUE) 1e-12f else y)
         controller.updateSignals(GlassInteractionSignals())
         sampleAnimationFrames {
           assertThat(controller.renderState.scaleX.isFinite() && controller.renderState.scaleX > 0f).isTrue()
