@@ -59,6 +59,7 @@ import assertk.assertFailure
 import assertk.assertThat
 import assertk.assertions.contains
 import assertk.assertions.doesNotContain
+import assertk.assertions.hasSize
 import assertk.assertions.isBetween
 import assertk.assertions.isCloseTo
 import assertk.assertions.isEmpty
@@ -668,6 +669,38 @@ class HazeEffectSurfaceDrawTest {
     }
     waitForIdle()
     runOnIdle { assertThat(preparedSizes.first()).isEqualTo(expanded.size) }
+  }
+
+  @Test
+  fun relocatedSourceSelection_includesEveryAreaAndIgnoresTheirOrder() = runComposeUiTest {
+    val owner = SurfaceOwnerNode()
+    val member = SurfaceFactory(owner)
+    val state = HazeState()
+    val firstZ = mutableFloatStateOf(-1f)
+    setContent {
+      Box(Modifier.size(80.dp)) {
+        Box(Modifier.fillMaxSize().hazeSource(state, zIndex = firstZ.floatValue, key = "first").background(Color.Red))
+        Box(Modifier.fillMaxSize().hazeSource(state, key = "second").background(Color.Blue))
+        Box(Modifier.fillMaxSize().then(OwnerElement(owner))) {
+          Box(Modifier.size(20.dp).hazeEffect(member, HazeInput.Sources(state, HazeSourceSelection.All), Unit))
+        }
+      }
+    }
+    waitForIdle()
+    val previous = runOnIdle {
+      assertThat(member.surface.node.areas.first().key).isEqualTo("first")
+      member.surface.inputSelection().also {
+        assertThat(it).hasSize(2)
+        firstZ.floatValue = 1f
+      }
+    }
+    waitForIdle()
+    runOnIdle {
+      assertThat(member.surface.node.areas.first().key).isEqualTo("second")
+      val current = member.surface.inputSelection()
+      assertThat(current).isEqualTo(previous)
+      assertThat(current.hashCode()).isEqualTo(previous.hashCode())
+    }
   }
 
   @Test
