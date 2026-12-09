@@ -118,6 +118,7 @@ internal class HazeEffectNode(
   private var backdropRenderer: HazeBackdropRenderer? = null
   private val captureConsumer = Any()
   private var captureDemandAreas: List<HazeArea> = emptyList()
+  private var captureDemandDeferred = false
   private var preDrawListenerAreas: List<HazeArea> = emptyList()
 
   private fun resolvedSourcesInput(): HazeInput.Sources? = when (val input = explicitInput) {
@@ -144,7 +145,7 @@ internal class HazeEffectNode(
     retainOutputWhenSourceUnavailable = current?.retention?.keepsLastFrame() ?: true
     state = current?.state
     dirtyTracker += DirtyFields.Areas
-    syncCaptureDemand()
+    if (!captureDemandDeferred) syncCaptureDemand()
   }
 
   private var needsPreDrawInvalidation = false
@@ -332,7 +333,7 @@ internal class HazeEffectNode(
         dirtyTracker += DirtyFields.Areas
         field = value
         surfaceInputsChanged = true
-        syncCaptureDemand()
+        if (!captureDemandDeferred) syncCaptureDemand()
       }
     }
 
@@ -351,7 +352,8 @@ internal class HazeEffectNode(
   }
 
   private fun syncCaptureDemand() {
-    val desiredAreas = if (resolvedSourcesInput() != null) _areas else emptyList()
+    val desiredAreas = desiredCaptureDemandAreas()
+    if (captureDemandAreas === desiredAreas) return
     for (area in captureDemandAreas) {
       if (area !in desiredAreas) area.removeCaptureConsumer(captureConsumer)
     }
@@ -359,6 +361,32 @@ internal class HazeEffectNode(
       if (area !in captureDemandAreas) area.addCaptureConsumer(captureConsumer)
     }
     captureDemandAreas = desiredAreas
+  }
+
+  private fun desiredCaptureDemandAreas(): List<HazeArea> =
+    if (resolvedSourcesInput() != null) _areas else emptyList()
+
+  private inline fun withDeferredCaptureDemand(block: () -> Unit) {
+    if (captureDemandDeferred) {
+      block()
+      return
+    }
+    // Keep input and geometry current for this frame while deferring the snapshot writes.
+    captureDemandDeferred = true
+    try {
+      block()
+    } finally {
+      captureDemandDeferred = false
+    }
+    val input = explicitInput
+    val sources = resolvedSourcesInput()
+    if (!isAttached || (sourceDemandState === sources?.state && captureDemandAreas === desiredCaptureDemandAreas())) return
+    coroutineScope.launch {
+      yield()
+      if (!isAttached || explicitInput !== input || resolvedSourcesInput() !== sources) return@launch
+      reconcileSourceDemand()
+      syncCaptureDemand()
+    }
   }
 
   private val lazyContentDrawArea = lazy { HazeArea() }
@@ -544,6 +572,8 @@ internal class HazeEffectNode(
     lifecycle = null
     resetPendingInvalidations()
     _areas = emptyList()
+    // A draw may already have cleared the selection with the demand removal still pending.
+    syncCaptureDemand()
     syncPreDrawListeners()
     areaTransforms.clear()
     lastSeenStateAreas = emptyList()
@@ -574,6 +604,7 @@ internal class HazeEffectNode(
   }
 
   private fun reconcileSourceDemand() {
+    if (captureDemandDeferred) return
     val demandState = resolvedSourcesInput()?.state
     if (!isAttached) return
     if (sourceDemandState !== demandState) {
@@ -600,13 +631,16 @@ internal class HazeEffectNode(
   private fun refreshObservedReads(notifySurface: Boolean = true) {
     // Cleared first so an early exit leaves a read refresh pending.
     observedUpdateCompleted = false
-    observeReads(::updateConfiguration)
     if (notifySurface) {
+      observeReads(::updateConfiguration)
       notifySurfaceIfGeometryChanged()
-    } else if (surfaceInputsChanged) {
-      // Input identity affects grouping even when draw-time geometry notification is deferred.
-      surfaceInputsChanged = false
-      surface.changed()
+    } else {
+      withDeferredCaptureDemand { observeReads(::updateConfiguration) }
+      if (surfaceInputsChanged) {
+        // Input identity affects grouping even when draw-time geometry notification is deferred.
+        surfaceInputsChanged = false
+        surface.changed()
+      }
     }
   }
 
@@ -1847,9 +1881,11 @@ internal class HazeEffectNode(
     val previousSources = resolvedSourcesInput()
     releaseBackdropRenderer()
     backdropBackendState.attach(backdropEnabledAtAttach)
-    refreshResolvedSourcesInput(previousSources)
-    // Reached while the owner draws its surfaces, so it is not notified here.
-    refreshObservedReads(notifySurface = false)
+    withDeferredCaptureDemand {
+      refreshResolvedSourcesInput(previousSources)
+      // Reached while the owner draws its surfaces, so it is not notified here.
+      refreshObservedReads(notifySurface = false)
+    }
   }
 
   internal fun drawRelocatedSurface(scope: DrawScope, owner: LayoutCoordinates?) {
