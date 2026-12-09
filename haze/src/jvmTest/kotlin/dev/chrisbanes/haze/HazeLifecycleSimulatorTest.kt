@@ -24,10 +24,12 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.layer.GraphicsLayer
+import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.platform.LocalGraphicsContext
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -79,6 +81,7 @@ class HazeLifecycleSimulatorTest {
         model = model.after(operation)
         HazeFeatureFlags.isPlatformBackdropEnabled = model.platformEnabled
         tree.apply(operation, model)
+        val trimmed = if (operation == Operation.TrimMemory) tree.trimMemory() else emptyList()
         val nativeChecks = tree.nativeChecks
 
         // The failed frame runs before the post-draw coroutine has registered the source demand.
@@ -95,6 +98,9 @@ class HazeLifecycleSimulatorTest {
           }
         }
         settle(scene)
+        verifyLifecycleInvariant("lifecycle trim restores renderer output") {
+          assertThat(trimmed.all { it.canDrawRetainedOutput() }).isEqualTo(true)
+        }
         if (before.stickyFallback && model.stickyFallback && !model.reattached) {
           verifyLifecycleInvariant("sticky fallback avoids probing the native backend") {
             assertThat(tree.nativeChecks).isEqualTo(nativeChecks)
@@ -146,7 +152,9 @@ class HazeLifecycleSimulatorTest {
     private val graphics = testGraphicsContext()
     private val scroll = ScrollState(initial.scroll)
     private val owner = object : LifecycleOwner {
-      override val lifecycle = LifecycleRegistry.createUnsafe(this)
+      override val lifecycle = LifecycleRegistry.createUnsafe(this).apply {
+        currentState = Lifecycle.State.STARTED
+      }
     }
 
     private var model by mutableStateOf(initial)
@@ -222,9 +230,25 @@ class HazeLifecycleSimulatorTest {
       if (operation == Operation.ToggleNativeHealth) {
         attachedEffects.forEach { it.invalidateVisualEffectDraw() }
       }
-      operation.trimLevel?.let { level ->
-        attachedEffects.forEach { it.typedEffectRenderer?.onTrimMemory(level) }
+    }
+
+    fun trimMemory(): List<Renderer> {
+      val renderers = attachedEffects.map { it.typedEffectRenderer as Renderer }
+      val trimCounts = renderers.map { it.trimCount }
+      val retained = renderers.mapNotNull { renderer -> renderer.output?.let { renderer to it } }
+      owner.lifecycle.handleLifecycleEvent(Lifecycle.Event.ON_STOP)
+      verifyLifecycleInvariant("lifecycle stop trims each attached renderer and releases its output") {
+        assertThat(renderers.map { it.trimCount }).isEqualTo(trimCounts.map { it + 1 })
+        assertThat(retained.all { (_, layer) -> layer.isReleased }).isEqualTo(true)
       }
+      verifyLifecycleInvariant("lifecycle trim preserves source demand and the selected backdrop backend") {
+        assertThat(haze.hasSourceDemand).isEqualTo(model.demandsSource)
+        if (model.input == Input.Backdrop) {
+          assertThat(attachedEffects.all { it.surfaceNativeEligible() == !model.stickyFallback }).isEqualTo(true)
+        }
+      }
+      owner.lifecycle.handleLifecycleEvent(Lifecycle.Event.ON_START)
+      return retained.map { it.first }
     }
 
     fun verify(expected: Model) {
@@ -312,20 +336,61 @@ class HazeLifecycleSimulatorTest {
   }
 
   private object Factory : HazeEffectFactory<Unit> {
-    override fun createRenderer(): HazeEffectRenderer<Unit> = object :
-      HazeEffectRenderer<Unit>,
-      HazeEffectRendererBackdrop<Unit> {
-      override fun HazeEffectDrawScope.draw(style: Unit) = drawInput()
+    override fun createRenderer(): HazeEffectRenderer<Unit> = Renderer()
+  }
 
-      override fun HazeEffectRuntimeDrawScope.backdropEffect(style: Unit): HazeEffectBackdrop =
-        HazeEffectBackdrop(ImageFilter.makeBlur(0f, 0f, FilterTileMode.CLAMP))
+  private class Renderer :
+    HazeEffectRenderer<Unit>,
+    HazeEffectRendererBackdrop<Unit>,
+    HazeEffectRendererDrawHooks<Unit>,
+    HazeEffectRendererLifecycle<Unit>,
+    HazeEffectRendererRetainedOutput {
+    private var lifecycleScope: HazeEffectLifecycleScope? = null
+    var output: GraphicsLayer? = null
+      private set
+    var trimCount = 0
+      private set
+
+    override fun attach(scope: HazeEffectLifecycleScope) {
+      lifecycleScope = scope
+    }
+
+    override fun HazeEffectDrawScope.draw(style: Unit) = drawInput()
+
+    override fun HazeEffectRuntimeDrawScope.backdropEffect(style: Unit): HazeEffectBackdrop =
+      HazeEffectBackdrop(ImageFilter.makeBlur(0f, 0f, FilterTileMode.CLAMP))
+
+    override fun HazeEffectRuntimeDrawScope.drawForeground(style: Unit) {
+      val layer = output ?: requireGraphicsContext().createGraphicsLayer().also { created ->
+        created.record(size = IntSize(1, 1)) { drawRect(Color.Green) }
+        output = created
+      }
+      drawLayer(layer)
+    }
+
+    override fun canDrawRetainedOutput(): Boolean = output?.isReleased == false
+
+    override fun clearRetainedOutput() {
+      output?.let { checkNotNull(lifecycleScope).requireGraphicsContext().releaseGraphicsLayer(it) }
+      output = null
+    }
+
+    override fun onTrimMemory(level: TrimMemoryLevel) {
+      if (level == TrimMemoryLevel.MODERATE) trimCount++
+      clearRetainedOutput()
+      lifecycleScope?.invalidateDraw()
+    }
+
+    override fun detach() {
+      clearRetainedOutput()
+      lifecycleScope = null
     }
   }
 
   private enum class Mount { Active, Deactivated, Detached }
   private enum class Input { Content, Sources, Backdrop }
 
-  private enum class Operation(val trimLevel: TrimMemoryLevel? = null) {
+  private enum class Operation {
     Attach,
     Detach,
     Deactivate,
@@ -339,10 +404,7 @@ class HazeLifecycleSimulatorTest {
     UseBackdrop,
     TogglePlatformBackdrop,
     ToggleNativeHealth,
-    TrimUiHidden(TrimMemoryLevel.UI_HIDDEN),
-    TrimBackground(TrimMemoryLevel.BACKGROUND),
-    TrimModerate(TrimMemoryLevel.MODERATE),
-    TrimComplete(TrimMemoryLevel.COMPLETE),
+    TrimMemory,
   }
 
   private data class Model(
@@ -377,7 +439,7 @@ class HazeLifecycleSimulatorTest {
         Operation.UseBackdrop -> copy(input = Input.Backdrop)
         Operation.TogglePlatformBackdrop -> copy(platformEnabled = !platformEnabled)
         Operation.ToggleNativeHealth -> copy(nativeHealthy = !nativeHealthy)
-        Operation.TrimUiHidden, Operation.TrimBackground, Operation.TrimModerate, Operation.TrimComplete -> this
+        Operation.TrimMemory -> this
       }
       val reattached = mount != Mount.Active && next.mount == Mount.Active
       val alreadyFallback = if (reattached) !next.platformEnabled else stickyFallback

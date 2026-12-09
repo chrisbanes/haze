@@ -14,6 +14,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -38,7 +39,8 @@ fun <Factory, Renderer : Any, TrimLevel> verifyHazeFactoryContract(
   LifecycleTestScene(coroutineContext) {
     provideLocals {
       ReusableContentHost(mounted) {
-        Row {
+        // A cached display list makes a new frame insufficient to trigger an effect draw.
+        Row(Modifier.graphicsLayer()) {
           Box(Modifier.size(32.dp).then(effect(factory, if (firstEnabled) 1f else 0f)).background(Color.Blue))
           Box(Modifier.size(32.dp).then(effect(factory, if (firstEnabled) 0f else 1f)).background(Color.Blue))
         }
@@ -55,12 +57,15 @@ fun <Factory, Renderer : Any, TrimLevel> verifyHazeFactoryContract(
     val initial = pixels()
     expectEqual("shared factory creates two node-owned renderers", renderers.toSet().size, 2)
     expectEqual("zero alpha draws the original content", initial[1], Color.Blue.toArgb())
+    expectEqual("an initially gated renderer produces no retained output", hasRetainedOutput(renderers[1]), false)
     expectEqual("enabled effect changes the original content", initial[0] != initial[1], true)
 
     firstEnabled = false
     val swapped = pixels()
     expectEqual("updating each renderer swaps the enabled and gated output", swapped, initial.reversed())
     expectEqual("style updates reuse both renderers", renderers.size, 2)
+    val enabledRenderer = renderers[1]
+    expectEqual("the enabled renderer produces retained output", hasRetainedOutput(enabledRenderer), true)
 
     for (level in trimLevels) {
       for (renderer in renderers) {
@@ -70,6 +75,7 @@ fun <Factory, Renderer : Any, TrimLevel> verifyHazeFactoryContract(
         expectEqual("trimming twice at $level is idempotent", hasRetainedOutput(renderer), afterFirstTrim)
       }
       expectEqual("effect recovers on the next draw after $level", pixels(), swapped)
+      expectEqual("the next draw restores retained output after $level", hasRetainedOutput(enabledRenderer), true)
     }
 
     mounted = false

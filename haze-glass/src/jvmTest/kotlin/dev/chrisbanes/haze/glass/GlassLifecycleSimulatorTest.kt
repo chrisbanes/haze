@@ -20,8 +20,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.platform.LocalGraphicsContext
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -46,7 +48,7 @@ import kotlinx.coroutines.test.runTest
 class GlassLifecycleSimulatorTest {
   @Test
   fun seededInteractions_preserveGlassMembershipAndResetPressOnDetach() = runTest {
-    seededLifecycleTraces(Operation.entries, firstSeed = 3029) { replay(it) }
+    seededLifecycleTraces(Operation.entries, firstSeed = 3029, defaultSeedCount = 24) { replay(it) }
   }
 
   private fun TestScope.replay(operations: List<Operation>): LifecycleTraceFailure? {
@@ -69,7 +71,9 @@ class GlassLifecycleSimulatorTest {
           val previous = model
           model = model.after(operation)
           tree.apply(operation, previous, model)
-          settle()
+          val trimmed = if (operation == Operation.TrimMemory) tree.trimMemory() else emptyMap()
+          if (model != previous || operation == Operation.TrimMemory) settle()
+          tree.verifyTrimRecovery(trimmed)
           tree.verify(model)
         }
       }
@@ -84,7 +88,9 @@ class GlassLifecycleSimulatorTest {
 
   private class Tree {
     private val owner = object : LifecycleOwner {
-      override val lifecycle = LifecycleRegistry.createUnsafe(this)
+      override val lifecycle = LifecycleRegistry.createUnsafe(this).apply {
+        currentState = Lifecycle.State.STARTED
+      }
     }
     val graphics = testGraphicsContext()
     private val haze = HazeState()
@@ -149,9 +155,34 @@ class GlassLifecycleSimulatorTest {
       }
     }
 
+    private fun container() = checkNotNull(renderers[0]?.memberBindingForTest?.node?.container)
+
+    fun trimMemory(): Map<GlassRuntimeEffect, GraphicsLayer> {
+      val configured = container().renderer.runtimeSurfaces
+      val runtimes = configured + renderers.filterNotNull()
+      val sourceLayers = runtimes.mapNotNull { runtime ->
+        (runtime.delegate as? RuntimeShaderGlassDelegate)?.layers?.source?.let { runtime to it }
+      }.toMap()
+      owner.lifecycle.handleLifecycleEvent(Lifecycle.Event.ON_STOP)
+      verifyLifecycleInvariant("Glass lifecycle stop releases retained runtime source layers") {
+        assertThat(sourceLayers.values.all { it.isReleased }).isEqualTo(true)
+      }
+      owner.lifecycle.handleLifecycleEvent(Lifecycle.Event.ON_START)
+      // A member can still have a cached local layer after the group takes over its draw.
+      return sourceLayers.filterKeys { it in configured }
+    }
+
+    fun verifyTrimRecovery(trimmed: Map<GlassRuntimeEffect, GraphicsLayer>) {
+      verifyLifecycleInvariant("Glass redraw rebuilds trimmed runtime source layers") {
+        for ((runtime, previous) in trimmed) {
+          val restored = (runtime.delegate as? RuntimeShaderGlassDelegate)?.layers?.source
+          assertThat(restored != null && restored !== previous && !restored.isReleased).isEqualTo(true)
+        }
+      }
+    }
+
     fun verify(expected: Model) {
-      val container = checkNotNull(renderers[0]?.memberBindingForTest?.node?.container)
-      val liveMembers = container.model.surfaces.flatMap { it.groups }
+      val liveMembers = container().model.surfaces.flatMap { it.groups }
       val active = expected.mount == Mount.Active
       val expectedGroups = when {
         !active -> listOf(1)
@@ -174,7 +205,7 @@ class GlassLifecycleSimulatorTest {
   }
 
   private enum class Mount { Active, Deactivated, Detached }
-  private enum class Operation { Press, Release, Cancel, ToggleGroup, Move, Attach, Detach, Deactivate, Reactivate }
+  private enum class Operation { Press, Release, Cancel, ToggleGroup, Move, Attach, Detach, Deactivate, Reactivate, TrimMemory }
 
   private data class Model(
     val mount: Mount = Mount.Active,
@@ -191,6 +222,7 @@ class GlassLifecycleSimulatorTest {
       Operation.Detach -> copy(mount = Mount.Detached, pressed = false)
       Operation.Deactivate -> if (mount == Mount.Active) copy(mount = Mount.Deactivated, pressed = false) else this
       Operation.Reactivate -> if (mount == Mount.Deactivated) copy(mount = Mount.Active) else this
+      Operation.TrimMemory -> this
     }
   }
 }

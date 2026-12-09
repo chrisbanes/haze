@@ -58,10 +58,12 @@ class CustomFactoryContractTest {
     val events = mutableListOf<String>()
     val drawingOpacity = mutableListOf<Float>()
     val trimLevels = mutableListOf<TrimMemoryLevel>()
+    private var lifecycleScope: HazeEffectLifecycleScope? = null
     var retained = false
       private set
 
     override fun attach(scope: HazeEffectLifecycleScope) {
+      lifecycleScope = scope
       events += "attach"
     }
 
@@ -91,11 +93,13 @@ class CustomFactoryContractTest {
     override fun onTrimMemory(level: TrimMemoryLevel) {
       trimLevels += level
       retained = false
+      lifecycleScope?.invalidateDraw()
     }
 
     override fun detach() {
       events += "detach"
       retained = false
+      lifecycleScope = null
     }
 
     override fun dispose() {

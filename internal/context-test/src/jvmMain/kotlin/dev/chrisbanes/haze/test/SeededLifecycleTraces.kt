@@ -12,6 +12,7 @@ class LifecycleTraceFailure(val step: Int, val invariant: String, val cause: Thr
 fun <Operation> seededLifecycleTraces(
   operations: List<Operation>,
   firstSeed: Int,
+  defaultSeedCount: Int = 28,
   replay: (List<Operation>) -> LifecycleTraceFailure?,
 ) {
   fun run(sequence: List<Operation>): LifecycleTraceFailure? = try {
@@ -21,10 +22,14 @@ fun <Operation> seededLifecycleTraces(
     LifecycleTraceFailure(sequence.lastIndex, "${failure.javaClass.name} at ${failure.stackTrace.firstOrNull()}", failure)
   }
 
-  repeat(64) { index ->
+  val seedCount = Integer.getInteger("haze.lifecycle.seedCount", defaultSeedCount)
+  val traceLength = Integer.getInteger("haze.lifecycle.traceLength")
+  require(seedCount > 0) { "haze.lifecycle.seedCount must be positive" }
+  require(traceLength == null || traceLength > 0) { "haze.lifecycle.traceLength must be positive" }
+  repeat(seedCount) { index ->
     val seed = firstSeed + index
     val random = Random(seed)
-    val sequence = List(random.nextInt(50, 81)) { operations.random(random) }
+    val sequence = List(traceLength ?: random.nextInt(50, 201)) { operations.random(random) }
     val failure = run(sequence) ?: return@repeat
     var trace = sequence.take(failure.step + 1)
     var position = 0
