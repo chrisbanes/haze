@@ -22,10 +22,8 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import assertk.assertThat
-import assertk.assertions.isInstanceOf
 import assertk.assertions.isLessThanOrEqualTo
 import assertk.assertions.isTrue
-import dev.chrisbanes.haze.RuntimeShaderUniformProvider
 import dev.chrisbanes.haze.test.ScreenshotTest
 import dev.chrisbanes.haze.test.ScreenshotUiTest
 import dev.chrisbanes.haze.test.runScreenshotTest
@@ -75,8 +73,8 @@ class GlassRimIntegerUniformAndroidHostTest : ScreenshotTest() {
   fun independentAdapters_preserveTheirOwnValuesAcrossDrawUpdates() {
     val first = integerShader("mode == 1").apply { setIntUniform("mode", 1) }
     val second = integerShader("mode == -1").apply { setIntUniform("mode", -1) }
-    val firstProvider = provider(first)
-    val secondProvider = provider(second)
+    val firstProvider = GlassRimUniformProvider(first)
+    val secondProvider = GlassRimUniformProvider(second)
     val phases = arrayOf(mutableIntStateOf(0), mutableIntStateOf(0))
     val callbackCounts = intArrayOf(0, 0)
     val hardwareCanvasObserved = booleanArrayOf(false, false)
@@ -141,7 +139,7 @@ class GlassRimIntegerUniformAndroidHostTest : ScreenshotTest() {
     val shader = RuntimeShader(MIXED_SOURCE)
     val bitmap = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888).apply { eraseColor(android.graphics.Color.GREEN) }
     try {
-      with(provider(shader)) {
+      with(GlassRimUniformProvider(shader)) {
         setIntUniform("mode", 1)
         setFloatUniform("scalar", 0.25f)
         setFloatUniform("pair", 0.5f, 0.75f)
@@ -157,7 +155,7 @@ class GlassRimIntegerUniformAndroidHostTest : ScreenshotTest() {
 
   private fun assertInteger(value: Int) {
     val shader = integerShader("mode == $value")
-    provider(shader).setIntUniform("mode", value)
+    GlassRimUniformProvider(shader).setIntUniform("mode", value)
     captureShader(shader, Color.Green)
   }
 
@@ -211,14 +209,6 @@ class GlassRimIntegerUniformAndroidHostTest : ScreenshotTest() {
         Paint().apply { this.shader = shader },
       )
     }
-  }
-
-  private fun provider(shader: RuntimeShader): RuntimeShaderUniformProvider {
-    val constructor = Class.forName("dev.chrisbanes.haze.glass.GlassRimUniformProvider").getDeclaredConstructor(RuntimeShader::class.java)
-    constructor.isAccessible = true
-    val instance = constructor.newInstance(shader)
-    assertThat(instance).isInstanceOf<RuntimeShaderUniformProvider>()
-    return instance as RuntimeShaderUniformProvider
   }
 
   private fun ScreenshotUiTest.assertPixel(

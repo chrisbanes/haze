@@ -1712,6 +1712,8 @@ internal class HazeEffectNode(
   }
 
   internal fun surfaceLifecycleScope(): HazeEffectLifecycleScopeImpl = HazeEffectLifecycleScopeImpl(this)
+  internal val configuredSurfaceCountForTest: Int get() = configuredSurfaces.size
+
   internal fun registerConfiguredSurface(surface: HazeConfiguredSurfaceDraw) {
     configuredSurfaces += surface
   }

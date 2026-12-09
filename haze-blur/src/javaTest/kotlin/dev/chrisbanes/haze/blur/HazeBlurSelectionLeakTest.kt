@@ -21,6 +21,7 @@ import dev.chrisbanes.haze.HazeSourceSelection
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.test.ContextTest
+import dev.chrisbanes.haze.test.registeredSnapshotApplyObservers
 import kotlin.test.Test
 
 @OptIn(ExperimentalTestApi::class)
@@ -58,7 +59,7 @@ class HazeBlurSelectionLeakTest : ContextTest() {
         }
       }
     }
-    val baselineObservers = runOnIdle { registeredApplyObservers() }
+    val baselineObservers = runOnIdle { registeredSnapshotApplyObservers() }
 
     repeat(3) { cycle ->
       runOnIdle {
@@ -71,21 +72,11 @@ class HazeBlurSelectionLeakTest : ContextTest() {
       runOnIdle { visibility.value = 0.5f }
       runOnIdle { showScreen.value = false }
       runOnIdle {
-        val remainingObservers = registeredApplyObservers().filter { observer ->
+        val remainingObservers = registeredSnapshotApplyObservers().filter { observer ->
           baselineObservers.none { it === observer }
         }
         assertThat(remainingObservers, "Observers remaining after detach in cycle $cycle").isEmpty()
       }
     }
   }
-}
-
-// The leak is a registration in Compose's global apply-observer list. Inspect it directly
-// rather than relying on GC timing or callbacks, which detached nodes already suppress.
-// Keep this Compose-internal dependency isolated here so runtime upgrades fail explicitly.
-private fun registeredApplyObservers(): List<*> {
-  val snapshotClass = Class.forName("androidx.compose.runtime.snapshots.SnapshotKt")
-  val lock = snapshotClass.getDeclaredField("lock").apply { isAccessible = true }.get(null)
-  val observers = snapshotClass.getDeclaredField("applyObservers").apply { isAccessible = true }
-  return synchronized(checkNotNull(lock)) { (observers.get(null) as List<*>).toList() }
 }

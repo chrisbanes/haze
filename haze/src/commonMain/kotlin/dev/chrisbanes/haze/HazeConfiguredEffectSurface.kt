@@ -38,6 +38,9 @@ public class HazeConfiguredEffectSurface<Style> internal constructor(
 ) {
   private val renderer = ConfiguredSurface(anchor, factory.createRenderer(), style, bounds, members, drawsMembersOnDecline) { surface.changed() }
 
+  internal val nativeRendererIdentityForTest: Any? get() = renderer.nativeRenderer
+  internal fun localsChangedForTest(): Boolean = renderer.localsChangedForTest()
+
   /** Opaque handle submitted to the same owner draw boundary as ordinary surfaces. */
   public val surface: HazeEffectSurface = HazeEffectSurface(anchor.node, renderer).also {
     it.relocateTo(anchor.owner)
@@ -135,7 +138,8 @@ private class ConfiguredSurface<Style>(
   private val notifyChanged: () -> Unit,
 ) : HazeConfiguredSurfaceDraw {
   private val backend = HazeBackdropBackendState().also { it.attach(anchor.node.surfaceNativeEligible()) }
-  private var nativeRenderer: HazeBackdropRenderer? = null
+  var nativeRenderer: HazeBackdropRenderer? = null
+    private set
   private var preparedBackdrop: HazeEffectBackdrop? = null
   private var temporaryFallback = false
 
@@ -280,6 +284,8 @@ private class ConfiguredSurface<Style>(
   private fun refreshLocals() {
     if (configurationPending || trackedScope.localsChanged()) updateLifecycle()
   }
+
+  fun localsChangedForTest(): Boolean = trackedScope.localsChanged()
 
   private fun stopObservation() {
     observerGeneration++

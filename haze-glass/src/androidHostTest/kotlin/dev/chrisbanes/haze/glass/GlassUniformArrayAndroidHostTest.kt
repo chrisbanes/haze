@@ -22,7 +22,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import assertk.assertThat
 import assertk.assertions.isEqualTo
-import assertk.assertions.isInstanceOf
 import dev.chrisbanes.haze.RuntimeShaderUniformProvider
 import dev.chrisbanes.haze.asComposeRenderEffect
 import dev.chrisbanes.haze.createRuntimeEffect
@@ -92,10 +91,10 @@ class GlassUniformArrayAndroidHostTest : ScreenshotTest() {
 
   private fun assertRimAdapter() {
     val shaders = (1..4).map { count ->
-      RuntimeShader(UniformArrayProbe.SOURCE).also { UniformArrayProbe.set(rimProvider(it), count) }
+      RuntimeShader(UniformArrayProbe.SOURCE).also { UniformArrayProbe.set(GlassRimUniformProvider(it), count) }
     }
     val wrong = RuntimeShader(UniformArrayProbe.SOURCE).also {
-      val provider = rimProvider(it)
+      val provider = GlassRimUniformProvider(it)
       UniformArrayProbe.set(provider, count = 4)
       provider.setFloatUniform("expected", floatArrayOf(UniformArrayProbe.expected(3)))
     }
@@ -138,14 +137,5 @@ class GlassUniformArrayAndroidHostTest : ScreenshotTest() {
       }
     }
     return result
-  }
-
-  private fun rimProvider(shader: RuntimeShader): RuntimeShaderUniformProvider {
-    val constructor = Class.forName("dev.chrisbanes.haze.glass.GlassRimUniformProvider")
-      .getDeclaredConstructor(RuntimeShader::class.java)
-    constructor.isAccessible = true
-    val instance = constructor.newInstance(shader)
-    assertThat(instance).isInstanceOf<RuntimeShaderUniformProvider>()
-    return instance as RuntimeShaderUniformProvider
   }
 }

@@ -43,8 +43,6 @@ import assertk.assertions.isEqualTo
 import assertk.assertions.isGreaterThan
 import assertk.assertions.isLessThan
 import assertk.assertions.isNotEqualTo
-import assertk.assertions.isNotNull
-import assertk.assertions.isSameInstanceAs
 import assertk.assertions.isTrue
 import dev.chrisbanes.haze.glass.GlassOptics
 import dev.chrisbanes.haze.glass.GlassStyle
@@ -205,48 +203,6 @@ class HazeEffectSurfaceBackdropProofTest : ScreenshotTest() {
   fun nativeBackdrop_configuredGlassClusterBudgetRejected_recoversNativeOutput() = assertBudgetRejectedGlassCluster(recover = true)
 
   @Test
-  fun nativeBackdrop_configuredClusterBudgetRejected_keepsNativeRenderer() = runScreenshotTest {
-    val owner = BridgeOwner(allowGroup = false)
-    val input = HazeInput.Backdrop(HazeState())
-    val first = BridgeFactory(owner, ::redEffect)
-    val sibling = BridgeFactory(owner, ::blueBlurEffect)
-    var cluster: HazeConfiguredEffectSurface<Unit>? = null
-    owner.resolveSurfaces = {
-      cluster = cluster ?: first.surface.createConfiguredSurface(
-        HazeEffectFactory {
-          object : HazeEffectRenderer<Unit>, HazeEffectRendererBackdrop<Unit> {
-            override fun HazeEffectDrawScope.draw(style: Unit) = drawInput()
-            override fun HazeEffectRuntimeDrawScope.backdropEffect(style: Unit) = HazeEffectBackdrop(redEffect())
-          }
-        },
-        Unit, checkNotNull(first.surface.boundsInOwner()), listOf(first.surface),
-      )
-      listOf(checkNotNull(cluster).surface, sibling.surface)
-    }
-    setContent {
-      Box(Modifier.size(200.dp, 100.dp).testTag("probe").background(Color.White)) {
-        Box(Modifier.size(200.dp, 100.dp).then(BridgeOwnerElement(owner))) {
-          Box(Modifier.size(100.dp, 80.dp).hazeEffect(first, input, Unit))
-          Box(Modifier.offset(x = 60.dp).size(100.dp, 80.dp).hazeEffect(sibling, input, Unit))
-        }
-      }
-    }
-    refreshNativeFrame()
-    assertThat(owner.groups).isGreaterThan(0)
-    val renderer = checkNotNull(cluster).nativeRendererForTest()
-    assertThat(renderer, "a rejected cluster keeps its native renderer").isNotNull()
-    repeat(3) {
-      composeTestRule.runOnIdle { owner.invalidateDraw() }
-      refreshNativeFrame()
-      assertThat(checkNotNull(cluster).nativeRendererForTest()).isSameInstanceAs(renderer)
-    }
-    composeTestRule.runOnIdle {
-      owner.resolveSurfaces = null
-      cluster.dispose()
-    }
-  }
-
-  @Test
   fun nativeBackdrop_temporaryConfiguredBudgetFallback_recoveryFootprintUsesLiveMaterialTransform() = runScreenshotTest {
     val owner = BridgeOwner(allowGroup = false)
     val input = HazeInput.Backdrop(HazeState())
@@ -293,12 +249,6 @@ class HazeEffectSurfaceBackdropProofTest : ScreenshotTest() {
       owner.resolveSurfaces = null
       cluster?.dispose()
     }
-  }
-
-  // shortcut: reflection on private state (the wrapper's `renderer` is the ConfiguredSurface), since the renderer factory is not injectable; replace if one is added.
-  private fun HazeConfiguredEffectSurface<*>.nativeRendererForTest(): Any? {
-    val surface = javaClass.getDeclaredField("renderer").apply { isAccessible = true }.get(this)
-    return surface.javaClass.getDeclaredField("nativeRenderer").apply { isAccessible = true }.get(surface)
   }
 
   /**

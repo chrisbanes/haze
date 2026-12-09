@@ -142,7 +142,7 @@ private object GlassDirectDrawPrograms {
 }
 
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
-private class GlassRimUniformProvider(private val shader: RuntimeShader) : RuntimeShaderUniformProvider {
+internal class GlassRimUniformProvider(private val shader: RuntimeShader) : RuntimeShaderUniformProvider {
   override fun setColorUniform(name: String, color: Color) = shader.setColorUniform(name, color.toAndroidColorLong())
 
   override fun setFloatUniform(name: String, value: Float) = shader.setFloatUniform(name, value)

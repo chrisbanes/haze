@@ -76,6 +76,7 @@ import assertk.assertions.isNull
 import assertk.assertions.isSameInstanceAs
 import assertk.assertions.isTrue
 import dev.chrisbanes.haze.test.createTestWindow
+import dev.chrisbanes.haze.test.registeredSnapshotApplyObservers
 import java.awt.Frame
 import kotlin.coroutines.CoroutineContext
 import kotlin.test.Test
@@ -986,6 +987,7 @@ class HazeEffectSurfaceDrawTest {
     var updates = 0
     var result = 0
     var configured: HazeConfiguredEffectSurface<Unit>? = null
+    lateinit var dispatches: ArrayDeque<Runnable>
     val factory = HazeEffectFactory<Unit> {
       object : HazeEffectRenderer<Unit>, HazeEffectRendererLifecycle<Unit> {
         override fun update(scope: HazeEffectLifecycleScope, style: Unit, sampling: HazeSampling) {
@@ -998,7 +1000,10 @@ class HazeEffectSurfaceDrawTest {
       }
     }
     owner.resolveSurfaces = {
-      configured = configured ?: anchor.surface.createConfiguredSurface(factory, Unit, Rect(0f, 0f, 20f, 20f), listOf(anchor.surface))
+      if (configured == null) {
+        dispatches = holdNodeDispatches(anchor.surface.node)
+        configured = anchor.surface.createConfiguredSurface(factory, Unit, Rect(0f, 0f, 20f, 20f), listOf(anchor.surface))
+      }
       listOf(checkNotNull(configured).surface)
     }
     setContent {
@@ -1011,17 +1016,10 @@ class HazeEffectSurfaceDrawTest {
     waitForIdle()
     val original = checkNotNull(configured)
     assertThat(result).isEqualTo(1)
-    val configuredRenderer = original.javaClass.getDeclaredField("renderer").apply { isAccessible = true }.get(original)
-    val observer = configuredRenderer.javaClass.getDeclaredField("observer").apply { isAccessible = true }.get(configuredRenderer)
-    val executorField = observer.javaClass.getDeclaredField("onChangedExecutor").apply { isAccessible = true }
-
-    @Suppress("UNCHECKED_CAST")
-    val originalExecutor = executorField.get(observer) as ((() -> Unit) -> Unit)
-    val held = mutableListOf<() -> Unit>()
-    executorField.set(observer, { command: () -> Unit -> held += command })
     mainClock.autoAdvance = false
     val beforeDetachUpdates = updates
     runOnIdle {
+      assertThat(dispatches).isEmpty()
       Thread {
         Snapshot.withMutableSnapshot { source.value = 2 }
         Snapshot.sendApplyNotifications()
@@ -1029,7 +1027,7 @@ class HazeEffectSurfaceDrawTest {
         start()
         join()
       }
-      assertThat(held.size).isEqualTo(1)
+      assertThat(dispatches.size).isEqualTo(1)
       active.value = false
     }
     mainClock.advanceTimeByFrame()
@@ -1038,7 +1036,9 @@ class HazeEffectSurfaceDrawTest {
     val detachedUpdates = updates
     val detachedChanges = owner.changes
     assertThat(detachedUpdates).isEqualTo(beforeDetachUpdates)
-    runOnIdle { originalExecutor(held.single()) }
+    runOnIdle {
+      while (dispatches.isNotEmpty()) dispatches.removeFirst().run()
+    }
     repeat(3) { mainClock.advanceTimeByFrame() }
     waitForIdle()
     assertThat(updates).isEqualTo(detachedUpdates)
@@ -1103,6 +1103,7 @@ class HazeEffectSurfaceDrawTest {
     var ownerThread: Thread? = null
     var wrongThread = false
     var configured: HazeConfiguredEffectSurface<Int>? = null
+    var registrationsBefore = 0
     val factory = HazeEffectFactory<Int> {
       object : HazeEffectRenderer<Int>, HazeEffectRendererLifecycle<Int> {
         override fun update(scope: HazeEffectLifecycleScope, style: Int, sampling: HazeSampling) {
@@ -1117,7 +1118,10 @@ class HazeEffectSurfaceDrawTest {
       }
     }
     owner.resolveSurfaces = {
-      configured = configured ?: anchor.surface.createConfiguredSurface(factory, 0, Rect(0f, 0f, 20f, 20f), listOf(anchor.surface))
+      if (configured == null) {
+        registrationsBefore = anchor.surface.node.configuredSurfaceCountForTest
+        configured = anchor.surface.createConfiguredSurface(factory, 0, Rect(0f, 0f, 20f, 20f), listOf(anchor.surface))
+      }
       listOf(checkNotNull(configured).surface)
     }
     setContent {
@@ -1164,8 +1168,11 @@ class HazeEffectSurfaceDrawTest {
         start()
         join()
       }
+      val node = anchor.surface.node
+      assertThat(node.configuredSurfaceCountForTest).isEqualTo(registrationsBefore + 1)
       checkNotNull(configured).dispose()
       owner.resolveSurfaces = { emptyList() }
+      assertThat(node.configuredSurfaceCountForTest, "configured registrations after disposal").isEqualTo(registrationsBefore)
     }
     val disposedUpdates = updates
     val disposedChanges = owner.changes
@@ -1216,12 +1223,10 @@ class HazeEffectSurfaceDrawTest {
       shouldFail = true
       assertFailure { configured.update(2, Rect(0f, 0f, 20f, 20f), listOf(anchor.surface)) }.isInstanceOf<IllegalStateException>()
       assertThat(result).isEqualTo(1)
-      val renderer = configured.javaClass.getDeclaredField("renderer").apply { isAccessible = true }.get(configured)
-      val tracked = renderer.javaClass.getDeclaredField("trackedScope").apply { isAccessible = true }.get(renderer) as HazeEffectLifecycleScopeImpl
       attempted.value = 5
-      assertThat(tracked.localsChanged()).isFalse()
+      assertThat(configured.localsChangedForTest()).isFalse()
       successful.value = 6
-      assertThat(tracked.localsChanged()).isTrue()
+      assertThat(configured.localsChangedForTest()).isTrue()
       shouldFail = false
       configured.update(1, Rect(0f, 0f, 20f, 20f), listOf(anchor.surface))
     }
@@ -1249,8 +1254,6 @@ class HazeEffectSurfaceDrawTest {
     var detaches = 0
     var disposals = 0
     var attemptedUpdates = 0
-    val registered = anchor.surface.node.javaClass.getDeclaredField("configuredSurfaces").apply { isAccessible = true }
-    val registrationsBefore = (registered.get(anchor.surface.node) as Set<*>).size
     val attempted = mutableStateOf(1)
     val failing = HazeEffectFactory<Unit> {
       object : HazeEffectRenderer<Unit>, HazeEffectRendererLifecycle<Unit> {
@@ -1269,17 +1272,16 @@ class HazeEffectSurfaceDrawTest {
       }
     }
     runOnIdle {
-      val observers = Class.forName("androidx.compose.runtime.snapshots.SnapshotKt")
-        .getDeclaredField("applyObservers").apply { isAccessible = true }
-      val before = (observers.get(null) as List<*>).size
+      val observersBefore = registeredSnapshotApplyObservers().size
+      val registrationsBefore = anchor.surface.node.configuredSurfaceCountForTest
       assertFailure {
         anchor.surface.createConfiguredSurface(failing, Unit, Rect(0f, 0f, 20f, 20f), listOf(anchor.surface))
       }.isInstanceOf<IllegalStateException>()
-      assertThat((observers.get(null) as List<*>).size).isEqualTo(before)
+      assertThat(registeredSnapshotApplyObservers().size).isEqualTo(observersBefore)
+      assertThat(anchor.surface.node.configuredSurfaceCountForTest).isEqualTo(registrationsBefore)
     }
     assertThat(detaches).isEqualTo(1)
     assertThat(disposals).isEqualTo(1)
-    assertThat((registered.get(anchor.surface.node) as Set<*>).size).isEqualTo(registrationsBefore)
     runOnIdle { attempted.value = 2 }
     waitForIdle()
     assertThat(attemptedUpdates).isEqualTo(1)
