@@ -34,8 +34,9 @@ update the independent acceptance set in `scripts/verify_screenshot_matrix.py` a
 and tests so discovery cannot silently omit it.
 
 Gradle resolves Robolectric runtime jars before tests run; Robolectric itself runs offline using the
-resolved jars. On GitHub Actions (`GITHUB_ACTIONS=true`), Gradle prefers Google's Maven Central
-mirror for `org.robolectric:android-all-instrumented` only, with Maven Central following it. An HTTP
+resolved jars. On GitHub Actions (`GITHUB_ACTIONS=true`), Gradle tries Google's Maven Central mirror
+first for all Maven Central artifacts in plugin and dependency resolution for both the root build and
+`gradle/build-logic`, falling back to Maven Central when the mirror returns HTTP 404 for a module. An HTTP
 429 while resolving a jar is a dependency download failure, not a missing SDK in the offline test.
 To diagnose resolution for the library screenshot tests, run:
 

@@ -10,6 +10,9 @@ pluginManagement {
         includeGroupAndSubgroups("com.google")
       }
     }
+    if (providers.environmentVariable("GITHUB_ACTIONS").orNull == "true") {
+      maven("https://maven-central.storage-download.googleapis.com/maven2/")
+    }
     mavenCentral()
     gradlePluginPortal()
   }
@@ -23,6 +26,9 @@ dependencyResolutionManagement {
         includeGroupAndSubgroups("com.android")
         includeGroupAndSubgroups("com.google")
       }
+    }
+    if (providers.environmentVariable("GITHUB_ACTIONS").orNull == "true") {
+      maven("https://maven-central.storage-download.googleapis.com/maven2/")
     }
     mavenCentral()
     gradlePluginPortal()
