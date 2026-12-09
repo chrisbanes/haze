@@ -56,6 +56,8 @@ import kotlin.math.floor
 import kotlin.math.max
 import kotlinx.coroutines.launch
 
+internal const val GLASS_CONTENT_SHADER_NAME = "content"
+
 @OptIn(ExperimentalHazeApi::class, InternalHazeApi::class)
 internal class RuntimeShaderGlassDelegate(
   private val effect: GlassRuntimeEffect,
@@ -1854,8 +1856,7 @@ internal class RuntimeShaderGlassDelegate(
   ) {
     // The output effect replaces this layer's effect, so the optical effect is not attached.
     interactionOptical.bind(layer, key, uniforms, attach = !outputTargetsLayer) {
-      setOpticalUniforms(key, mergedFieldScratch)
-      setInteractionOpticalUniforms(uniforms)
+      setInteractiveOpticalUniforms(key, uniforms, mergedFieldScratch)
     }
   }
 
@@ -1865,8 +1866,7 @@ internal class RuntimeShaderGlassDelegate(
     uniforms: GlassInteractionUniforms,
   ) {
     interactionDetail.bind(layer, key, uniforms) {
-      setRefractionDetailUniforms(key, mergedFieldScratch)
-      setInteractionDetailUniforms(uniforms)
+      setRefractionDetailStageUniforms(key, uniforms, mergedFieldScratch)
     }
   }
 
@@ -1876,8 +1876,7 @@ internal class RuntimeShaderGlassDelegate(
     uniforms: GlassInteractionUniforms,
   ) {
     interactionDetailCoverage.bind(layer, key, uniforms) {
-      setRefractionDetailUniforms(key, mergedFieldScratch)
-      setInteractionDetailUniforms(uniforms)
+      setRefractionDetailStageUniforms(key, uniforms, mergedFieldScratch)
     }
   }
 
@@ -1900,7 +1899,7 @@ internal class RuntimeShaderGlassDelegate(
     val outputEffect = interactionOutputEffect ?: traceCreateRenderEffect {
       createMutableRuntimeShaderRenderEffect(
         effect = GLASS_INTERACTION_OUTPUT_EFFECT,
-        shaderNames = arrayOf("content"),
+        shaderNames = arrayOf(GLASS_CONTENT_SHADER_NAME),
         inputs = arrayOf(input),
       )
     }.also {
@@ -2222,10 +2221,7 @@ internal class RuntimeShaderGlassDelegate(
         }
         val shader = checkNotNull(fusedShader)
         val updateUniforms: RuntimeShaderUniformProvider.() -> Unit = {
-          setOpticalUniforms(key.optical, mergedFieldScratch)
-          key.detail?.let { setRefractionDetailUniforms(it, mergedFieldScratch) }
-          key.interaction?.let { setFusedInteractionOpticalUniforms(it) }
-          if (nextInputKey.circularOptics) setCircularOpticsUniforms(key.optical.cornerRadii, key.optical.mergedField, mergedFieldScratch)
+          setFusedUniforms(key.optical, key.detail, key.interaction, nextInputKey.circularOptics, mergedFieldScratch)
         }
         val optical = if (inputChanged && !recreatedShader) {
           shader.updateInputs(
@@ -2256,9 +2252,7 @@ internal class RuntimeShaderGlassDelegate(
           refractionDetailShader = it
         }
         val updateDetailUniforms: RuntimeShaderUniformProvider.() -> Unit = {
-          setRefractionDetailUniforms(detailKey, mergedFieldScratch)
-          key.interaction?.let(::setInteractionDetailUniforms)
-          if (nextInputKey.circularOptics) setCircularOpticsUniforms(detailKey.cornerRadii, detailKey.mergedField, mergedFieldScratch)
+          setRefractionDetailStageUniforms(detailKey, key.interaction, mergedFieldScratch, nextInputKey.circularOptics)
         }
         val detail = if (existingDetailShader != null && inputChanged) {
           detailShader.updateInputs(inputs = arrayOf(backdropInput), uniforms = updateDetailUniforms)
@@ -2348,12 +2342,10 @@ internal class RuntimeShaderGlassDelegate(
       ).also { fusedDepthInputShaders = it }
     val progressiveMask = blur.progressive?.toShader(blur.maskSize)
     val horizontal = shaders.horizontal.updateInputs(inputs = arrayOf(input)) {
-      setGlassBlurUniforms(blur, plan.horizontalKernel, sampleSize.width, sampleSize.height)
-      progressiveMask?.let { setChildShader("mask", it) }
+      setGlassBlurUniforms(blur, plan.horizontalKernel, sampleSize.width, sampleSize.height, progressiveMask)
     }
     val vertical = shaders.vertical.updateInputs(inputs = arrayOf(horizontal)) {
-      setGlassBlurUniforms(blur, plan.verticalKernel, sampleSize.width, sampleSize.height)
-      progressiveMask?.let { setChildShader("mask", it) }
+      setGlassBlurUniforms(blur, plan.verticalKernel, sampleSize.width, sampleSize.height, progressiveMask)
     }
     return createGlassDepthInputRenderEffect(
       sharp = input,
@@ -2445,8 +2437,8 @@ internal class RuntimeShaderGlassDelegate(
         kernel = key.plan.horizontalKernel,
         sampleWidth = key.plan.sampleSize.width.toFloat(),
         sampleHeight = key.plan.sampleSize.height.toFloat(),
+        mask = progressiveMask,
       )
-      progressiveMask?.let { setChildShader("mask", it) }
     }
     val vertical = verticalShader.updateUniforms {
       setGlassBlurUniforms(
@@ -2454,8 +2446,8 @@ internal class RuntimeShaderGlassDelegate(
         kernel = key.plan.verticalKernel,
         sampleWidth = key.plan.sampleSize.width.toFloat(),
         sampleHeight = key.plan.sampleSize.height.toFloat(),
+        mask = progressiveMask,
       )
-      progressiveMask?.let { setChildShader("mask", it) }
     }
     return GlassBlurRenderEffects(
       key = key,
@@ -2470,7 +2462,7 @@ internal class RuntimeShaderGlassDelegate(
       traceCreateRenderEffect {
         createMutableRuntimeShaderRenderEffect(
           effect = effect(),
-          shaderNames = arrayOf("content"),
+          shaderNames = arrayOf(GLASS_CONTENT_SHADER_NAME),
           inputs = arrayOf(null),
         )
       }
@@ -2617,7 +2609,7 @@ internal fun createFusedGlassRenderEffect(
   circularOptics: Boolean = false,
 ): MutableRuntimeShaderRenderEffect = createMutableRuntimeShaderRenderEffect(
   effect = fusedGlassRuntimeEffect(interactionOptics, sharpDetail, merged)[cornerShader, coverageOutset, circularOptics],
-  shaderNames = arrayOf("content"),
+  shaderNames = arrayOf(GLASS_CONTENT_SHADER_NAME),
   inputs = arrayOf(input),
 )
 
@@ -2642,7 +2634,7 @@ internal fun createGlassBlurRenderEffectWithInput(
   clampToMaterial: Boolean = false,
 ): MutableRuntimeShaderRenderEffect = createMutableRuntimeShaderRenderEffect(
   effect = (if (progressive) GLASS_PROGRESSIVE_BLUR_EFFECT else GLASS_BLUR_EFFECT)[horizontal, clampToMaterial],
-  shaderNames = arrayOf("content"),
+  shaderNames = arrayOf(GLASS_CONTENT_SHADER_NAME),
   inputs = arrayOf(input),
 )
 
@@ -2669,7 +2661,7 @@ internal fun createRetainedGlassOpticalRenderEffect(
 ): MutableRuntimeShaderRenderEffect =
   createMutableRuntimeShaderRenderEffect(
     effect = (if (merged) GLASS_MERGED_OPTICAL_EFFECT else GLASS_OPTICAL_EFFECT)[cornerShader, coverageOutset],
-    shaderNames = arrayOf("content"),
+    shaderNames = arrayOf(GLASS_CONTENT_SHADER_NAME),
     inputs = arrayOf(null),
   )
 
@@ -2692,7 +2684,7 @@ private fun createRefractionDetailRenderEffect(
       coverageOnly -> GLASS_REFRACTION_DETAIL_COVERAGE_EFFECT
       else -> GLASS_REFRACTION_DETAIL_EFFECT
     }[cornerShader, coverageOutset, circularOptics],
-    shaderNames = arrayOf("content"),
+    shaderNames = arrayOf(GLASS_CONTENT_SHADER_NAME),
     inputs = arrayOf(input),
   )
 
@@ -2702,7 +2694,7 @@ internal fun createRetainedGlassRimRenderEffect(
 ): MutableRuntimeShaderRenderEffect =
   createMutableRuntimeShaderRenderEffect(
     effect = (if (merged) GLASS_MERGED_RIM_EFFECT else GLASS_RIM_EFFECT)[cornerShader],
-    shaderNames = arrayOf("content"),
+    shaderNames = arrayOf(GLASS_CONTENT_SHADER_NAME),
     inputs = arrayOf(null),
   )
 
@@ -2711,6 +2703,7 @@ internal fun RuntimeShaderUniformProvider.setGlassBlurUniforms(
   kernel: SemanticBlurKernel,
   sampleWidth: Float,
   sampleHeight: Float,
+  mask: Shader? = null,
 ) {
   setFloatUniform("sampleSize", sampleWidth, sampleHeight)
   setFloatUniform("sourceIsOpaque", if (key.sourceIsOpaque) 1f else 0f)
@@ -2735,6 +2728,7 @@ internal fun RuntimeShaderUniformProvider.setGlassBlurUniforms(
     setFloatUniform("offset$index", tap?.offsetPx ?: 0f)
     setFloatUniform("weight$index", tap?.weight ?: 0f)
   }
+  mask?.let { setChildShader("mask", it) }
 }
 
 /**
@@ -2874,6 +2868,31 @@ internal fun RuntimeShaderUniformProvider.setOpticalUniforms(
   key.mergedField?.let { setMergedFieldUniforms(it, includeTint = true, includeOptics = true, scratch = scratch) }
 }
 
+internal fun RuntimeShaderUniformProvider.setInteractiveOpticalUniforms(
+  key: GlassOpticalEffectKey,
+  interaction: GlassInteractionUniforms,
+  scratch: MergedFieldUniformScratch,
+) {
+  setOpticalUniforms(key, scratch)
+  setInteractionOpticalUniforms(interaction)
+}
+
+internal fun RuntimeShaderUniformProvider.setFusedUniforms(
+  optical: GlassOpticalEffectKey,
+  detail: GlassRefractionDetailEffectKey?,
+  interaction: GlassInteractionUniforms?,
+  circularOptics: Boolean,
+  scratch: MergedFieldUniformScratch,
+) {
+  setOpticalUniforms(optical, scratch)
+  detail?.let { setRefractionDetailUniforms(it, scratch) }
+  if (interaction != null) {
+    setInteractionOpticalUniforms(interaction)
+    setFloatUniform("interactionOpticalActive", if (interaction.hasOptics) 1f else 0f)
+  }
+  if (circularOptics) setCircularOpticsUniforms(optical.cornerRadii, optical.mergedField, scratch)
+}
+
 internal fun RuntimeShaderUniformProvider.setRefractionDetailUniforms(
   key: GlassRefractionDetailEffectKey,
   scratch: MergedFieldUniformScratch = MergedFieldUniformScratch(),
@@ -2898,6 +2917,17 @@ internal fun RuntimeShaderUniformProvider.setRefractionDetailUniforms(
   setFloatUniform("detailIntensity", key.detailIntensity)
   setFloatUniform("detailVisibility", key.detailVisibility)
   key.mergedField?.let { setMergedFieldUniforms(it, includeOptics = true, scratch = scratch) }
+}
+
+internal fun RuntimeShaderUniformProvider.setRefractionDetailStageUniforms(
+  key: GlassRefractionDetailEffectKey,
+  interaction: GlassInteractionUniforms?,
+  scratch: MergedFieldUniformScratch,
+  circularOptics: Boolean = false,
+) {
+  setRefractionDetailUniforms(key, scratch)
+  if (interaction != null) setInteractionDetailUniforms(interaction)
+  if (circularOptics) setCircularOpticsUniforms(key.cornerRadii, key.mergedField, scratch)
 }
 
 internal fun RuntimeShaderUniformProvider.setRimUniforms(
@@ -2944,7 +2974,7 @@ internal fun RuntimeShaderUniformProvider.setRimUniforms(
   }
 }
 
-internal fun RuntimeShaderUniformProvider.setInteractionOpticalUniforms(
+private fun RuntimeShaderUniformProvider.setInteractionOpticalUniforms(
   uniforms: GlassInteractionUniforms,
 ) {
   setInteractionPositionUniforms(uniforms)
@@ -2952,14 +2982,7 @@ internal fun RuntimeShaderUniformProvider.setInteractionOpticalUniforms(
   setFloatUniform("interactionWhitePointDelta", uniforms.whitePointDelta)
 }
 
-private fun RuntimeShaderUniformProvider.setFusedInteractionOpticalUniforms(
-  uniforms: GlassInteractionUniforms,
-) {
-  setInteractionOpticalUniforms(uniforms)
-  setFloatUniform("interactionOpticalActive", if (uniforms.hasOptics) 1f else 0f)
-}
-
-internal fun RuntimeShaderUniformProvider.setInteractionDetailUniforms(
+private fun RuntimeShaderUniformProvider.setInteractionDetailUniforms(
   uniforms: GlassInteractionUniforms,
 ) {
   setInteractionPositionUniforms(uniforms)
@@ -2984,7 +3007,7 @@ internal fun RuntimeShaderUniformProvider.setInteractionLightingUniforms(
   }
 }
 
-private fun RuntimeShaderUniformProvider.setInteractionOutputUniforms(
+internal fun RuntimeShaderUniformProvider.setInteractionOutputUniforms(
   uniforms: GlassInteractionUniforms,
   featherWidth: Float,
 ) {

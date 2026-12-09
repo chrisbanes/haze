@@ -46,4 +46,49 @@ internal object UniformArrayProbe {
     provider.setFloatUniform("count", floatArrayOf(count.toFloat()))
     provider.setFloatUniform("expected", floatArrayOf(expected(count)))
   }
+
+  private val comments = Regex("""//[^\n]*|/\*[\s\S]*?\*/""")
+  private val uniformToken = Regex("""\buniform\b""")
+  private val declaration = Regex(
+    """(layout\s*\(\s*color\s*\)\s*)?\buniform\s+(\w+)\s+(\w+)(?:\s*\[\s*(\d+)\s*])?\s*;""",
+  )
+  private val floatType = Regex("""(?:half|float|vec)[234]?""")
+
+  fun diff(
+    source: String,
+    uniforms: ArrayCapturingUniforms,
+    unusedDeclarations: Set<String> = emptySet(),
+  ): List<String> {
+    val uncommented = source.replace(comments, " ")
+    val declared = declaration.findAll(uncommented).associate { match ->
+      val (layout, type, name, arraySize) = match.destructured
+      val count = arraySize.toIntOrNull() ?: 1
+      val width = type.last().digitToIntOrNull() ?: 1
+      name to when {
+        layout.isNotEmpty() -> "color"
+        type == "shader" -> "shader"
+        type == "int" -> "int[$count]"
+        floatType.matches(type) -> "float[${count * width}]"
+        else -> type
+      }
+    }
+    val declarationCount = uniformToken.findAll(uncommented).count()
+    if (declared.size != declarationCount) {
+      return listOf("Uniform parser read ${declared.size} of $declarationCount declarations")
+    }
+    val body = if (unusedDeclarations.isNotEmpty()) uncommented.replace(declaration, " ") else ""
+    val uploaded = uniforms.uploads
+    return buildList {
+      for ((name, type) in declared.toList().sortedBy { it.first }) {
+        val uploadTypes = uploaded[name]
+        when {
+          uploadTypes == null && (name !in unusedDeclarations || Regex("""\b${Regex.escape(name)}\b""").containsMatchIn(body)) ->
+            add("Missing uniform: $name ($type)")
+          uploadTypes != null && uploadTypes != setOf(type) -> add("Uniform type mismatch: $name declared $type, uploaded $uploadTypes")
+        }
+      }
+      for (name in (uploaded.keys - declared.keys).sorted()) add("Undeclared upload: $name (${uploaded.getValue(name)})")
+      for (name in (unusedDeclarations - declared.keys).sorted()) add("Stale unused declaration: $name")
+    }
+  }
 }
