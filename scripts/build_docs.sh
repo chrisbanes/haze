@@ -13,9 +13,11 @@ if [ "${1:-}" = "--offline" ]; then
     shift
 fi
 
+# The required docs job also runs for changelog-only PRs that skip the main build.
 ./gradlew \
     --no-scan \
     ${offline:+"$offline"} \
+    :checkRepositoryConventions \
     :internal:dokka:dokkaGenerate \
     :sample:web:wasmJsBrowserDistribution
 

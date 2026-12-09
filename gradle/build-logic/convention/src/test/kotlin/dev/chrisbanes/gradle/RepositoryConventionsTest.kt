@@ -6,6 +6,7 @@ package dev.chrisbanes.gradle
 import assertk.assertThat
 import assertk.assertions.containsExactly
 import assertk.assertions.isEmpty
+import assertk.assertions.isTrue
 import java.io.File
 import org.jetbrains.kotlin.CoreEnvironmentDeprecation
 import org.jetbrains.kotlin.cli.extensionsStorage
@@ -23,6 +24,12 @@ import org.junit.jupiter.api.TestInstance
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class RepositoryConventionsTest {
+  private val root = File(".").canonicalFile.also {
+    assertThat(
+      it.resolve("settings.gradle.kts").isFile && it.resolve("CHANGELOG.md").isFile,
+      "Haze repository root at $it (expected settings.gradle.kts and CHANGELOG.md)",
+    ).isTrue()
+  }
   private val disposable = Disposer.newDisposable()
 
   @OptIn(CoreEnvironmentDeprecation::class, CompilerConfiguration.Internals::class, ExperimentalCompilerApi::class)
@@ -34,7 +41,6 @@ class RepositoryConventionsTest {
     )
     KtPsiFactory(environment.project, markGenerated = false)
   }
-  private val root = File(".").canonicalFile
   private val files by lazy {
     root.walkTopDown().onEnter { dir ->
       !dir.name.startsWith('.') && dir.name !in setOf("build", "node_modules")
@@ -159,6 +165,25 @@ class RepositoryConventionsTest {
     assertThat(file.bannedAssertions().map { it.substringBefore(':') })
       .containsExactly("2", "3", "4", "9", "10", "13", "14")
     assertThat(kotlin("fun check() { value.isEqualTo(null) }").bannedAssertions()).isEmpty()
+  }
+
+  @Test
+  fun bannedAssertions_rejectJUnitJupiterAndJUnit3Assertions() {
+    val file = kotlin(
+      """
+      import org.junit.jupiter.api.Test
+      import org.junit.jupiter.api.Assertions.assertTrue
+      import org.junit.jupiter.api.assertThrows
+      import junit.framework.Assert.*
+
+      fun check() {
+        org.junit.jupiter.api.Assertions.assertFalse(false)
+        junit.framework.Assert.assertEquals(1, 1)
+      }
+      """,
+    )
+    assertThat(file.bannedAssertions().map { it.substringBefore(':') }.distinct())
+      .containsExactly("2", "3", "4", "7", "8")
   }
 
   @Test

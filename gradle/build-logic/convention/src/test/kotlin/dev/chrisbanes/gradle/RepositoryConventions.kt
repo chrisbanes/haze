@@ -84,10 +84,14 @@ internal fun KtFile.unstableEffectRuntimes(): List<String> {
 }
 
 internal fun KtFile.bannedAssertions(): List<String> = buildList {
-  val banned = Regex("""(?:kotlin\.test\.assert\w*|org\.junit\.Assert(?:\.\w+)*|com\.google\.common\.truth(?:\.\w+)*)""")
+  val banned = Regex(
+    """(?:kotlin\.test\.assert\w*|org\.junit\.jupiter\.api\.assert\w*|""" +
+      """(?:org\.junit\.Assert|org\.junit\.jupiter\.api\.Assertions|junit\.framework\.Assert|com\.google\.common\.truth)(?:\.\w+)*)""",
+  )
+  val assertionPackages = setOf("kotlin.test", "org.junit", "org.junit.jupiter.api", "junit.framework")
   for (directive in importDirectives) {
     val name = directive.importedFqName?.asString().orEmpty()
-    if (banned.matches(name) || (name in setOf("kotlin.test", "org.junit") && directive.isAllUnder)) {
+    if (banned.matches(name) || (name in assertionPackages && directive.isAllUnder)) {
       add("${lineOf(directive.textOffset)}: use explicit AssertK assertion imports (${directive.text})")
     }
   }

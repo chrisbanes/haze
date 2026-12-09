@@ -1887,7 +1887,7 @@ For more information, see https://chrisbanes.github.io/haze/migrating-0.9/
 
 ### Fixed
 * Apply Jetpack Compose Shape to HazeChild.kt on init by [@almozavr](https://github.com/almozavr) in [#55](https://github.com/chrisbanes/haze/pull/55)
-* Port [#55](https://github.com/chrisbanes/haze/pull/55) to :haze in [#56](https://github.com/chrisbanes/haze/pull/56) by [@almozavr](https://github.com/almozavr)
+* Port [#55](https://github.com/chrisbanes/haze/pull/55) to :haze in [#56](https://github.com/chrisbanes/haze/pull/56)
 
 ### New Contributors
 * [@almozavr](https://github.com/almozavr) made their first contribution in [#55](https://github.com/chrisbanes/haze/pull/55)
