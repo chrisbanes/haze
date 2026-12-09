@@ -55,6 +55,8 @@ kotlin {
     named("androidHostTest") {
       dependencies {
         implementation(projects.internal.contextTest)
+        implementation(libs.skiko.awt)
+        runtimeOnly(libs.skiko.awt.runtime.all)
       }
     }
   }

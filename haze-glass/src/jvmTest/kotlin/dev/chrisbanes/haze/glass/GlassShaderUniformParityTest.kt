@@ -16,6 +16,7 @@ import assertk.assertions.each
 import assertk.assertions.isEmpty
 import assertk.assertions.isEqualTo
 import dev.chrisbanes.haze.HazeProgressive
+import dev.chrisbanes.haze.test.ShaderUniformUploads
 import kotlin.test.Test
 import org.jetbrains.skia.RuntimeEffect
 import org.jetbrains.skia.RuntimeShaderBuilder
@@ -34,7 +35,7 @@ class GlassShaderUniformParityTest {
       MergedFieldUniformScratch(),
     )
 
-    assertThat(uniforms.uploadCounts.values).each { it.isEqualTo(1) }
+    assertThat(uniforms.uploads.counts.values).each { it.isEqualTo(1) }
   }
 
   @Test
@@ -143,7 +144,7 @@ class GlassShaderUniformParityTest {
           provider(params.coordinates.materialOrigin, checkNotNull(params.mergedField))?.skiaShader?.close()
         }
       }
-      assertThat(UniformArrayProbe.diff(source, uniforms), "merged background corner=$corner").isEmpty()
+      assertThat(uniforms.uploads.diff(source), "merged background corner=$corner").isEmpty()
     }
   }
 
@@ -173,7 +174,7 @@ class GlassShaderUniformParityTest {
     UniformArrayProbe.set(uniforms, count = 2)
     uniforms.setFloatUniform("unexpected", 1f)
     uniforms.setFloatUniform("values", floatArrayOf(1f))
-    assertThat(UniformArrayProbe.diff(UniformArrayProbe.SOURCE, uniforms)).containsExactly(
+    assertThat(uniforms.uploads.diff(UniformArrayProbe.SOURCE)).containsExactly(
       "Missing uniform: content (shader)",
       "Uniform type mismatch: values declared float[16], uploaded [float[16], float[1]]",
       "Undeclared upload: unexpected ([float[1]])",
@@ -190,7 +191,7 @@ class GlassShaderUniformParityTest {
       uniform highp float opacity;
       /* uniform float alsoCommentedOut; */
     """
-    assertThat(UniformArrayProbe.diff(source, ArrayCapturingUniforms())).containsExactly(
+    assertThat(ShaderUniformUploads().diff(source)).containsExactly(
       "Uniform parser read 1 of 4 declarations",
     )
   }
@@ -208,7 +209,7 @@ class GlassShaderUniformParityTest {
       Shader.makeEmpty().use { uniforms.setChildShader(GLASS_CONTENT_SHADER_NAME, it.asComposeShader()) }
     }
     uniforms.upload()
-    assertThat(UniformArrayProbe.diff(source, uniforms, unusedDeclarations), variant).isEmpty()
+    assertThat(uniforms.uploads.diff(source, unusedDeclarations), variant).isEmpty()
   }
 
   private fun compile(variant: String, source: String): RuntimeEffect = try {

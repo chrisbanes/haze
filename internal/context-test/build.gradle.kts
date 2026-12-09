@@ -31,6 +31,7 @@ kotlin {
         implementation(libs.androidx.test.ext.junit)
         implementation(libs.androidx.compose.ui.test.manifest)
         api(libs.robolectric)
+        implementation(libs.assertk)
       }
     }
   }
