@@ -139,7 +139,7 @@ class GlassGeometryPropertyTest {
   private fun nextFloatAbove(value: Float): Float = when {
     value < 0f -> Float.fromBits(value.toBits() - 1)
     value > 0f -> Float.fromBits(value.toBits() + 1)
-    else -> 1e-12f
+    else -> MIN_GLASS_RENDER_VALUE
   }
 
   private fun weightAtGap(gap: Float): Float = GlassMergedField(

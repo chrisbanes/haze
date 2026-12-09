@@ -99,8 +99,8 @@ class GlassSpringScaleTest : ContextTest() {
         } else {
           effect.currentMaterialTransform(size)
         }
-        assertThat(selected.scaleX).isEqualTo(Float.MIN_VALUE)
-        assertThat(selected.scaleY).isEqualTo(Float.MIN_VALUE)
+        assertThat(selected.scaleX).isEqualTo(MIN_GLASS_RENDER_VALUE)
+        assertThat(selected.scaleY).isEqualTo(MIN_GLASS_RENDER_VALUE)
         assertThat(selected.pivot.x.isFinite() && selected.pivot.y.isFinite()).isTrue()
         assertThat(unselected).isEqualTo(HazeEffectContentTransform.Identity)
         scope.launch { source.emit(PressInteraction.Release(press)) }
@@ -146,7 +146,7 @@ class GlassSpringScaleTest : ContextTest() {
           fixture.emit(press)
           settle(fixture)
           assertThat(fixture.transform().scaleX).isEqualTo(x)
-          assertThat(fixture.transform().scaleY).isEqualTo(y)
+          assertThat(fixture.transform().scaleY).isEqualTo(if (y == Float.MIN_VALUE) MIN_GLASS_RENDER_VALUE else y)
           fixture.emit(PressInteraction.Release(press))
           settle(fixture)
           assertThat(fixture.transform()).isEqualTo(HazeEffectContentTransform.Identity)
@@ -183,7 +183,7 @@ class GlassSpringScaleTest : ContextTest() {
         fixture.emit(PressInteraction.Release(press))
         settle(fixture)
         assertThat(fixture.transform().scaleX).isEqualTo(0.000001f)
-        assertThat(fixture.transform().scaleY).isEqualTo(Float.MIN_VALUE)
+        assertThat(fixture.transform().scaleY).isEqualTo(MIN_GLASS_RENDER_VALUE)
         fixture.emit(HoverInteraction.Exit(hover))
         settle(fixture)
         assertThat(fixture.transform()).isEqualTo(HazeEffectContentTransform.Identity)
@@ -314,7 +314,7 @@ class GlassSpringScaleTest : ContextTest() {
       val transform = fixture.transform()
       assertThat(transform.scaleX.isFinite() && transform.scaleX > 0f).isTrue()
       assertThat(transform.scaleY.isFinite() && transform.scaleY > 0f).isTrue()
-      val floor = transform.scaleX == Float.MIN_VALUE || transform.scaleY == Float.MIN_VALUE
+      val floor = transform.scaleX == MIN_GLASS_RENDER_VALUE || transform.scaleY == MIN_GLASS_RENDER_VALUE
       val overshoot = transform.scaleX > 1f || transform.scaleY > 1f
       val settled = stopWhenIdle && run {
         // Pending animations count as work only with autoAdvance enabled. Toggle it for the query
