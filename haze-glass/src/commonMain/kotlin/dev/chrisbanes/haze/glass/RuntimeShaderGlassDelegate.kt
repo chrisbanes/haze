@@ -361,67 +361,70 @@ internal class RuntimeShaderGlassDelegate(
       releaseRetainedResources()
       return null
     }
-    val params = currentPreparedRender.params
-    val interactionUniforms = currentPreparedRender.interactionUniforms
-    val currentRenderEffects = trace(GlassTraceSection.PrepareEffects) {
-      getFusedRenderEffects(currentPreparedRender, backdrop = true)
-    }
-    val interactionPatch = if (currentPreparedRender.interactionTopology.hasLighting) {
-      resolveGlassInteractionPatch(
-        params = params,
-        uniforms = interactionUniforms,
-        topology = currentPreparedRender.interactionTopology,
-      )
-    } else {
-      null
-    }
-
-    val currentGraphicsContext = context.requireGraphicsContext()
-    val scaledSize = params.coordinates.sampleSize.roundToIntSize()
-    graphicsContext = currentGraphicsContext
-    if (layers.scaledSize != scaledSize) {
-      layers.scaledSize = scaledSize
-      clearRimLayerMetadata()
-      clearInteractionLayerMetadata()
-      clearRetainedMetadata()
-    }
-    layers.prepareBackdrop(
-      rim = currentRenderEffects.rim != null,
-      interactionLighting = currentPreparedRender.interactionTopology.hasLighting,
-      graphicsContext = currentGraphicsContext,
-    )
-    if (currentRenderEffects.rim == null) {
-      clearRimLayerMetadata()
-    }
     clearRetainedMetadata()
-    prepareInteractionRenderEffects(
-      render = currentPreparedRender,
-      effects = currentRenderEffects,
-      patch = interactionPatch,
-      params = params,
-    )
-    preparedRender = currentPreparedRender
-    preparedParams = params
-    preparedRenderEffects = currentRenderEffects
-    preparedInteractionUniforms = interactionUniforms
-    preparedInteractionPatch = interactionPatch
+    try {
+      val params = currentPreparedRender.params
+      val interactionUniforms = currentPreparedRender.interactionUniforms
+      val currentRenderEffects = trace(GlassTraceSection.PrepareEffects) {
+        getFusedRenderEffects(currentPreparedRender, backdrop = true)
+      }
+      val interactionPatch = if (currentPreparedRender.interactionTopology.hasLighting) {
+        resolveGlassInteractionPatch(
+          params = params,
+          uniforms = interactionUniforms,
+          topology = currentPreparedRender.interactionTopology,
+        )
+      } else {
+        null
+      }
 
-    if (recordRimIfNeeded(currentPreparedRender, currentRenderEffects) == null) return null
-    if (currentPreparedRender.interactionTopology.hasLighting) {
-      val patch = interactionPatch ?: return null
-      recordInteractionLighting(
-        key = resolveGlassInteractionLightingKey(
-          previous = interactionLighting.key,
-          coordinates = patch.coordinates,
-          edgeSoftnessPx = params.edgeSoftnessPx,
-          cornerRadii = params.cornerRadii,
-          mergedField = params.mergedField,
-        ),
-        patch = patch,
-      ) ?: return null
+      val currentGraphicsContext = context.requireGraphicsContext()
+      val scaledSize = params.coordinates.sampleSize.roundToIntSize()
+      graphicsContext = currentGraphicsContext
+      if (layers.scaledSize != scaledSize) {
+        layers.scaledSize = scaledSize
+        clearRimLayerMetadata()
+        clearInteractionLayerMetadata()
+      }
+      layers.prepareBackdrop(
+        rim = currentRenderEffects.rim != null,
+        interactionLighting = currentPreparedRender.interactionTopology.hasLighting,
+        graphicsContext = currentGraphicsContext,
+      )
+      if (currentRenderEffects.rim == null) {
+        clearRimLayerMetadata()
+      }
+      prepareInteractionRenderEffects(
+        render = currentPreparedRender,
+        effects = currentRenderEffects,
+        patch = interactionPatch,
+        params = params,
+      )
+      preparedRender = currentPreparedRender
+      preparedParams = params
+      preparedRenderEffects = currentRenderEffects
+      preparedInteractionUniforms = interactionUniforms
+      preparedInteractionPatch = interactionPatch
+
+      if (recordRimIfNeeded(currentPreparedRender, currentRenderEffects) == null) return null
+      if (currentPreparedRender.interactionTopology.hasLighting) {
+        val patch = interactionPatch ?: return null
+        recordInteractionLighting(
+          key = resolveGlassInteractionLightingKey(
+            previous = interactionLighting.key,
+            coordinates = patch.coordinates,
+            edgeSoftnessPx = params.edgeSoftnessPx,
+            cornerRadii = params.cornerRadii,
+            mergedField = params.mergedField,
+          ),
+          patch = patch,
+        ) ?: return null
+      }
+      backdropOutputAvailable = true
+      return currentRenderEffects.optical
+    } finally {
+      if (!backdropOutputAvailable) releaseRetainedResources()
     }
-    backdropOutputAvailable = true
-    return currentRenderEffects.optical
   }
 
   private fun prepareInteractionRenderEffects(
