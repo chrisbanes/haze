@@ -163,6 +163,9 @@ internal fun CupertinoScrimFallbackSample(
   }
 }
 
+internal const val GLASS_CREDIT_CARD_WIDTH_FRACTION = 0.7f
+internal const val GLASS_CREDIT_CARD_ASPECT_RATIO = 16f / 9f
+
 @Composable
 internal fun CreditCardGlassSample(
   style: GlassStyle,
@@ -191,8 +194,8 @@ internal fun CreditCardGlassSample(
       Box(
         modifier = Modifier
           .align(Alignment.Center)
-          .fillMaxWidth(.7f - (reverseIndex * 0.05f))
-          .aspectRatio(16 / 9f)
+          .fillMaxWidth(GLASS_CREDIT_CARD_WIDTH_FRACTION - (reverseIndex * 0.05f))
+          .aspectRatio(GLASS_CREDIT_CARD_ASPECT_RATIO)
           .offset { IntOffset(x = 0, y = reverseIndex * -100) }
           .hazeSource(hazeState, zIndex = 1f + index)
           .then(if (clip) Modifier.clip(shape) else Modifier)

@@ -114,7 +114,7 @@ class GlassScreenshotTest : ScreenshotTest() {
     val middleRemoved = captureRootPixels().snapshot()
 
     // The middle card overlaps the back card in this strip immediately above the front card.
-    val frontTop = ((stacked.height - stacked.width * 0.7f * 9 / 16) / 2).toInt()
+    val frontTop = stacked.frontCardTop()
     val overlap = IntRect(stacked.width / 3, frontTop - 32, stacked.width * 2 / 3, frontTop - 8)
     assertThat(stacked.crop(overlap).meanAbsoluteDifference(middleRemoved.crop(overlap)), "Middle card overlap")
       .isGreaterThan(1f / 255f)
@@ -179,10 +179,22 @@ class GlassScreenshotTest : ScreenshotTest() {
     }
 
     captureRoot("sharp")
+    val sharp = captureRootPixels().snapshot()
 
     style = style.then { edgeSoftness(18.dp) }
     waitForIdle()
-    captureRoot("soft")
+    // Linux Skia needs this allowance for soft edges (https://github.com/chrisbanes/haze/pull/1149).
+    captureRoot("soft", unmatchedPixelThreshold = 0.01f)
+    val soft = captureRootPixels().snapshot()
+    val top = soft.frontCardTop()
+    val edge = IntRect(soft.width / 3, top, soft.width * 2 / 3, top + 16)
+    assertThat(soft.crop(edge).meanAbsoluteDifference(sharp.crop(edge)), "Softened top edge")
+      .isGreaterThan(0.02f)
+  }
+
+  private fun PixelSnapshot.frontCardTop(): Int {
+    val cardHeight = width * GLASS_CREDIT_CARD_WIDTH_FRACTION / GLASS_CREDIT_CARD_ASPECT_RATIO
+    return ((height - cardHeight) / 2).toInt()
   }
 
   @Test

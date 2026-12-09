@@ -40,7 +40,6 @@ apple_unaffected() {
       sample/android/* | sample/desktop/* | sample/web/* | internal/benchmark/*) ;;
       haze-screenshot-tests/src/* | sample/screenshot-tests/src/*) ;;
       # Android and Desktop Roborazzi goldens. Screenshot-test modules build only Android and JVM.
-      haze-glass/screenshots/android/* | haze-glass/screenshots/desktop/*) ;;
       haze-screenshot-tests/screenshots/* | sample/screenshot-tests/screenshots/*) ;;
       *) exit 1 ;;
     esac

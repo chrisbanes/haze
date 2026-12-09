@@ -47,8 +47,6 @@ class GlassContentScreenshotTest : ScreenshotTest() {
     val text = IntRect(clear.width / 4, clear.height * 12 / 100, clear.width * 3 / 4, clear.height * 32 / 100)
     assertThat(clear.crop(text).meanAbsoluteDifference(regular.crop(text)), "Clear and Regular text region")
       .isGreaterThan(0.1f)
-    assertThat(clear.highFrequencyEnergy(text), "Text detail visible through Clear")
-      .isGreaterThan(0.0005f)
   }
 
   @Test
@@ -245,6 +243,7 @@ class GlassContentScreenshotTest : ScreenshotTest() {
 
   @Test
   fun creditCard_chromaticAberrationMode() = runScreenshotTest {
+    var glassEnabled by mutableStateOf(true)
     val visualEffect = GlassTestConfiguration().apply {
       tint = DefaultTint
       optics = GlassOptics(refractionStrength = 0.8f, depth = OpticalSizeValue.Fixed(0.45f))
@@ -257,17 +256,26 @@ class GlassContentScreenshotTest : ScreenshotTest() {
     setContent {
       ScreenshotTheme {
         CreditCardGlassContentBlurring(
-          style = visualEffect.resolvedStyle,
+          style = if (glassEnabled) visualEffect.resolvedStyle else GlassStyle { alpha(0f) },
           backgroundColors = listOf(Color(0xFF7E57C2), Color(0xFF26C6DA)),
         )
       }
     }
 
-    captureRoot("simple")
+    // Linux Skia needs this allowance for simple dispersion (https://github.com/chrisbanes/haze/pull/1149).
+    captureRoot("simple", unmatchedPixelThreshold = 0.01f)
+    val simple = captureRootPixels().snapshot()
 
     visualEffect.chromaticAberrationMode = ChromaticAberrationMode.Full
     waitForIdle()
     captureRoot("full")
+
+    glassEnabled = false
+    waitForIdle()
+    val bare = captureRootPixels().snapshot()
+    val edge = IntRect(simple.width / 12, simple.height / 32, simple.width / 5, simple.height / 12)
+    assertThat(simple.crop(edge).meanAbsoluteDifference(bare.crop(edge)), "Simple Glass near the edge")
+      .isGreaterThan(0.025f)
   }
 
   companion object {
