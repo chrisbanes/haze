@@ -378,12 +378,13 @@ internal class HazeEffectNode(
     } finally {
       captureDemandDeferred = false
     }
-    val input = explicitInput
-    val sources = resolvedSourcesInput()
-    if (!isAttached || (sourceDemandState === sources?.state && captureDemandAreas === desiredCaptureDemandAreas())) return
+    if (!isAttached) return
+    val demandState = resolvedSourcesInput()?.state
+    if (sourceDemandState === demandState && captureDemandAreas === desiredCaptureDemandAreas()) return
     coroutineScope.launch {
       yield()
-      if (!isAttached || explicitInput !== input || resolvedSourcesInput() !== sources) return@launch
+      if (!isAttached) return@launch
+      // An input change can leave demand registered for the previous source.
       reconcileSourceDemand()
       syncCaptureDemand()
     }
