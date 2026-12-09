@@ -9,6 +9,7 @@ in `sample/`; library screenshots in `haze-screenshot-tests`, sample screenshots
 
 - Use `rg` and `rg --files` for searches. Use worktrees or subagents when isolation or independent
   work makes them worthwhile; keep validation proportional to the change.
+- Pass `-Phaze.useMavenLocal=true` to resolve locally published artifacts during development.
 - Use Java 21. Agent-invoked Gradle commands must use `--no-scan` unless a Build Scan is explicitly
   authorized. Preserve the repository's configured CI Build Scan behaviour.
   Before the first push of a PR, run `scripts/preflight.sh`; it picks CI's checks for the changed

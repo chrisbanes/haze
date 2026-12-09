@@ -22,13 +22,13 @@ kotlin {
 spotless {
   kotlin {
     target("src/**/*.kt")
-    ktlint()
+    ktlint(libs.versions.ktlint.get())
     licenseHeaderFile(rootProject.file("../../spotless/copyright.txt"))
   }
 
   kotlinGradle {
     target("*.kts")
-    ktlint()
+    ktlint(libs.versions.ktlint.get())
     licenseHeaderFile(rootProject.file("../../spotless/copyright.txt"), "(^(?![\\/ ]\\**).*$)")
   }
 }

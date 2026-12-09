@@ -2,8 +2,20 @@
 
 set -eu
 
+# Pass --offline before the ProperDocs arguments to use cached build dependencies and metadata.
+offline=
+if [ "${1:-}" = "--offline" ]; then
+    if [ "${GITHUB_ACTIONS:-}" = "true" ]; then
+        printf '%s\n' 'GitHub Actions docs builds must refresh snapshot metadata. Remove --offline.' >&2
+        exit 1
+    fi
+    offline=--offline
+    shift
+fi
+
 ./gradlew \
     --no-scan \
+    ${offline:+"$offline"} \
     :internal:dokka:dokkaGenerate \
     :sample:web:wasmJsBrowserDistribution
 
@@ -19,8 +31,21 @@ sed 's|\[\([^]]*\)\](https://chrisbanes\.github\.io/haze/migrating-2\.0/)|<a hre
     CHANGELOG.md > docs/changelog.md
 
 mkdir -p docs/javascripts
-curl --fail --location --silent --show-error \
-  --output docs/javascripts/snapshot-metadata.xml \
-  https://central.sonatype.com/repository/maven-snapshots/dev/chrisbanes/haze/haze/maven-metadata.xml
+metadata=docs/javascripts/snapshot-metadata.xml
+if [ -z "$offline" ]; then
+    download=$(mktemp "${metadata}.XXXXXX")
+    trap 'rm -f "$download"' EXIT
+    if curl --fail --location --silent --show-error \
+        --output "$download" \
+        https://central.sonatype.com/repository/maven-snapshots/dev/chrisbanes/haze/haze/maven-metadata.xml; then
+        mv "$download" "$metadata"
+    elif [ "${GITHUB_ACTIONS:-}" = "true" ]; then
+        exit 1
+    fi
+    rm -f "$download"
+fi
+if [ ! -f "$metadata" ]; then
+    printf '<metadata/>\n' > "$metadata"
+fi
 
 properdocs "$@"
