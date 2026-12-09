@@ -32,8 +32,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   ([#2020](https://github.com/chrisbanes/haze/issues/2020)).
 - Glass keeps near-collapsed surfaces renderable by guarding size and scale divisions against zero
   ([#2021](https://github.com/chrisbanes/haze/issues/2021)).
-- Android logs RenderScript blur initialization failures when `HazeLogger` is enabled and can retry
-  RenderScript on later delegate selections ([#2021](https://github.com/chrisbanes/haze/issues/2021)).
+- Android falls back to a scrim after a RenderScript blur initialization failure and waits until
+  the effect reattaches to retry. Enable `HazeLogger` to see the failure
+  ([#2021](https://github.com/chrisbanes/haze/issues/2021)).
 - Typed `hazeEffect` modifiers include the effect factory in their hash code
   ([#2021](https://github.com/chrisbanes/haze/issues/2021)).
 

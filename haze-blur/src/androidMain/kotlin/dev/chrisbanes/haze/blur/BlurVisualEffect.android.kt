@@ -28,7 +28,7 @@ internal actual fun BlurVisualEffect.updateDelegate(
     }
   }
 
-  if (blurEnabled) {
+  if (blurEnabled && !renderScriptInitializationFailed) {
     val newDelegate = when (current) {
       is RenderScriptBlurVisualEffectDelegate -> current
       else -> RenderScriptBlurVisualEffectDelegate.createOrNull(this, context)
@@ -36,6 +36,7 @@ internal actual fun BlurVisualEffect.updateDelegate(
     if (newDelegate != null) {
       return newDelegate
     }
+    renderScriptInitializationFailed = true
   }
 
   // If we reach here, this is the fallback case of using a scrim

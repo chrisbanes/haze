@@ -472,6 +472,7 @@ internal fun Rect.withPositiveSize(): Rect =
     )
   }
 
+// shortcut: assumes finite field coordinates, validate first if callers can supply other values.
 private fun Float.endOfPositiveRenderSize(): Float {
   val minimumEnd = this + MIN_GLASS_RENDER_VALUE
   if (minimumEnd > this) return minimumEnd

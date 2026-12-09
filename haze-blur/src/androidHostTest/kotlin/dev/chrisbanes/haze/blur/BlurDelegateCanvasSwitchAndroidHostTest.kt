@@ -7,6 +7,8 @@ package dev.chrisbanes.haze.blur
 
 import android.graphics.Bitmap
 import android.graphics.RenderNode
+import android.os.Build
+import android.renderscript.RSRuntimeException
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocal
 import androidx.compose.ui.geometry.Offset
@@ -17,12 +19,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.GraphicsContext
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalGraphicsContext
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.v2.runAndroidComposeUiTest
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import assertk.assertThat
 import assertk.assertions.isEqualTo
@@ -43,10 +47,64 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowBuild
 
 /** The same attached node chooses a compatible delegate for each canvas. */
 @RunWith(RobolectricTestRunner::class)
 class BlurDelegateCanvasSwitchAndroidHostTest {
+  @Suppress("DEPRECATION")
+  @Test
+  @Config(sdk = [35])
+  fun renderScriptInitializationFailure_retriesOnlyAfterReattach() {
+    val scope = HostLifecycleScope(ApplicationProvider.getApplicationContext())
+    val effect = BlurVisualEffect()
+    val context = CanvasSwitchContext(
+      graphicsContext = object : GraphicsContext {
+        override fun createGraphicsLayer(): GraphicsLayer = error("Only selecting the delegate")
+        override fun releaseGraphicsLayer(layer: GraphicsLayer) = error("Only selecting the delegate")
+      },
+    )
+    val configurations = listOf(4.dp, 8.dp, 12.dp).map { radius ->
+      BlurConfiguration(HazeBlurStyle { blurRadius(radius) }, HazePerformanceMode.Quality)
+    }
+    val fingerprint = Build.FINGERPRINT
+    val create = SharedRenderScript.create
+    var attempts = 0
+    var fail = true
+    try {
+      ShadowBuild.setFingerprint("device")
+      SharedRenderScript.create = { platformContext ->
+        attempts++
+        if (fail) throw RSRuntimeException("Injected RenderScript initialization failure")
+        create(platformContext)
+      }
+
+      for (expectedAttempts in 1..2) {
+        effect.attach(scope)
+        for (configuration in configurations) {
+          effect.update(scope, configuration, HazeSampling.FullResolution)
+          context.prepare(effect, configuration, hardware = false)
+          assertThat(effect.delegate).isInstanceOf<ScrimBlurVisualEffectDelegate>()
+        }
+        assertThat(attempts).isEqualTo(expectedAttempts)
+        effect.detach()
+      }
+
+      fail = false
+      effect.attach(scope)
+      val configuration = configurations.last()
+      effect.update(scope, configuration, HazeSampling.FullResolution)
+      context.prepare(effect, configuration, hardware = false)
+
+      assertThat(attempts).isEqualTo(3)
+      assertThat(effect.delegate).isInstanceOf<RenderScriptBlurVisualEffectDelegate>()
+    } finally {
+      effect.detach()
+      SharedRenderScript.create = create
+      ShadowBuild.setFingerprint(fingerprint)
+    }
+  }
+
   @Test
   @Config(sdk = [35])
   fun canvasSwitch_hardwareSoftwareHardware_reselectsAndReusesDelegate() {
