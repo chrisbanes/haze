@@ -1,8 +1,6 @@
 // Copyright 2023, Christopher Banes and the Haze project contributors
 // SPDX-License-Identifier: Apache-2.0
 
-@file:OptIn(InternalHazeApi::class)
-
 package dev.chrisbanes.haze
 
 import androidx.compose.runtime.Stable
@@ -92,6 +90,7 @@ public fun <Style> Modifier.hazeEffect(
   }
 }
 
+@OptIn(InternalHazeApi::class)
 private class TypedHazeEffectNodeElement<Style>(
   val factory: HazeEffectFactory<Style>,
   val input: HazeInput,

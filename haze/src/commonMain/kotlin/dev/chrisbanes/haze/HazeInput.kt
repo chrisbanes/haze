@@ -1,8 +1,6 @@
 // Copyright 2026, Christopher Banes and the Haze project contributors
 // SPDX-License-Identifier: Apache-2.0
 
-@file:OptIn(InternalHazeApi::class)
-
 package dev.chrisbanes.haze
 
 import androidx.compose.runtime.Stable
@@ -120,6 +118,7 @@ public sealed interface HazeSourceSelection {
   public data object All : HazeSourceSelection
 }
 
+@OptIn(InternalHazeApi::class)
 @Poko
 private class FilteredHazeSourceSelection(
   val selection: HazeSourceSelection,

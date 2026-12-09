@@ -1,8 +1,6 @@
 // Copyright 2024, Christopher Banes and the Haze project contributors
 // SPDX-License-Identifier: Apache-2.0
 
-@file:OptIn(InternalHazeApi::class)
-
 package dev.chrisbanes.haze.blur
 
 import androidx.compose.runtime.Immutable
@@ -189,6 +187,7 @@ public sealed interface HazeBlurStyleScope {
   public fun blurredEdgeTreatment(treatment: BlurredEdgeTreatment)
 }
 
+@OptIn(InternalHazeApi::class)
 @Poko
 internal class ResolvedHazeBlurStyle(
   val blurEnabled: Boolean,
@@ -338,6 +337,7 @@ public sealed interface HazeColorEffect {
 }
 
 @Immutable
+@OptIn(InternalHazeApi::class)
 @Poko
 internal class ColorFilterHazeColorEffect(
   val colorFilter: androidx.compose.ui.graphics.ColorFilter,
@@ -345,6 +345,7 @@ internal class ColorFilterHazeColorEffect(
 ) : HazeColorEffect
 
 @Immutable
+@OptIn(InternalHazeApi::class)
 @Poko
 internal class TintColorHazeColorEffect(
   val color: Color,
@@ -352,6 +353,7 @@ internal class TintColorHazeColorEffect(
 ) : HazeColorEffect
 
 @Immutable
+@OptIn(InternalHazeApi::class)
 @Poko
 internal class TintBrushHazeColorEffect(
   val brush: Brush,

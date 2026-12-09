@@ -15,14 +15,16 @@ class ComposeMultiplatformConventionPlugin : Plugin<Project> {
     pluginManager.apply("org.jetbrains.compose")
     pluginManager.apply("org.jetbrains.kotlin.plugin.compose")
 
+    // Reports and metrics go to each module's build/compose-compiler/ directory.
+    // shortcut: compilations share report filenames, split the output by compilation if auditing multiple targets at once.
+    // Run one compilation per module, such as :haze:compileKotlinJvm.
     if (providers.gradleProperty("haze.composeCompilerReports").orNull == "true") {
       extensions.configure<ComposeCompilerGradlePluginExtension> {
-        // shortcut: reports share a path per module, split by compilation if auditing multiple targets at once.
         reportsDestination.set(layout.buildDirectory.dir("compose-compiler"))
         metricsDestination.set(layout.buildDirectory.dir("compose-compiler"))
       }
 
-      // Kotlin compilation tasks do not track Compose reports and metrics as outputs.
+      // Kotlin tasks don't track these outputs, so up-to-date and cached compiles can skip report generation.
       tasks.withType<KotlinCompilationTask<*>>().configureEach {
         outputs.upToDateWhen { false }
         outputs.cacheIf { false }

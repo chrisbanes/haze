@@ -4,6 +4,7 @@ When authoring or modifying built-in effect runtimes (for example, `BlurVisualEf
 internal Glass runtime), follow these conventions:
 
 - Annotate the class with `@Stable` for Compose skippability.
+- Audit stability with `./gradlew :haze:compileKotlinJvm -Phaze.composeCompilerReports=true --no-scan`, then read the reports in `haze/build/compose-compiler/`.
 - Use a `needsDelegateSelection` flag to defer delegate creation from `update()` to `draw()`,
   avoiding work on frames where no draw occurs.
 - Expose a `Local*Style` composition local (e.g., `LocalGlassStyle`). Add a matching

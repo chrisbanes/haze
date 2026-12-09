@@ -29,7 +29,7 @@ import org.junit.Rule
 import org.junit.Test
 
 /**
- * Draws [drawMergedColours] into a hardware canvas. The legacy renderer on API 23-27 applied
+ * Draws [drawMergedColours] into a hardware canvas. The legacy renderer on API 24-27 applied
  * path-masked `Src` across a member's whole bounding box, which Skia, Robolectric and desktop
  * do not reproduce, so only a device can catch that regression.
  */

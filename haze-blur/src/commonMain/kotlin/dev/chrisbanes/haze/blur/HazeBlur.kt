@@ -1,8 +1,6 @@
 // Copyright 2026, Christopher Banes and the Haze project contributors
 // SPDX-License-Identifier: Apache-2.0
 
-@file:OptIn(InternalHazeApi::class)
-
 package dev.chrisbanes.haze.blur
 
 import androidx.compose.runtime.Stable
@@ -46,6 +44,7 @@ public fun Modifier.hazeBlur(
   expandLayerBounds = expandLayerBounds,
 )
 
+@OptIn(InternalHazeApi::class)
 @Poko
 internal class BlurConfiguration(
   val style: HazeBlurStyle,
