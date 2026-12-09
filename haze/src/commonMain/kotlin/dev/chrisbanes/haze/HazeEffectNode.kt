@@ -7,7 +7,6 @@
 package dev.chrisbanes.haze
 
 import androidx.compose.runtime.snapshots.Snapshot
-import androidx.compose.runtime.snapshots.SnapshotStateObserver
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -33,7 +32,6 @@ import androidx.compose.ui.node.GlobalPositionAwareModifierNode
 import androidx.compose.ui.node.LayoutAwareModifierNode
 import androidx.compose.ui.node.ObserverModifierNode
 import androidx.compose.ui.node.PointerInputModifierNode
-import androidx.compose.ui.node.TraversableNode
 import androidx.compose.ui.node.UnplacedAwareModifierNode
 import androidx.compose.ui.node.currentValueOf
 import androidx.compose.ui.node.invalidateDraw
@@ -41,7 +39,6 @@ import androidx.compose.ui.node.observeReads
 import androidx.compose.ui.node.requireDensity
 import androidx.compose.ui.node.requireGraphicsContext
 import androidx.compose.ui.node.requireLayoutCoordinates
-import androidx.compose.ui.node.traverseAncestors
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.toIntSize
 import androidx.compose.ui.unit.toSize
@@ -66,8 +63,8 @@ internal class HazeEffectNode(
   UnplacedAwareModifierNode,
   ObserverModifierNode,
   DrawModifierNode,
-  TraversableNode,
-  HazeBackdropHost {
+  HazeBackdropHost,
+  HazeSourceSelectionHost {
 
   override val traverseKey: Any
     get() = HazeTraversableNodeKeys.Effect
@@ -84,7 +81,7 @@ internal class HazeEffectNode(
         dirtyTracker += DirtyFields.Areas
         field = value
         surfaceInputsChanged = true
-        backdrop.reconcileSourceDemand()
+        sourceSelection.reconcileSourceDemand()
       }
     }
 
@@ -104,41 +101,27 @@ internal class HazeEffectNode(
         if (isAttached && previousInput === HazeInput.Content) {
           contentDrawArea.releaseContentLayer(requireGraphicsContext())
         }
-        refreshResolvedSourcesInput(previousSources)
+        sourceSelection.refreshResolvedSourcesInput(previousSources)
       }
     }
 
-  private val backdrop = HazeBackdropController(this, createBackdropRenderer)
+  private val sourceSelection = HazeSourceSelectionController(this)
+  private val backdrop = HazeBackdropController(this, sourceSelection, createBackdropRenderer)
   private val configuredSurfaces = mutableSetOf<HazeConfiguredSurfaceDraw>()
   private var preDrawListenerAreas: List<HazeArea> = emptyList()
 
-  internal fun resolvedSourcesInput(): HazeInput.Sources? = resolvedSourcesInput(backdrop.usesFallback)
+  internal fun resolvedSourcesInput(): HazeInput.Sources? = sourceSelection.resolvedSourcesInput()
 
-  override fun resolvedSourcesInput(useBackdropFallback: Boolean): HazeInput.Sources? = when (val input = explicitInput) {
-    is HazeInput.Sources -> input
-    is HazeInput.Backdrop -> if (useBackdropFallback) {
-      input.fallback
-    } else {
-      null
-    }
-    HazeInput.Content,
-    null,
-    -> null
+  override val usesBackdropFallback: Boolean get() = backdrop.usesFallback
+
+  override fun applySourceState(state: HazeState?) {
+    this.state = state
+    dirtyTracker += DirtyFields.Areas
   }
 
-  private fun refreshResolvedSourcesInput(previous: HazeInput.Sources?) {
-    val current = resolvedSourcesInput()
-    if (previous == null || current == null || previous.state !== current.state) {
-      clearRetainedOutput()
-    }
-    sourceSelectionSnapshotObserver?.clear(sourceSelectionObservationScope)
-    if (current?.selection?.hasRefinements() != true) {
-      stopSourceSelectionSnapshotObserver()
-    }
-    retainOutputWhenSourceUnavailable = current?.retention?.keepsLastFrame() ?: true
-    state = current?.state
+  override fun onObservedSourceSelectionChanged() {
     dirtyTracker += DirtyFields.Areas
-    if (!backdrop.captureDemandDeferred) backdrop.syncCaptureDemand()
+    update()
   }
 
   private var needsPreDrawInvalidation = false
@@ -191,37 +174,6 @@ internal class HazeEffectNode(
   private var notifiedLayerOffset: Offset = Offset.Unspecified
   private val surfaceTransformScratch = Matrix()
   private var screenToEffectTransform: Matrix? = null
-  private var sourceSelectionSnapshotObserver: SnapshotStateObserver? = null
-  private var sourceSelectionObserverGeneration: Int = 0
-  private val sourceSelectionObservationScope = Any()
-  private val onObservedSourceSelectionChanged: (Any) -> Unit = {
-    dirtyTracker += DirtyFields.Areas
-    update()
-  }
-
-  private fun getOrCreateSourceSelectionSnapshotObserver(): SnapshotStateObserver {
-    sourceSelectionSnapshotObserver?.let { return it }
-    val observerGeneration = ++sourceSelectionObserverGeneration
-    // Snapshots can apply on any thread, even after detach, so bind to this attachment's scope (#1837).
-    val attachedScope = coroutineScope
-    return SnapshotStateObserver { command ->
-      attachedScope.launch {
-        if (isAttached && sourceSelectionObserverGeneration == observerGeneration) {
-          command()
-        }
-      }
-    }.also {
-      sourceSelectionSnapshotObserver = it
-      it.start()
-    }
-  }
-
-  private fun stopSourceSelectionSnapshotObserver() {
-    sourceSelectionObserverGeneration++
-    sourceSelectionSnapshotObserver?.stop()
-    sourceSelectionSnapshotObserver = null
-  }
-
   private var _position: Offset = Offset.Unspecified
     set(value) {
       if (value != field) {
@@ -312,9 +264,7 @@ internal class HazeEffectNode(
     HazeEffectLifecycleScopeImpl(this)
   }
 
-  internal var lastSeenStateAreas: List<HazeArea> = emptyList()
-    private set
-  private var lastSeenSelectionVersions = IntArray(0)
+  internal val lastSeenStateAreas: List<HazeArea> get() = sourceSelection.lastSeenStateAreas
 
   private var _areas: List<HazeArea> = emptyList()
     set(value) {
@@ -323,7 +273,7 @@ internal class HazeEffectNode(
         dirtyTracker += DirtyFields.Areas
         field = value
         surfaceInputsChanged = true
-        if (!backdrop.captureDemandDeferred) backdrop.syncCaptureDemand()
+        if (!sourceSelection.captureDemandDeferred) sourceSelection.syncCaptureDemand()
       }
     }
 
@@ -460,7 +410,7 @@ internal class HazeEffectNode(
       }
     }
 
-  private var retainOutputWhenSourceUnavailable: Boolean = true
+  private val retainOutputWhenSourceUnavailable: Boolean get() = sourceSelection.retainOutputWhenSourceUnavailable
   private val areaPreDrawListener by lazy(LazyThreadSafetyMode.NONE) {
     OnPreDrawListener(
       effectWindowId = { windowId },
@@ -490,7 +440,7 @@ internal class HazeEffectNode(
     lifecycle = currentValueOf(LocalLifecycleOwner).lifecycle
     val previousSources = resolvedSourcesInput()
     backdrop.attach(HazeFeatureFlags.isPlatformBackdropEnabled)
-    refreshResolvedSourcesInput(previousSources)
+    sourceSelection.refreshResolvedSourcesInput(previousSources)
     val typedRenderer = typedEffectRenderer ?: createTypedRenderer?.invoke()?.also {
       typedEffectRenderer = it
     }
@@ -500,7 +450,7 @@ internal class HazeEffectNode(
     updateTypedRenderer()
     rebindTrimMemoryCallback()
     update()
-    backdrop.reconcileSourceDemand()
+    sourceSelection.reconcileSourceDemand()
 
     // Reactivation with an unchanged layout is not placed again (#1473); a first attach is unmeasured.
     val coordinates = requireLayoutCoordinates()
@@ -515,8 +465,8 @@ internal class HazeEffectNode(
     coordinatesConfirmed = false
     configuredSurfaces.toList().forEach { it.onAnchorDetach() }
     surface.release()
-    backdrop.unregisterSourceDemand()
-    stopSourceSelectionSnapshotObserver()
+    sourceSelection.unregisterSourceDemand()
+    sourceSelection.stopSourceSelectionSnapshotObserver()
     trimMemoryCallbackDisposable?.dispose()
     trimMemoryCallbackDisposable = null
     trimMemoryCallbackLifecycle = null
@@ -524,10 +474,10 @@ internal class HazeEffectNode(
     resetPendingInvalidations()
     _areas = emptyList()
     // A draw may already have cleared the selection with the demand removal still pending.
-    backdrop.syncCaptureDemand()
+    sourceSelection.syncCaptureDemand()
     syncPreDrawListeners()
     areaTransforms.clear()
-    lastSeenStateAreas = emptyList()
+    sourceSelection.resetSeenAreas()
     if (hasContentDrawArea) contentDrawArea.releaseContentLayer(requireGraphicsContext())
     clearRetainedOutput()
     pointerInputDelegate?.let { delegate ->
@@ -568,7 +518,7 @@ internal class HazeEffectNode(
       observeReads(::updateConfiguration)
       notifySurfaceIfGeometryChanged()
     } else {
-      backdrop.withDeferredCaptureDemand { observeReads(::updateConfiguration) }
+      sourceSelection.withDeferredCaptureDemand { observeReads(::updateConfiguration) }
       if (surfaceInputsChanged) {
         // Input identity affects grouping even when draw-time geometry notification is deferred.
         surfaceInputsChanged = false
@@ -583,7 +533,7 @@ internal class HazeEffectNode(
     // notifies both scopes in no fixed order, so membership changes run the configuration pass.
     val membershipChanged = Snapshot.withoutReadObservation {
       val stateAreas = state?.areas
-      stateAreas != null && !stateAreasMatchLastSeen(stateAreas)
+      stateAreas != null && !sourceSelection.stateAreasMatchLastSeen(stateAreas)
     }
     if (membershipChanged) {
       // The configuration scope reads the same list and versions, so an observer notification for
@@ -955,12 +905,9 @@ internal class HazeEffectNode(
     }
   }
 
-  override fun refreshBackdropFallbackSources(previousSources: HazeInput.Sources?) {
-    refreshResolvedSourcesInput(previousSources)
-    if (resolvedSourcesInput() != null) {
-      invalidateVisualEffectLayerBounds()
-      update()
-    }
+  override fun onBackdropFallbackSourcesChanged() {
+    invalidateVisualEffectLayerBounds()
+    update()
   }
 
   @OptIn(InternalHazeApi::class)
@@ -1011,82 +958,14 @@ internal class HazeEffectNode(
 
     val state = this.state
     if (state != null) {
-      // Background blur: only recompute areas when relevant dirty flags are set.
-      // Always read state.areas to maintain snapshot observation on HazeState._areas
-      // (mutableStateListOf), even when we skip recomputation below.
+      // Observe membership and selection versions even when the selection itself is clean.
       val stateAreas = state.areas
-
-      // Detect membership, key and z-index changes in the observed state list. The
-      // snapshot observation fires when items are added or removed, or when an area's
-      // selectionVersion changes, but we gate the _areas rebuild behind DirtyFields.Areas.
-      // If anything changed, mark ourselves dirty so the filtered / sorted _areas is
-      // refreshed. We copy toList() only then, because stateAreas is a SnapshotStateList
-      // reference and would otherwise mutate lastSeenStateAreas in place.
-      if (!stateAreasMatchLastSeen(stateAreas)) {
-        lastSeenStateAreas = stateAreas.toList()
-        if (lastSeenSelectionVersions.size < stateAreas.size) {
-          lastSeenSelectionVersions = IntArray(stateAreas.size)
-        }
-        for (i in stateAreas.indices) {
-          lastSeenSelectionVersions[i] = stateAreas[i].selectionVersion
-        }
+      if (sourceSelection.updateStateAreas(stateAreas)) {
         dirtyTracker += DirtyFields.Areas
       }
 
       if (DirtyFields.Areas in dirtyTracker) {
-        val unfilteredAreas = stateAreas.orEmpty()
-        val selection = checkNotNull(resolvedSourcesInput()).selection
-        // Behind: the nearest same-state ancestor sets the z threshold, and every same-state
-        // ancestor is excluded because it records this effect.
-        var nearestAncestorZIndex: Float? = null
-        val ancestorAreas = mutableListOf<HazeArea>()
-        if (selection.baseSelection() == HazeSourceSelection.Behind) {
-          traverseAncestors(HazeTraversableNodeKeys.Source) { node ->
-            val sourceNode = node as? HazeSourceNode
-            if (sourceNode?.state === state) {
-              if (nearestAncestorZIndex == null) nearestAncestorZIndex = sourceNode.zIndex
-              ancestorAreas += sourceNode.area
-            }
-            true
-          }
-        }
-
-        HazeLogger.d(TAG) { "Background Areas observing: $unfilteredAreas" }
-        val relatedSources = unfilteredAreas.mapNotNull { area ->
-          val metadata = HazeSourceMetadata(key = area.key, zIndex = area.zIndex)
-          val relationshipMatches = when (selection.baseSelection()) {
-            HazeSourceSelection.All -> true
-            HazeSourceSelection.Behind -> {
-              area !in ancestorAreas &&
-                (nearestAncestorZIndex == null || metadata.zIndex < nearestAncestorZIndex)
-            }
-            else -> error("Unexpected base HazeSourceSelection")
-          }
-          if (relationshipMatches) area to metadata else null
-        }
-        val selectedSources = if (selection.hasRefinements()) {
-          Snapshot.withoutReadObservation {
-            lateinit var result: List<Pair<HazeArea, HazeSourceMetadata>>
-            getOrCreateSourceSelectionSnapshotObserver().observeReads(
-              sourceSelectionObservationScope,
-              onObservedSourceSelectionChanged,
-            ) {
-              result = relatedSources.filter { (_, metadata) ->
-                selection.matches(metadata)
-              }
-            }
-            result
-          }
-        } else {
-          relatedSources
-        }
-        val filteredAreas = selectedSources
-          .sortedBy { (_, metadata) -> metadata.zIndex }
-          .map { (area) ->
-            HazeLogger.d(TAG) { "Background Area: $area. Included=true" }
-            area
-          }
-        _areas = filteredAreas
+        _areas = sourceSelection.selectAreas(state, stateAreas)
 
         // Source sizes and layers are geometry: reading them here would re-run the renderer update.
         if (!retainOutputWhenSourceUnavailable && !Snapshot.withoutReadObservation { hasDrawableSourceLayers() }) {
@@ -1094,10 +973,10 @@ internal class HazeEffectNode(
         }
       }
     } else if (explicitInput === HazeInput.Content) {
-      lastSeenStateAreas = emptyList()
+      sourceSelection.resetSeenAreas()
       _areas = listOf(contentDrawArea)
     } else {
-      lastSeenStateAreas = emptyList()
+      sourceSelection.resetSeenAreas()
       _areas = emptyList()
     }
 
@@ -1487,21 +1366,8 @@ internal class HazeEffectNode(
     }
   }
 
-  // Reads every area's version, even after a mismatch, so the configuration pass observes all of them.
-  private fun stateAreasMatchLastSeen(stateAreas: List<HazeArea>): Boolean {
-    var matches = stateAreas.size == lastSeenStateAreas.size
-    for (i in stateAreas.indices) {
-      val area = stateAreas[i]
-      val version = area.selectionVersion
-      if (matches && (area !== lastSeenStateAreas[i] || version != lastSeenSelectionVersions[i])) {
-        matches = false
-      }
-    }
-    return matches
-  }
-
   @OptIn(InternalHazeApi::class)
-  private fun clearRetainedOutput() {
+  override fun clearRetainedOutput() {
     hasRenderedTypedSourceOutput = false
     (typedEffectRenderer as? HazeEffectRendererRetainedOutput)?.clearRetainedOutput()
   }
@@ -1773,8 +1639,8 @@ internal class HazeEffectNode(
     if (!isAttached || explicitInput !is HazeInput.Backdrop || !backdrop.canRecoverSurfaceBudget) return
     val previousSources = resolvedSourcesInput()
     backdrop.restoreNativeSelection()
-    backdrop.withDeferredCaptureDemand {
-      refreshResolvedSourcesInput(previousSources)
+    sourceSelection.withDeferredCaptureDemand {
+      sourceSelection.refreshResolvedSourcesInput(previousSources)
       // Reached while the owner draws its surfaces, so it is not notified here.
       refreshObservedReads(notifySurface = false)
     }

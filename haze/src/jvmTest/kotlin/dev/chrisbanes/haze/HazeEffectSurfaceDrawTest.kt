@@ -87,6 +87,111 @@ import org.jetbrains.skia.ImageFilter
 
 class HazeEffectSurfaceDrawTest {
   @Test
+  fun switchingToNativeBackdrop_releasesCaptureDemandBeforeSelectionRefresh() = runComposeUiTest {
+    val state = HazeState()
+    val previousFlag = HazeFeatureFlags.isPlatformBackdropEnabled
+    HazeFeatureFlags.isPlatformBackdropEnabled = true
+    try {
+      val factory = HazeEffectFactory {
+        object : HazeEffectRenderer<Unit>, HazeEffectRendererBackdrop<Unit> {
+          override fun HazeEffectDrawScope.draw(style: Unit) = drawInput()
+          override fun HazeEffectRuntimeDrawScope.backdropEffect(style: Unit): HazeEffectBackdrop =
+            HazeEffectBackdrop(ImageFilter.makeBlur(0f, 0f, FilterTileMode.CLAMP))
+        }
+      }
+      val effect = HazeEffectNode().apply {
+        explicitInput = HazeInput.Sources(state)
+        updateTypedEffect(factory, Unit, HazeSampling.Default)
+      }
+      setContent {
+        Box(Modifier.size(80.dp)) {
+          Box(Modifier.fillMaxSize().hazeSource(state).background(Color.Red))
+          Box(Modifier.fillMaxSize().then(EffectElement(effect)))
+        }
+      }
+      runOnIdle {
+        val area = state.areas.single()
+        assertThat(effect.areas).contains(area)
+        assertThat(area.captureConsumerCount).isEqualTo(1)
+
+        effect.explicitInput = HazeInput.Backdrop(state)
+        // The modifier update has not rebuilt the selected areas yet.
+        assertThat(effect.areas).contains(area)
+        assertThat(state.hasSourceDemand).isFalse()
+        assertThat(area.captureConsumerCount).isEqualTo(0)
+        effect.update()
+      }
+    } finally {
+      HazeFeatureFlags.isPlatformBackdropEnabled = previousFlag
+    }
+  }
+
+  @Test
+  fun nativeBackdropFailure_releasesRendererBeforeClearingOutputForFallback() = runComposeUiTest {
+    val state = HazeState()
+    val events = mutableListOf<String>()
+    var nativeDraws = 0
+    val failDraw = mutableStateOf(false)
+    val native = object : HazeBackdropRenderer {
+      override fun isSupported(canvas: Canvas): Boolean = true
+      override fun configure(bounds: Rect, clip: Rect?, effect: PlatformRenderEffect, alpha: Float): Boolean = true
+      override fun draw(canvas: Canvas): Boolean {
+        nativeDraws++
+        return !failDraw.value
+      }
+      override fun release() {
+        events += "release native renderer"
+      }
+    }
+    val factory = HazeEffectFactory<Unit> {
+      object : HazeEffectRenderer<Unit>, HazeEffectRendererBackdrop<Unit>, HazeEffectRendererRetainedOutput {
+        override fun HazeEffectDrawScope.draw(style: Unit) = drawInput()
+        override fun HazeEffectRuntimeDrawScope.backdropEffect(style: Unit): HazeEffectBackdrop =
+          HazeEffectBackdrop(ImageFilter.makeBlur(0f, 0f, FilterTileMode.CLAMP))
+        override fun canDrawRetainedOutput(): Boolean = false
+        override fun invalidateRetainedOutput() = Unit
+        override fun clearRetainedOutput() {
+          events += "clear retained output"
+        }
+      }
+    }
+    val previousFlag = HazeFeatureFlags.isPlatformBackdropEnabled
+    HazeFeatureFlags.isPlatformBackdropEnabled = true
+    try {
+      val effect = HazeEffectNode { native }.apply {
+        explicitInput = HazeInput.Backdrop(state)
+        updateTypedEffect(factory, Unit, HazeSampling.Default)
+      }
+      setContent {
+        Box(Modifier.size(80.dp)) {
+          Box(Modifier.fillMaxSize().hazeSource(state).background(Color.Red))
+          Box(
+            Modifier.fillMaxSize()
+              .drawWithContent {
+                failDraw.value
+                drawContent()
+              }
+              .then(EffectElement(effect)),
+          )
+        }
+      }
+      runOnIdle {
+        assertThat(nativeDraws).isGreaterThan(0)
+        events.clear()
+        failDraw.value = true
+      }
+      waitUntil { state.hasSourceDemand }
+      runOnIdle {
+        assertThat(state.hasSourceDemand).isTrue()
+        // The resolved input transition clears output before the source state setter clears it again.
+        assertThat(events).isEqualTo(listOf("release native renderer", "clear retained output", "clear retained output"))
+      }
+    } finally {
+      HazeFeatureFlags.isPlatformBackdropEnabled = previousFlag
+    }
+  }
+
+  @Test
   fun relocatedBackdrop_boundsInvalidatedDuringPreparation_keepPreparedGeometryForCurrentDraw() = runComposeUiTest {
     val owner = SurfaceOwnerNode()
     val preparedBounds = mutableListOf<Rect>()
