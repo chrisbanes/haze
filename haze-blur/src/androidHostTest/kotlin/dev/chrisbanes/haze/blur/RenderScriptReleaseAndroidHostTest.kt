@@ -404,10 +404,12 @@ internal fun Allocation.bufferNotifier(): Any? =
 
 /**
  * The values of the framework's static map, which pins each allocation given a buffer listener.
+ * RenderScript exposes no registration query, and a destroyed allocation can remain pinned
+ * without a listener, so listener delivery and destruction cannot establish absence from the map.
  * Match them by identity: `BaseObj.equals` compares native IDs, which are 0 once destroyed, and
  * Robolectric gives every object ID 1, so the map holds only the last allocation added.
  */
-internal fun allocationMapValues(): List<Any?> =
+private fun allocationMapValues(): List<Any?> =
   Allocation::class.java.getDeclaredField("mAllocationMap").run {
     isAccessible = true
     val map = get(null) as Map<*, *>
