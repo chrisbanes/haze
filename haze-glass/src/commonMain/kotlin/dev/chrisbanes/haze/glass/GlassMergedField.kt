@@ -292,7 +292,9 @@ internal class GlassMergedField(
         }
       }
       val t = ((nearestGap - mergeDistancePx / 2f) / (mergeDistancePx / 2f)).coerceIn(0f, 1f)
-      t * t * t * (t * (t * 6f - 15f) + 10f)
+      // Float evaluation overshoots 1f and breaks monotonicity near t = 1 (GlassGeometryPropertyTest).
+      val x = t.toDouble()
+      (x * x * x * (x * (x * 6.0 - 15.0) + 10.0)).toFloat().coerceAtMost(1f)
     }
   }
 
