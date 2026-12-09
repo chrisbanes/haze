@@ -267,6 +267,66 @@ class HazeEffectSurfaceDrawTest {
   }
 
   @Test
+  fun relocatedBackdrop_platformDisabled_budgetRejectionKeepsNativeIneligible() = runComposeUiTest {
+    val owner = SurfaceOwnerNode().apply { resolveSurfaces = { emptyList() } }
+    val member = SurfaceFactory(owner)
+    val previousFlag = HazeFeatureFlags.isPlatformBackdropEnabled
+    HazeFeatureFlags.isPlatformBackdropEnabled = false
+    try {
+      setContent {
+        Box(Modifier.size(80.dp).then(OwnerElement(owner))) {
+          Box(Modifier.size(20.dp).hazeEffect(member, HazeInput.Backdrop(), Unit))
+        }
+      }
+      runOnIdle {
+        val effect = member.surface.node
+        assertThat(effect.surfaceNativeEligible()).isFalse()
+
+        effect.usePortableSurfaceInput()
+
+        assertThat(effect.surfaceNativeEligible()).isFalse()
+      }
+    } finally {
+      HazeFeatureFlags.isPlatformBackdropEnabled = previousFlag
+    }
+  }
+
+  @Test
+  fun relocatedBackdrop_switchesInputWhileOverBudget_resumesNativeWithoutCaptureDemand() = runComposeUiTest {
+    val state = HazeState()
+    val backdrop = HazeInput.Backdrop(state)
+    val input = mutableStateOf<HazeInput>(backdrop)
+    // Keep the member out of owner draws so the input change is what restores native eligibility.
+    val owner = SurfaceOwnerNode().apply { resolveSurfaces = { emptyList() } }
+    val member = SurfaceFactory(owner)
+    val previousFlag = HazeFeatureFlags.isPlatformBackdropEnabled
+    HazeFeatureFlags.isPlatformBackdropEnabled = true
+    try {
+      setContent {
+        Box(Modifier.size(80.dp).then(OwnerElement(owner))) {
+          Box(Modifier.fillMaxSize().hazeSource(state).background(Color.Red))
+          Box(Modifier.size(20.dp).hazeEffect(member, input.value, Unit))
+        }
+      }
+      val effect = runOnIdle { member.surface.node.also { it.usePortableSurfaceInput() } }
+      waitUntil { runOnUiThread { state.hasSourceDemand } }
+
+      runOnIdle { input.value = HazeInput.Content }
+      runOnIdle {
+        assertThat(effect.explicitInput).isSameInstanceAs(HazeInput.Content)
+        input.value = backdrop
+      }
+      runOnIdle {
+        assertThat(effect.explicitInput).isSameInstanceAs(backdrop)
+        assertThat(effect.surfaceNativeEligible()).isTrue()
+        assertThat(state.hasSourceDemand).isFalse()
+      }
+    } finally {
+      HazeFeatureFlags.isPlatformBackdropEnabled = previousFlag
+    }
+  }
+
+  @Test
   fun relocatedBackdrop_inputChangesBeforeRestoreSync_releasesCaptureDemand() =
     verifyPendingRestoreDemandCleanup(detach = false)
 

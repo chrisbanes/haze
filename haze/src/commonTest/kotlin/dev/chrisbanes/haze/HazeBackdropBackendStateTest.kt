@@ -77,6 +77,46 @@ class HazeBackdropBackendStateTest {
   }
 
   @Test
+  fun allowSurfaceBudgetRecovery_unavailableFallbackRemainsRecoverableUntilDiscarded() {
+    val state = HazeBackdropBackendState()
+    state.resolve(nativeAvailable = false)
+
+    state.allowSurfaceBudgetRecovery()
+
+    assertThat(state.selection).isEqualTo(HazeBackdropBackendSelection.FallbackSurfaceBudget)
+    assertThat(state.usesFallback).isTrue()
+    assertThat(state.canRecoverSurfaceBudget).isTrue()
+
+    state.discardSurfaceBudgetRecovery()
+
+    assertThat(state.selection).isEqualTo(HazeBackdropBackendSelection.FallbackUnavailable)
+    assertThat(state.canRecoverSurfaceBudget).isFalse()
+  }
+
+  @Test
+  fun allowSurfaceBudgetRecovery_keepsFailedFallbackSticky() {
+    val state = HazeBackdropBackendState()
+    state.fail()
+
+    state.allowSurfaceBudgetRecovery()
+
+    assertThat(state.selection).isEqualTo(HazeBackdropBackendSelection.FallbackFailed)
+    assertThat(state.canRecoverSurfaceBudget).isFalse()
+  }
+
+  @Test
+  fun allowSurfaceBudgetRecovery_keepsUndecidedAndNativeSelections() {
+    val state = HazeBackdropBackendState()
+
+    state.allowSurfaceBudgetRecovery()
+    assertThat(state.selection).isEqualTo(HazeBackdropBackendSelection.Undecided)
+
+    state.resolve(nativeAvailable = true)
+    state.allowSurfaceBudgetRecovery()
+    assertThat(state.selection).isEqualTo(HazeBackdropBackendSelection.Native)
+  }
+
+  @Test
   fun reset_returnsToUndecidedForNewAttachment() {
     val state = HazeBackdropBackendState()
     state.resolve(nativeAvailable = false)
