@@ -331,6 +331,22 @@ class GlassRendererLifecycleTest {
   }
 
   @Test
+  fun dispose_detachesAndSubsequentDetachDoesNotReleaseAgain() {
+    val renderer = GlassRuntimeEffect()
+    val delegate = CountingGlassDelegate()
+    renderer.delegate = delegate
+    renderer.attach(TrackingLifecycleScope())
+
+    renderer.dispose()
+
+    assertThat(renderer.attachedContextForTest).isNull()
+    assertThat(delegate.releaseCalls).isEqualTo(1)
+    renderer.detach()
+    assertThat(delegate.resourceReleaseCalls).isEqualTo(1)
+    assertThat(delegate.releaseCalls).isEqualTo(1)
+  }
+
+  @Test
   fun trimMemory_releasesRetainedResourcesWithoutDetachingRenderer() {
     val renderer = GlassRuntimeEffect()
     val delegate = CountingGlassDelegate()

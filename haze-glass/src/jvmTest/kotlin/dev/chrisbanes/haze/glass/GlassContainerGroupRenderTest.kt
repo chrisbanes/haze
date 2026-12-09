@@ -24,12 +24,14 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.node.invalidateDraw
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntOffset
@@ -39,15 +41,22 @@ import assertk.all
 import assertk.assertThat
 import assertk.assertions.hasSize
 import assertk.assertions.isCloseTo
+import assertk.assertions.isEmpty
 import assertk.assertions.isEqualTo
 import assertk.assertions.isGreaterThan
 import assertk.assertions.isNotEmpty
 import assertk.assertions.isNotEqualTo
 import assertk.assertions.isSameInstanceAs
+import assertk.assertions.isTrue
 import assertk.assertions.prop
 import dev.chrisbanes.haze.HazeEffectFactory
+import dev.chrisbanes.haze.HazeEffectLifecycleScope
+import dev.chrisbanes.haze.HazeEffectRenderer
+import dev.chrisbanes.haze.HazeEffectRendererDrawHooks
+import dev.chrisbanes.haze.HazeEffectRendererLifecycle
 import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.HazePerformanceMode
+import dev.chrisbanes.haze.HazeSampling
 import dev.chrisbanes.haze.HazeSourceSelection
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
@@ -76,6 +85,102 @@ class GlassContainerGroupRenderTest : ContextTest() {
   }
 
   @Test
+  fun groupedReconcile_reusesOutputUntilBoundsMaterialOrSpacingChanges() = runComposeUiTest {
+    val secondShift = mutableStateOf(0)
+    val tint = mutableStateOf(Color.Red)
+    val mergeDistance = mutableStateOf(40.dp)
+    val fixture = group(
+      secondShift = { secondShift.value },
+      updatedTint = { tint.value },
+      mergeDistance = { mergeDistance.value },
+    )
+    val owner = fixture.owner()
+    val field = fixture.field()
+    val model = owner.model
+    runOnIdle {
+      val output = owner.renderer.reconcile()
+      assertThat(owner.renderer.reconcile()).isSameInstanceAs(output)
+      assertThat(fixture.field()).isSameInstanceAs(field)
+      assertThat(owner.model).isSameInstanceAs(model)
+    }
+
+    runOnIdle { secondShift.value = 20 }
+    waitForIdle()
+    assertThat(fixture.field().members.single().rect.width).isEqualTo(field.members.single().rect.width + 20f)
+
+    runOnIdle { tint.value = Color.Green }
+    waitForIdle()
+    assertThat(fixture.field().members.single().tint).isEqualTo(Color.Green)
+
+    runOnIdle { mergeDistance.value = 12.dp }
+    waitForIdle()
+    assertThat(fixture.field().mergeDistancePx).isEqualTo(12f)
+    assertThat(fixture.field().members.single().rect.left).isEqualTo(12f)
+  }
+
+  @Test
+  fun groupedReconcile_rechecksMemberLightingWithoutReclustering() = runComposeUiTest {
+    var suppressMemberRedraw = false
+    val fixture = group(firstRenderer = { effect ->
+      object :
+        HazeEffectRenderer<GlassNodeConfiguration> by effect,
+        HazeEffectRendererDrawHooks<GlassNodeConfiguration> by effect,
+        HazeEffectRendererLifecycle<GlassNodeConfiguration> by effect {
+        private lateinit var lifecycleScope: HazeEffectLifecycleScope
+
+        override fun attach(scope: HazeEffectLifecycleScope) {
+          lifecycleScope = object : HazeEffectLifecycleScope by scope {
+            override fun invalidateDraw() {
+              if (!suppressMemberRedraw) scope.invalidateDraw()
+            }
+          }
+          effect.attach(lifecycleScope)
+        }
+
+        override fun update(scope: HazeEffectLifecycleScope, style: GlassNodeConfiguration, sampling: HazeSampling) {
+          effect.update(lifecycleScope, style, sampling)
+        }
+      }
+    })
+    val owner = fixture.owner()
+    runOnIdle {
+      // Let the cached draw observe the hover state without a surface change scheduling reclustering.
+      suppressMemberRedraw = true
+      owner.invalidateDraw()
+    }
+    waitForIdle()
+    val model = owner.model
+    assertThat(fixture.field().members.single().lightIntensity).isEqualTo(0f)
+
+    runBlocking { fixture.firstSource.emit(HoverInteraction.Enter()) }
+    waitForIdle()
+
+    assertThat(owner.model === model, "same cluster model after hover").isTrue()
+    assertThat(fixture.field().members.single().lightIntensity, "group light intensity after hover").isEqualTo(0.5f)
+  }
+
+  @Test
+  fun groupedReconcile_rechecksMemberSurfaceWithoutReclustering() = runComposeUiTest {
+    val fixture = group()
+    val owner = fixture.owner()
+    val binding = checkNotNull(fixture.first.memberBindingForTest)
+    runOnIdle {
+      val model = owner.model
+      val output = owner.renderer.reconcile().single()
+      val surface = checkNotNull(binding.surface)
+      try {
+        // Change the live binding while retaining the same cluster model.
+        binding.surface = null
+        assertThat(owner.renderer.reconcile(), "group output while a member has no surface").isEmpty()
+        assertThat(owner.model).isSameInstanceAs(model)
+      } finally {
+        binding.surface = surface
+      }
+      assertThat(owner.renderer.reconcile().single()).isSameInstanceAs(output)
+    }
+  }
+
+  @Test
   fun groupCornerReadOnlyAtGroupSize_updatesWithoutModelChange() = runComposeUiTest {
     val radius = mutableStateOf(12f)
     val corner = object : CornerSize {
@@ -83,9 +188,12 @@ class GlassContainerGroupRenderTest : ContextTest() {
         if (shapeSize.width > 100f) radius.value else 8f
     }
     val fixture = group(firstShape = RoundedCornerShape(corner))
-    val model = fixture.owner().model
     assertThat(fixture.field().members.single().cornerRadii).isEqualTo(CornerRadii(12f, 12f, 12f, 12f))
+    // Force an idle draw to verify it keeps observing the group-only corner read.
+    runOnIdle { fixture.owner().invalidateDraw() }
+    waitForIdle()
 
+    val model = fixture.owner().model
     radius.value = 16f
     waitForIdle()
 
@@ -453,11 +561,16 @@ class GlassContainerGroupRenderTest : ContextTest() {
     secondKey: () -> Any? = { "group" },
     firstAlpha: () -> Float = { 1f },
     shift: () -> Int = { 0 },
+    secondShift: () -> Int = { 0 },
+    updatedTint: () -> Color = { firstTint },
+    mergeDistance: () -> Dp = { 40.dp },
+    firstRenderer: (GlassRuntimeEffect) -> HazeEffectRenderer<GlassNodeConfiguration> = { it },
   ): GroupFixture {
     val first = GlassRuntimeEffect()
     val second = GlassRuntimeEffect()
     val firstSource = MutableInteractionSource()
     val secondSource = MutableInteractionSource()
+    val firstFactory = HazeEffectFactory { firstRenderer(first) }
     val state = HazeState()
     val pressed = GlassStyle {
       hovered { lightingIntensity(0.5f) }
@@ -469,17 +582,19 @@ class GlassContainerGroupRenderTest : ContextTest() {
     setContent {
       Box(Modifier.size(520.dp, 300.dp).background(Color.White)) {
         Box(Modifier.size(520.dp, 300.dp).hazeSource(state).background(Color.White))
-        Box(Modifier.size(520.dp, 300.dp).hazeGlassContainer(40.dp)) {
+        Box(Modifier.size(520.dp, 300.dp).hazeGlassContainer(mergeDistance())) {
           Box(
             Modifier.offset { IntOffset((40 + shift()).dp.roundToPx(), 60.dp.roundToPx()) }.size(100.dp, 40.dp).hazeGlass(
-              HazeEffectFactory { first }, HazeInput.Sources(state),
-              containerTestStyle(firstTint, alpha = firstAlpha()).then(GlassStyle { shape(firstShape) }).then(pressed),
+              firstFactory, HazeInput.Sources(state),
+              containerTestStyle(updatedTint(), alpha = firstAlpha()).then(GlassStyle { shape(firstShape) }).then(pressed),
               HazePerformanceMode.Quality, true, firstSource, GlassTransformTarget.MaterialOnly, pivot,
               GlassReducedMotionPolicy.Full, groupKey = "group",
             ),
           )
           Box(
-            Modifier.offset { IntOffset(((if (stacked) 40 else 340) + shift()).dp.roundToPx(), (if (stacked) 160 else 60).dp.roundToPx()) }.size(100.dp, 40.dp).hazeGlass(
+            Modifier.offset {
+              IntOffset(((if (stacked) 40 else 340) + shift() + secondShift()).dp.roundToPx(), (if (stacked) 160 else 60).dp.roundToPx())
+            }.size(100.dp, 40.dp).hazeGlass(
               HazeEffectFactory { second }, HazeInput.Sources(state),
               containerTestStyle(secondTint).then(GlassStyle { shape(RoundedCornerShape(percent = 50)) }).then(pressed),
               HazePerformanceMode.Quality, true, secondSource, GlassTransformTarget.MaterialOnly, pivot,

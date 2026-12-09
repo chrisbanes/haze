@@ -53,7 +53,7 @@ import org.junit.After
 import org.junit.Rule
 import org.junit.Test
 
-@SdkSuppress(minSdkVersion = 31, maxSdkVersion = 31)
+@SdkSuppress(minSdkVersion = 31, maxSdkVersion = 32)
 class FallbackGlassRefreshInstrumentationTest {
   @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
   private val pattern = mutableIntStateOf(0)

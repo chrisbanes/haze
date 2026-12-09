@@ -21,7 +21,6 @@ import java.nio.ByteBuffer
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.channels.trySendBlocking
 
 internal class RenderScriptContext(
   val rs: RenderScript,
@@ -113,7 +112,7 @@ internal class RenderScriptContext(
         channel.close(e)
         return
       }
-      channel.trySendBlocking(Unit)
+      channel.trySend(Unit)
     }
   }
 
@@ -156,6 +155,7 @@ internal class RenderScriptContext(
     lock.withLock {
       HazeLogger.d(TAG) { "Release resources" }
       isDestroyed = true
+      channel.close()
 
       // Before destroy(): getSurface() is cached, but its first call needs a live allocation.
       runCatching { inputAlloc.surface.release() }

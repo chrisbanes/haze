@@ -15,9 +15,11 @@ import dev.chrisbanes.haze.RuntimeShaderUniformProvider
 internal class ArrayCapturingUniforms : RuntimeShaderUniformProvider {
   val arrays = mutableMapOf<String, FloatArray>()
   val uploads = mutableMapOf<String, MutableSet<String>>()
+  val uploadCounts = mutableMapOf<String, Int>()
 
   private fun record(name: String, type: String) {
     uploads.getOrPut(name) { mutableSetOf() }.add(type)
+    uploadCounts[name] = uploadCounts.getOrElse(name) { 0 } + 1
   }
 
   override fun setColorUniform(name: String, color: Color) = record(name, "color")

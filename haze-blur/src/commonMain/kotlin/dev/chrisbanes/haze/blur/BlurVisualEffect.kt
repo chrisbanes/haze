@@ -193,6 +193,7 @@ internal class BlurVisualEffect(
   }
 
   override fun onTrimMemory(level: TrimMemoryLevel) {
+    if (level == TrimMemoryLevel.COMPLETE) clearPlatformBlurCaches()
     lifecycleScope?.let {
       primaryDelegate.onTrimMemory(it, level)
       softwareDrawDelegate?.onTrimMemory(it, level)
@@ -377,3 +378,5 @@ internal expect fun BlurVisualEffect.updateDelegate(
   context: HazeEffectRuntimeDrawScope,
   drawScope: DrawScope,
 ): BlurVisualEffect.Delegate
+
+internal expect fun clearPlatformBlurCaches()

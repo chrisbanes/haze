@@ -12,7 +12,9 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import assertk.assertThat
 import assertk.assertions.containsExactly
+import assertk.assertions.each
 import assertk.assertions.isEmpty
+import assertk.assertions.isEqualTo
 import dev.chrisbanes.haze.HazeProgressive
 import kotlin.test.Test
 import org.jetbrains.skia.RuntimeEffect
@@ -20,6 +22,21 @@ import org.jetbrains.skia.RuntimeShaderBuilder
 import org.jetbrains.skia.Shader
 
 class GlassShaderUniformParityTest {
+  @Test
+  fun fusedSharpDetail_uploadsEachUniformExactlyOnce() {
+    val params = params(merged = true, GlassCornerShader.Continuous, outset = true)
+    val uniforms = ArrayCapturingUniforms()
+    uniforms.setFusedUniforms(
+      params.opticalEffectKey(),
+      params.refractionDetailEffectKey(),
+      interactionUniforms,
+      circularOptics = true,
+      MergedFieldUniformScratch(),
+    )
+
+    assertThat(uniforms.uploadCounts.values).each { it.isEqualTo(1) }
+  }
+
   @Test
   fun fusedShaders_compileAndMatchUploads() {
     for (variant in opticalVariants()) {

@@ -22,6 +22,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   gradients throw for NaN or negative-infinite coordinates and for zero, negative, or NaN radial
   radii. `Offset.Unspecified` is still valid for the radial center, and positive infinity still
   selects drawing-area bounds ([#2021](https://github.com/chrisbanes/haze/issues/2021)).
+- Blur releases its cached noise shader on a complete memory trim. Glass reuses unchanged grouped
+  surfaces, avoids duplicate shader uniform uploads, and reuses its fallback blur effect while
+  scrolling on Android 12L ([#2022](https://github.com/chrisbanes/haze/issues/2022)).
 
 ### Fixed
 

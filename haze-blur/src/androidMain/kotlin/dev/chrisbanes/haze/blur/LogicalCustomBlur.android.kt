@@ -183,3 +183,5 @@ internal actual fun RenderEffectBlurVisualEffectDelegate.drawLogicalCustomStyle(
 private val LogicalLayerPaint = Paint()
 private val LogicalRectPaint = Paint()
 internal val LogicalNoiseShaders = NoiseShaderCache()
+
+internal actual fun clearPlatformBlurCaches() = LogicalNoiseShaders.clear()
