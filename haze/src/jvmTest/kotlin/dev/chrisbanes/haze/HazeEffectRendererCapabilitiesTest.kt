@@ -8,15 +8,20 @@ package dev.chrisbanes.haze
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.input.pointer.PointerEvent
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.changedToDownIgnoreConsumed
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.captureToImage
@@ -35,6 +40,45 @@ import kotlin.test.Test
 
 @OptIn(ExperimentalTestApi::class)
 class HazeEffectRendererCapabilitiesTest : ContextTest() {
+
+  @Test
+  fun pointerForwarding_deliversLocalPositionOnceAfterMainPassConsumption() = runComposeUiTest {
+    val presses = mutableListOf<Pair<Offset, Boolean>>()
+    val factory = HazeEffectFactory<Unit> {
+      object : HazeEffectRenderer<Unit>, HazeEffectRendererInteraction {
+        override val observesPointerEvents: Boolean = true
+
+        override fun onPointerEvent(event: PointerEvent, scope: HazeEffectLifecycleScope) {
+          val change = event.changes.single()
+          if (change.changedToDownIgnoreConsumed()) presses += change.position to change.isConsumed
+        }
+
+        override fun onCancelPointerInput(scope: HazeEffectLifecycleScope) = Unit
+
+        override fun HazeEffectDrawScope.draw(style: Unit) = drawInput()
+      }
+    }
+    setContent {
+      Box(
+        Modifier.size(100.dp).pointerInput(Unit) {
+          awaitPointerEventScope {
+            while (true) {
+              awaitPointerEvent(PointerEventPass.Main).changes.forEach { it.consume() }
+            }
+          }
+        },
+      ) {
+        Box(
+          Modifier.offset(20.dp, 30.dp).size(50.dp).testTag("pointer")
+            .hazeEffect(factory, HazeInput.Content, Unit),
+        )
+      }
+    }
+    val localPosition = Offset(11f, 13f)
+    onNodeWithTag("pointer").performTouchInput { click(localPosition) }
+
+    assertThat(presses).containsExactly(localPosition to true)
+  }
 
   @Test
   fun retainedScope_pointerReadsDoNotBecomeConfigurationDependencies() = runComposeUiTest {
