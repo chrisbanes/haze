@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+### Added
+
+- Build from source with `-Phaze.composeCompilerReports=true` to generate Compose compiler
+  stability reports and metrics in each compiled module's `build/compose-compiler/` directory
+  ([#2026](https://github.com/chrisbanes/haze/issues/2026)). For stability reports, run one
+  compilation per module, such as `:haze:compileKotlinJvm`, because compilations share report filenames.
+
 ### Changed
 
 - Haze now requires Android 7.0 (API 24) and compile SDK 37.1 or newer with Compose

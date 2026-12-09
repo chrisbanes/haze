@@ -1,6 +1,7 @@
 // Copyright 2025, Christopher Banes and the Haze project contributors
 // SPDX-License-Identifier: Apache-2.0
 
+@file:OptIn(InternalHazeApi::class)
 @file:Suppress("DEPRECATION")
 
 package dev.chrisbanes.haze.blur
@@ -17,6 +18,7 @@ import android.view.Surface
 import androidx.compose.ui.unit.IntSize
 import androidx.core.graphics.createBitmap
 import dev.chrisbanes.haze.HazeLogger
+import dev.chrisbanes.haze.InternalHazeApi
 import java.nio.ByteBuffer
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock

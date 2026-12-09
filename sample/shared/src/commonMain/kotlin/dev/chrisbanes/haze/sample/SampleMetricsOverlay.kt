@@ -102,10 +102,9 @@ internal fun SampleMetricsOverlay(
   }
 }
 
-@Suppress("DEPRECATION")
 private fun HazePerformanceMode.customFractionLabel(): String = when (this) {
   is HazePerformanceMode.Fixed -> " (${qualityFraction.formatFraction()})"
-  HazePerformanceMode.Adaptive -> ""
+  else -> ""
 }
 
 private fun Duration?.toMillis(): String = this?.toString(DurationUnit.MILLISECONDS, decimals = 1) ?: "no data"

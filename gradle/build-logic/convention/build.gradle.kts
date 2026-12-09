@@ -57,6 +57,7 @@ dependencies {
   testImplementation(libs.kotlin.compilerEmbeddable)
 
   compileOnly(libs.android.gradlePlugin)
+  compileOnly(libs.kotlin.composeCompilerGradlePlugin)
   compileOnly(libs.kotlin.gradlePlugin)
   compileOnly(libs.spotless.gradlePlugin)
   compileOnly(libs.compose.gradlePlugin)
