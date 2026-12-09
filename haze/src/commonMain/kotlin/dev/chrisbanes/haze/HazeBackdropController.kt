@@ -13,25 +13,16 @@ internal interface HazeBackdropHost {
   val explicitInput: HazeInput?
   val isAttached: Boolean
   val coroutineScope: CoroutineScope
-  val areas: List<HazeArea>
-  fun resolvedSourcesInput(useBackdropFallback: Boolean): HazeInput.Sources?
-  fun refreshBackdropFallbackSources(previousSources: HazeInput.Sources?)
 }
 
 internal class HazeBackdropController(
   private val host: HazeBackdropHost,
+  private val sourceSelection: HazeSourceSelectionController,
   private val createRenderer: () -> HazeBackdropRenderer?,
 ) {
   private val backendState = HazeBackdropBackendState()
   private var platformEnabledAtAttach = false
   private var renderer: HazeBackdropRenderer? = null
-
-  private val sourceDemandKey = Any()
-  private var sourceDemandState: HazeState? = null
-  private val captureConsumer = Any()
-  private var captureDemandAreas: List<HazeArea> = emptyList()
-  var captureDemandDeferred: Boolean = false
-    private set
 
   val usesFallback: Boolean get() = backendState.usesFallback
   val canRecoverSurfaceBudget: Boolean get() = backendState.canRecoverSurfaceBudget
@@ -74,7 +65,7 @@ internal class HazeBackdropController(
 
   fun activateFallback(failed: Boolean) {
     val input = host.explicitInput
-    val previousSources = host.resolvedSourcesInput(usesFallback)
+    val previousSources = sourceSelection.resolvedSourcesInput(usesFallback)
     if (failed) {
       backendState.fail()
     } else {
@@ -82,14 +73,14 @@ internal class HazeBackdropController(
     }
     HazeLogger.d(TAG) {
       "Backdrop selected ${backendState.selection}; " +
-        if (host.resolvedSourcesInput(usesFallback) == null) "drawing content unchanged" else "using source fallback"
+        if (sourceSelection.resolvedSourcesInput(usesFallback) == null) "drawing content unchanged" else "using source fallback"
     }
     releaseRenderer()
     host.coroutineScope.launch {
       yield()
       if (!host.isAttached || host.explicitInput !== input || !usesFallback) return@launch
       // Source and capture demand are snapshot state and must be updated outside the draw pass.
-      host.refreshBackdropFallbackSources(previousSources)
+      sourceSelection.refreshBackdropFallbackSources(previousSources)
     }
   }
 
@@ -123,61 +114,6 @@ internal class HazeBackdropController(
     runCatching { renderer?.release() }
       .onFailure { HazeLogger.d(TAG, it) { "Failed to release backdrop renderer" } }
     renderer = null
-  }
-
-  fun reconcileSourceDemand() {
-    if (captureDemandDeferred) return
-    val demandState = host.resolvedSourcesInput(usesFallback)?.state
-    if (!host.isAttached) return
-    if (sourceDemandState !== demandState) {
-      sourceDemandState?.removeSourceDemand(sourceDemandKey)
-      demandState?.addSourceDemand(sourceDemandKey)
-      sourceDemandState = demandState
-    }
-  }
-
-  fun unregisterSourceDemand() {
-    sourceDemandState?.removeSourceDemand(sourceDemandKey)
-    sourceDemandState = null
-  }
-
-  fun syncCaptureDemand() {
-    val desiredAreas = desiredCaptureDemandAreas()
-    if (captureDemandAreas === desiredAreas) return
-    for (area in captureDemandAreas) {
-      if (area !in desiredAreas) area.removeCaptureConsumer(captureConsumer)
-    }
-    for (area in desiredAreas) {
-      if (area !in captureDemandAreas) area.addCaptureConsumer(captureConsumer)
-    }
-    captureDemandAreas = desiredAreas
-  }
-
-  private fun desiredCaptureDemandAreas(): List<HazeArea> =
-    if (host.resolvedSourcesInput(usesFallback) != null) host.areas else emptyList()
-
-  inline fun withDeferredCaptureDemand(block: () -> Unit) {
-    if (captureDemandDeferred) {
-      block()
-      return
-    }
-    // Keep input and geometry current for this frame while deferring the snapshot writes.
-    captureDemandDeferred = true
-    try {
-      block()
-    } finally {
-      captureDemandDeferred = false
-    }
-    if (!host.isAttached) return
-    val demandState = host.resolvedSourcesInput(usesFallback)?.state
-    if (sourceDemandState === demandState && captureDemandAreas === desiredCaptureDemandAreas()) return
-    host.coroutineScope.launch {
-      yield()
-      if (!host.isAttached) return@launch
-      // An input change can leave demand registered for the previous source.
-      reconcileSourceDemand()
-      syncCaptureDemand()
-    }
   }
 
   private companion object {
