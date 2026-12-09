@@ -7800,6 +7800,8 @@ and this project adheres to <a href="https://semver.org/spec/v2.0.0.html">Semant
 <li>Haze defers source capture requests when a native backdrop falls back, skips deferred redraws
   after detachment, and preserves pending redraw state for portable surfaces that could not draw
   (<a href="https://github.com/chrisbanes/haze/issues/2020">#2020</a>).</li>
+<li>Haze updates source capture demand after the frame when a surface restores its native backdrop
+  or refreshes its source selection during draw (<a href="https://github.com/chrisbanes/haze/issues/2043">#2043</a>).</li>
 <li>Glass switches to its configured source fallback if native backdrop shader creation fails
   after a successful draw and releases its foreground layers when backdrop preparation aborts
   (<a href="https://github.com/chrisbanes/haze/issues/2019">#2019</a>).</li>
