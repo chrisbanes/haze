@@ -7788,6 +7788,10 @@ and this project adheres to <a href="https://semver.org/spec/v2.0.0.html">Semant
 <li>On Android, merged <code>hazeGlassContainer</code> surfaces keep their rim in a screen-resolution layer once
   it stops changing, instead of drawing it again every frame, which lowers their GPU cost. Each
   merged cluster holds one more layer the size of its on-screen bounds.</li>
+<li><code>hazeSource</code> throws <code>IllegalArgumentException</code> for a non-finite <code>zIndex</code>. <code>HazeProgressive</code>
+  gradients throw for NaN or negative-infinite coordinates and for zero, negative, or NaN radial
+  radii. <code>Offset.Unspecified</code> is still valid for the radial center, and positive infinity still
+  selects drawing-area bounds (<a href="https://github.com/chrisbanes/haze/issues/2021">#2021</a>).</li>
 </ul>
 <h3 id="fixed">Fixed<a class="headerlink" href="#fixed" title="Permanent link">¶</a></h3>
 <ul>
@@ -7799,6 +7803,13 @@ and this project adheres to <a href="https://semver.org/spec/v2.0.0.html">Semant
 <li>Glass switches to its configured source fallback if native backdrop shader creation fails
   after a successful draw and releases its foreground layers when backdrop preparation aborts
   (<a href="https://github.com/chrisbanes/haze/issues/2019">#2019</a>).</li>
+<li>Glass keeps near-collapsed surfaces renderable by guarding size and scale divisions against zero
+  (<a href="https://github.com/chrisbanes/haze/issues/2021">#2021</a>).</li>
+<li>Android falls back to a scrim after a RenderScript blur initialization failure and waits until
+  the effect reattaches to retry. Enable <code>HazeLogger</code> to see the failure
+  (<a href="https://github.com/chrisbanes/haze/issues/2021">#2021</a>).</li>
+<li>Typed <code>hazeEffect</code> modifiers include the effect factory in their hash code
+  (<a href="https://github.com/chrisbanes/haze/issues/2021">#2021</a>).</li>
 </ul>
 <h2 id="2.2.0">2.2.0 <small>2026-12-02</small><a class="headerlink" href="#2.2.0" title="Permanent link">¶</a></h2>
 <h3 id="added">Added<a class="headerlink" href="#added" title="Permanent link">¶</a></h3>
