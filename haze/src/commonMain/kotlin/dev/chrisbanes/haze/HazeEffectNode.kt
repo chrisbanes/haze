@@ -13,15 +13,12 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.geometry.isUnspecified
-import androidx.compose.ui.geometry.toRect
 import androidx.compose.ui.graphics.Matrix
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.layer.drawLayer
-import androidx.compose.ui.input.pointer.PointerEvent
-import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.modifier.ModifierLocalModifierNode
@@ -31,7 +28,6 @@ import androidx.compose.ui.node.DrawModifierNode
 import androidx.compose.ui.node.GlobalPositionAwareModifierNode
 import androidx.compose.ui.node.LayoutAwareModifierNode
 import androidx.compose.ui.node.ObserverModifierNode
-import androidx.compose.ui.node.PointerInputModifierNode
 import androidx.compose.ui.node.UnplacedAwareModifierNode
 import androidx.compose.ui.node.currentValueOf
 import androidx.compose.ui.node.invalidateDraw
@@ -46,8 +42,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlin.math.ceil
 import kotlin.math.floor
-import kotlin.math.max
-import kotlin.math.min
 import kotlinx.coroutines.DisposableHandle
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.yield
@@ -136,7 +130,8 @@ internal class HazeEffectNode(
   internal var inputCaptureGeneration = 0L
     private set
   private var isDrawing = false
-  private var lastKnownCoordinates: LayoutCoordinates? = null
+  private val geometry = HazeGeometryCalculator()
+  private val lastKnownCoordinates: LayoutCoordinates? get() = geometry.coordinates
   internal val surface = HazeEffectSurface(this)
   private var preparedSurfaceBackdrop: HazeEffectBackdrop? = null
 
@@ -173,29 +168,8 @@ internal class HazeEffectNode(
   private var notifiedLayerSize: Size = Size.Unspecified
   private var notifiedLayerOffset: Offset = Offset.Unspecified
   private val surfaceTransformScratch = Matrix()
-  private var screenToEffectTransform: Matrix? = null
-  private var _position: Offset = Offset.Unspecified
-    set(value) {
-      if (value != field) {
-        HazeLogger.d(TAG) { "position changed. Current: $field. New: $value" }
-        field = value
-      }
-    }
-
-  internal val position: Offset get() = _position
-
-  internal var rootBounds: Rect = Rect.Zero
-    set(value) {
-      if (value != field) {
-        HazeLogger.d(TAG) { "rootBounds changed. Current: $field. New: $value" }
-        field = value
-      }
-    }
-
-  private val areaTransforms = mutableMapOf<HazeArea, Matrix>()
-
-  // Scratch for updateAreaTransforms only; retained transforms are always copies.
-  private val areaTransformScratch = Matrix()
+  internal val position: Offset get() = geometry.position
+  internal val rootBounds: Rect get() = geometry.rootBounds
 
   private var _size: Size = Size.Unspecified
     set(value) {
@@ -252,13 +226,7 @@ internal class HazeEffectNode(
    * and the areas this effect observes. Unlike the previous shared HazeState.resolvedStrategy,
    * this is per-node to prevent oscillation when effects in different windows disagree.
    */
-  internal var resolvedPositionStrategy: HazePositionStrategy = HazePositionStrategy.Local
-    set(value) {
-      if (value != field) {
-        HazeLogger.d(TAG) { "resolvedPositionStrategy changed. Current: $field. New: $value" }
-        field = value
-      }
-    }
+  internal val resolvedPositionStrategy: HazePositionStrategy get() = geometry.positionStrategy
 
   private val typedLifecycleScope: HazeEffectLifecycleScopeImpl by lazy(LazyThreadSafetyMode.NONE) {
     HazeEffectLifecycleScopeImpl(this)
@@ -476,7 +444,7 @@ internal class HazeEffectNode(
     // A draw may already have cleared the selection with the demand removal still pending.
     sourceSelection.syncCaptureDemand()
     syncPreDrawListeners()
-    areaTransforms.clear()
+    geometry.clearAreaTransforms()
     sourceSelection.resetSeenAreas()
     if (hasContentDrawArea) contentDrawArea.releaseContentLayer(requireGraphicsContext())
     clearRetainedOutput()
@@ -486,7 +454,7 @@ internal class HazeEffectNode(
       undelegate(delegate)
     }
     pointerInputDelegate = null
-    lastKnownCoordinates = null
+    geometry.coordinates = null
     observedUpdateCompleted = false
     notifiedSurfaceOwner = null
     notifiedSurfaceTransform = null
@@ -494,7 +462,7 @@ internal class HazeEffectNode(
     notifiedLayerSize = Size.Unspecified
     notifiedLayerOffset = Offset.Unspecified
     visibleLayerBounds = Rect.Zero
-    screenToEffectTransform = null
+    geometry.clearScreenTransform()
     lastInputSnapshot = null
     backdrop.detach()
     hasSurfaceNativeCapture = false
@@ -601,7 +569,7 @@ internal class HazeEffectNode(
     isUnplaced = false
     coordinatesConfirmed = true
     Snapshot.withoutReadObservation {
-      lastKnownCoordinates = coordinates
+      geometry.coordinates = coordinates
       // onPlaced is needed before first draw because onGloballyPositioned can arrive
       // after screenshot tests capture the first frame (#433).
       //
@@ -642,7 +610,7 @@ internal class HazeEffectNode(
       return
     }
 
-    lastKnownCoordinates = coordinates
+    geometry.coordinates = coordinates
     val previousSize = _size
     updatePositionGeometry(
       coordinates = coordinates,
@@ -661,21 +629,18 @@ internal class HazeEffectNode(
     coordinates: LayoutCoordinates,
     source: String,
   ) {
-    // Use node-local resolvedPositionStrategy instead of shared state
-    _position = coordinates.positionForHaze(resolvedPositionStrategy)
+    val previousPosition = position
+    geometry.updatePosition(coordinates)
+    if (position != previousPosition) {
+      HazeLogger.d(TAG) { "position changed. Current: $previousPosition. New: $position" }
+    }
     _size = coordinates.size.toSize()
     windowId = getWindowId()
-    screenToEffectTransform = if (resolvedPositionStrategy == HazePositionStrategy.Screen) {
-      coordinates.safeTransformToScreen()?.also { it.invert() }
-    } else {
-      null
+    val previousRootBounds = rootBounds
+    geometry.updateRootGeometry(coordinates)
+    if (rootBounds != previousRootBounds) {
+      HazeLogger.d(TAG) { "rootBounds changed. Current: $previousRootBounds. New: $rootBounds" }
     }
-
-    val rootLayoutCoords = coordinates.findRootCoordinates()
-    rootBounds = Rect(
-      offset = rootLayoutCoords.positionForHaze(resolvedPositionStrategy),
-      size = rootLayoutCoords.size.toSize(),
-    )
 
     HazeLogger.d(TAG) {
       "$source: position=$position, size=$size"
@@ -873,11 +838,8 @@ internal class HazeEffectNode(
     withVisualEffectTransform {
       try {
         withVisualEffectTransform(transform = effect.materialTransform) {
-          val bounds = Rect(
-            offset = Offset.Zero - layerOffset,
-            size = layerSize,
-          )
-          val clip = Rect(Offset.Zero, size).inflate(nodeClipOutsetPx())
+          val bounds = geometry.layerBounds(layerSize, layerOffset)
+          val clip = geometry.nodeClipBounds(geometry.nodeBounds(size), nodeClipOutsetPx())
             .takeIf { shouldClipEffectToNodeBounds() }
           backdropDrawn = trace("HazeBackdrop.draw") {
             renderer.configure(
@@ -1021,7 +983,8 @@ internal class HazeEffectNode(
         hasDifferentRoot = hasDifferentRoot,
       )
       if (resolvedPositionStrategy != newResolved) {
-        resolvedPositionStrategy = newResolved
+        HazeLogger.d(TAG) { "resolvedPositionStrategy changed. Current: $resolvedPositionStrategy. New: $newResolved" }
+        geometry.positionStrategy = newResolved
         val coordinates = lastKnownCoordinates
         if (coordinates == null || !coordinates.isAttached) {
           // Without attached coordinates we cannot atomically enter the new coordinate space.
@@ -1035,46 +998,21 @@ internal class HazeEffectNode(
     // Every pass re-reads all source geometry: each replaces the observer's read scope, and sources
     // placed earlier in a layout pass have not notified observers yet (#1437).
     // Layout cannot re-root the effect during an update.
-    val effectRoot = localEffectRoot()
-    updateAreaTransforms(effectRoot)
+    val effectRoot = geometry.localEffectRoot()
+    if (geometry.updateAreaTransforms(areas, effectRoot)) {
+      HazeLogger.d(TAG) { "areaTransforms changed" }
+      dirtyTracker += DirtyFields.AreaTransforms
+      invalidateSurfaceOwnerDraw()
+    }
 
     // Requests made before this point are consumed by the calculation below.
     layerBoundsRefreshPending = false
-    val rootInEffect = rootBoundsInEffect(effectRoot)
+    val rootInEffect = geometry.rootBoundsInEffect(effectRoot)
     val canUseSources = state != null && size.isSpecified && position.isSpecified
-    var left = Float.POSITIVE_INFINITY
-    var top = Float.POSITIVE_INFINITY
-    var right = Float.NEGATIVE_INFINITY
-    var bottom = Float.NEGATIVE_INFINITY
-    // Keep reading every area's size here so placing a source re-runs geometry.
-    if (canUseSources) {
-      for (area in areas) {
-        val bounds = areaBoundsInEffect(area) ?: continue
-        left = min(left, bounds.left)
-        top = min(top, bounds.top)
-        right = max(right, bounds.right)
-        bottom = max(bottom, bounds.bottom)
-      }
-    }
-    // An inverted union means every selected source is unpositioned: treat it as no sources.
-    if (canUseSources && left <= right && top <= bottom) {
-      val nodeRect = Rect(Offset.Zero, size)
-      val expanded = if (shouldExpandLayer()) {
-        calculateEffectLayerBounds(nodeRect, requireDensity())
-      } else {
-        nodeRect.inflate(nodeClipOutsetPx())
-      }
-      val clippedLayerBounds = expanded
-        .letIf(shouldClipToAreaBounds()) { rect ->
-          rect.intersect(left, top, right, bottom)
-        }
-        .intersect(rootInEffect.extendedToAreas(left, top, right, bottom))
-
-      _layerSize = Size(
-        width = clippedLayerBounds.width.coerceAtLeast(0f),
-        height = clippedLayerBounds.height.coerceAtLeast(0f),
-      )
-      _layerOffset = Offset.Zero - clippedLayerBounds.topLeft
+    val sourceBounds = if (canUseSources) geometry.sourceBounds(areas) else null
+    if (sourceBounds != null) {
+      val expanded = expandedNodeBounds()
+      setClippedLayerBounds(geometry.clipSourceLayerBounds(expanded, rootInEffect, sourceBounds, shouldClipToAreaBounds()))
     } else if (shouldDrawRetainedOutput()) {
       // Keep the previous layer bounds for source transition gaps. Recomputing
       // bounds with no areas collapses to the node size and clears the retained layer.
@@ -1082,25 +1020,14 @@ internal class HazeEffectNode(
       explicitInput is HazeInput.Backdrop &&
       size.isSpecified
     ) {
-      val rect = size.toRect()
-      val expanded = if (shouldExpandLayer()) {
-        calculateEffectLayerBounds(rect, requireDensity())
-      } else {
-        rect.inflate(nodeClipOutsetPx())
-      }
-      val clippedLayerBounds = expanded.intersect(rootInEffect)
-      _layerSize = Size(
-        width = clippedLayerBounds.width.coerceAtLeast(0f),
-        height = clippedLayerBounds.height.coerceAtLeast(0f),
-      )
-      _layerOffset = rect.topLeft - clippedLayerBounds.topLeft
+      setClippedLayerBounds(geometry.clipBackdropLayerBounds(expandedNodeBounds(), rootInEffect))
     } else if (
       explicitInput === HazeInput.Content &&
       size.isSpecified &&
       !shouldClipEffectToNodeBounds() &&
       shouldExpandLayer()
     ) {
-      val rect = size.toRect()
+      val rect = geometry.nodeBounds(size)
       val expanded = calculateEffectLayerBounds(rect, requireDensity())
       _layerSize = expanded.size
       _layerOffset = rect.topLeft - expanded.topLeft
@@ -1110,7 +1037,7 @@ internal class HazeEffectNode(
       nodeClipOutsetPx() > 0f
     ) {
       // Clipping or not, a layer that does not expand still reaches the draw outset.
-      val expanded = size.toRect().inflate(nodeClipOutsetPx())
+      val expanded = geometry.nodeClipBounds(geometry.nodeBounds(size), nodeClipOutsetPx())
       _layerSize = expanded.size
       _layerOffset = -expanded.topLeft
     } else {
@@ -1118,8 +1045,7 @@ internal class HazeEffectNode(
       _layerOffset = Offset.Zero
     }
     if (_layerSize.isSpecified) {
-      val visible = Rect(Offset.Zero - _layerOffset, _layerSize).intersect(rootInEffect)
-      visibleLayerBounds = if (visible.isEmpty) Rect.Zero else visible
+      visibleLayerBounds = geometry.visibleLayerBounds(_layerSize, _layerOffset, rootInEffect)
     }
 
     invalidateIfNeeded()
@@ -1135,21 +1061,27 @@ internal class HazeEffectNode(
     }
   }
 
+  private fun expandedNodeBounds(): Rect {
+    val rect = geometry.nodeBounds(size)
+    return if (shouldExpandLayer()) {
+      calculateEffectLayerBounds(rect, requireDensity())
+    } else {
+      geometry.nodeClipBounds(rect, nodeClipOutsetPx())
+    }
+  }
+
+  private fun setClippedLayerBounds(bounds: Rect) {
+    _layerSize = Size(bounds.width.coerceAtLeast(0f), bounds.height.coerceAtLeast(0f))
+    _layerOffset = Offset.Zero - bounds.topLeft
+  }
+
   private fun calculateEffectLayerBounds(rect: Rect, density: androidx.compose.ui.unit.Density): Rect {
     val renderer = typedEffectRenderer ?: return rect
-    val modifierBounds = Rect(offset = Offset.Zero, size = rect.size)
-    val scope = HazeEffectLayoutScopeImpl(
-      density = density,
-      node = this,
-      modifierBounds = modifierBounds,
-    )
+    val scope = HazeEffectLayoutScopeImpl(density = density, node = this, modifierBounds = rect)
     val requiredBounds = with(renderer) {
       scope.calculateLayerBounds(typedEffectStyle)
     }
-    return Rect(
-      offset = rect.topLeft + requiredBounds.topLeft,
-      size = requiredBounds.size,
-    )
+    return geometry.rendererLayerBounds(rect, requiredBounds)
   }
 
   @OptIn(InternalHazeApi::class)
@@ -1263,25 +1195,6 @@ internal class HazeEffectNode(
     }
   }
 
-  private fun updateAreaTransforms(effectRoot: LayoutCoordinates?) {
-    var haveAreaTransformsChanged = areaTransforms.keys.removeAll { it !in areas }
-
-    val scratch = areaTransformScratch
-    for (area in areas) {
-      calculateSourceTransformInEffect(area, effectRoot, scratch)
-      if (areaTransforms[area]?.hasSameValues(scratch) != true) {
-        areaTransforms[area] = Matrix(scratch.values.copyOf())
-        haveAreaTransformsChanged = true
-      }
-    }
-
-    if (haveAreaTransformsChanged) {
-      HazeLogger.d(TAG) { "areaTransforms changed" }
-      dirtyTracker += DirtyFields.AreaTransforms
-      invalidateSurfaceOwnerDraw()
-    }
-  }
-
   /**
    * A relocated member's output is drawn by its owner, whose recorded draw this node's own
    * invalidation does not reach when a layer separates them. Moving sources, pre-draw refreshes and
@@ -1293,78 +1206,7 @@ internal class HazeEffectNode(
     if (owner.node.isAttached) owner.invalidateDraw()
   }
 
-  internal fun sourceTransformInEffect(area: HazeArea): Matrix =
-    areaTransforms[area] ?: Matrix().also { calculateSourceTransformInEffect(area, localEffectRoot(), it) }
-
-  /** The attached effect's root for the Local strategy, which is the only strategy that uses it. */
-  private fun localEffectRoot(): LayoutCoordinates? {
-    if (resolvedPositionStrategy != HazePositionStrategy.Local) return null
-    return lastKnownCoordinates?.takeIf { it.isAttached }?.findRootCoordinates()
-  }
-
-  /** Writes [area]'s transform into [transform]; [effectRoot] is the attached effect's root. */
-  private fun calculateSourceTransformInEffect(
-    area: HazeArea,
-    effectRoot: LayoutCoordinates?,
-    transform: Matrix,
-  ) {
-    val effectCoordinates = lastKnownCoordinates
-    val sourceCoordinates = area.observedLayoutCoordinates
-    if (effectCoordinates != null && sourceCoordinates != null) {
-      if (
-        resolvedPositionStrategy == HazePositionStrategy.Local &&
-        effectRoot != null &&
-        sourceCoordinates.isAttached &&
-        sourceCoordinates.findRootCoordinates() === effectRoot
-      ) {
-        transform.reset()
-        effectCoordinates.transformFrom(sourceCoordinates, transform)
-        return
-      }
-
-      if (resolvedPositionStrategy == HazePositionStrategy.Screen) {
-        val screenToEffect = screenToEffectTransform
-        if (screenToEffect != null && sourceCoordinates.safeTransformToScreen(transform)) {
-          transform *= screenToEffect
-          return
-        }
-      }
-    }
-
-    transform.reset()
-    val sourcePosition = area.coordinates.positionFor(resolvedPositionStrategy)
-    if (sourcePosition.isSpecified && position.isSpecified) {
-      val relativePosition = sourcePosition - position
-      transform.translate(relativePosition.x, relativePosition.y)
-    }
-  }
-
-  private fun areaBoundsInEffect(area: HazeArea): Rect? {
-    if (!area.size.isSpecified) return null
-    // Shared input is clipped to its outset bounds rather than the layout bounds.
-    return sourceTransformInEffect(area).map(area.inputBounds ?: Rect(Offset.Zero, area.size))
-  }
-
-  private fun rootBoundsInEffect(effectRoot: LayoutCoordinates?): Rect {
-    val effectCoordinates = lastKnownCoordinates
-    if (
-      resolvedPositionStrategy == HazePositionStrategy.Local &&
-      effectCoordinates != null &&
-      effectRoot?.isAttached == true
-    ) {
-      return effectCoordinates.localBoundingBoxOf(effectRoot, clipBounds = false)
-    }
-
-    if (resolvedPositionStrategy == HazePositionStrategy.Screen) {
-      screenToEffectTransform?.let { return it.map(rootBounds) }
-    }
-
-    return if (position.isSpecified) {
-      Rect(offset = rootBounds.topLeft - position, size = rootBounds.size)
-    } else {
-      Rect.Zero
-    }
-  }
+  internal fun sourceTransformInEffect(area: HazeArea): Matrix = geometry.sourceTransformInEffect(area)
 
   @OptIn(InternalHazeApi::class)
   override fun clearRetainedOutput() {
@@ -1693,35 +1535,6 @@ private class HazeEffectGeometryObserverNode(
   override fun onObservedReadsChanged() = onChanged()
 }
 
-private class HazeEffectPointerInputNode(
-  private val interactiveRenderer: () -> HazeEffectRendererInteraction?,
-  private val lifecycleScope: () -> HazeEffectLifecycleScope,
-) : Modifier.Node(), PointerInputModifierNode {
-  private var cancellationDelivered = false
-
-  override fun onPointerEvent(
-    pointerEvent: PointerEvent,
-    pass: PointerEventPass,
-    bounds: IntSize,
-  ) {
-    if (pass == PointerEventPass.Final) {
-      cancellationDelivered = false
-      interactiveRenderer()?.onPointerEvent(pointerEvent, lifecycleScope())
-    }
-  }
-
-  override fun onCancelPointerInput() {
-    cancel(interactiveRenderer())
-  }
-
-  fun cancel(renderer: HazeEffectRendererInteraction?) {
-    if (!cancellationDelivered) {
-      cancellationDelivered = true
-      renderer?.onCancelPointerInput(lifecycleScope())
-    }
-  }
-}
-
 private class HazeEffectInputSnapshotImpl(
   private val entries: List<HazeEffectInputSnapshotEntry>,
   private val captureGeneration: Long,
@@ -1795,31 +1608,6 @@ private class HazeEffectInputSnapshotEntry(
     return 31 * result + size.hashCode()
   }
 }
-
-private fun Matrix.hasSameValues(other: Matrix): Boolean = values.contentEquals(other.values)
-
-/**
- * Returns these root bounds with each side that the source bounds reach or cross moved out to the
- * source edge, and each side the sources stop short of left open. This clips like the root bounds
- * while the sources fill the root, but stays unchanged while an effect and its sources move
- * together across the root edge.
- */
-private fun Rect.extendedToAreas(left: Float, top: Float, right: Float, bottom: Float): Rect {
-  if (left > right || top > bottom) return this
-  return Rect(
-    left = if (left <= this.left) left else Float.NEGATIVE_INFINITY,
-    top = if (top <= this.top) top else Float.NEGATIVE_INFINITY,
-    right = if (right >= this.right) right else Float.POSITIVE_INFINITY,
-    bottom = if (bottom >= this.bottom) bottom else Float.POSITIVE_INFINITY,
-  )
-}
-
-private val HazeArea.observedLayoutCoordinates: LayoutCoordinates?
-  get() {
-    // Observe callbacks whose origin and size are unchanged but whose local transform changed.
-    coordinateVersion
-    return layoutCoordinates
-  }
 
 internal expect fun invalidateOnHazeAreaPreDraw(): Boolean
 
