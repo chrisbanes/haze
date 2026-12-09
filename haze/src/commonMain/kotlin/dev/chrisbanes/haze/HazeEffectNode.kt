@@ -895,11 +895,7 @@ internal class HazeEffectNode(
 
   @OptIn(InternalHazeApi::class)
   private fun ContentDrawScope.drawBackdropEffect(shouldPrepareDraw: Boolean) {
-    if (!shouldPrepareDraw) {
-      withVisualEffectTransform { drawContentSafely() }
-      return
-    }
-    if (backdropBackendState.usesFallback && resolvedSourcesInput() == null) {
+    if (!shouldPrepareDraw || backdropBackendState.usesFallback) {
       withVisualEffectTransform { drawContentSafely() }
       return
     }
@@ -1003,6 +999,7 @@ internal class HazeEffectNode(
   }
 
   private fun activateBackdropFallback(failed: Boolean) {
+    val input = explicitInput
     val previousSources = resolvedSourcesInput()
     if (failed) {
       backdropBackendState.fail()
@@ -1014,11 +1011,12 @@ internal class HazeEffectNode(
         if (resolvedSourcesInput() == null) "drawing content unchanged" else "using source fallback"
     }
     releaseBackdropRenderer()
-    refreshResolvedSourcesInput(previousSources)
     coroutineScope.launch {
       yield()
-      if (isAttached && resolvedSourcesInput() != null) {
-        dirtyTracker += DirtyFields.Areas
+      if (!isAttached || explicitInput !== input || !backdropBackendState.usesFallback) return@launch
+      // Source and capture demand are snapshot state and must be updated outside the draw pass.
+      refreshResolvedSourcesInput(previousSources)
+      if (resolvedSourcesInput() != null) {
         invalidateVisualEffectLayerBounds()
         update()
       }
@@ -1416,7 +1414,7 @@ internal class HazeEffectNode(
     if (invalidateNextFrame) {
       coroutineScope.launch {
         yield()
-        invalidateVisualEffectDraw()
+        if (isAttached) invalidateVisualEffectDraw()
       }
     }
   }
@@ -1735,10 +1733,10 @@ internal class HazeEffectNode(
 
   /** Prepares portable members in the same batch as native footprints, without output geometry. */
   internal fun preparePortableSurface(scope: DrawScope, owner: LayoutCoordinates?): Boolean {
-    surfaceDrawTransform = surfaceTransform(owner)
-    val matrix = surfaceDrawTransform ?: return false
+    val matrix = surfaceTransform(owner) ?: return false
     if (layerBoundsRefreshPending || (isAttached && typedLifecycleScope.localsChanged())) refreshObservedReads(notifySurface = false)
     if (!layerSize.isSpecified || layerSize.minDimension <= 0f) return false
+    surfaceDrawTransform = matrix
     if (shouldDrawEffect(shouldPrepareEffectDraw())) {
       withSurfaceScope(scope, matrix) { prepareEffectDraw(effectDrawScope()) }
     }

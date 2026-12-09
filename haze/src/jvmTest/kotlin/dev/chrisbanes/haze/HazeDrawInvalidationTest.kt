@@ -30,12 +30,17 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import assertk.assertThat
+import assertk.assertions.isEmpty
 import assertk.assertions.isEqualTo
 import assertk.assertions.isGreaterThan
 import assertk.assertions.isNotNull
 import assertk.assertions.isTrue
 import dev.chrisbanes.haze.test.ContextTest
+import kotlin.coroutines.CoroutineContext
 import kotlin.test.Test
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 
 @OptIn(ExperimentalTestApi::class, InternalHazeApi::class)
 class HazeDrawInvalidationTest : ContextTest() {
@@ -457,6 +462,55 @@ class HazeDrawInvalidationTest : ContextTest() {
     waitForIdle()
 
     assertThat(renderer.drawCalls).isEqualTo(initialDrawCalls + 2)
+  }
+
+  @Test
+  fun rendererRequestedInvalidateDraw_detachedBeforePostDrawResume_doesNotInvalidate() = runComposeUiTest {
+    val factory = DuringDrawInvalidatingRendererFactory()
+    val attached = mutableStateOf(true)
+    val requestInvalidation = mutableStateOf(false)
+    lateinit var node: HazeEffectNode
+    val dispatches = ArrayDeque<Runnable>()
+    val dispatcher = object : CoroutineDispatcher() {
+      override fun dispatch(context: CoroutineContext, block: Runnable) {
+        dispatches.addLast(block)
+      }
+    }
+    var resumedWhileDetached = false
+
+    setContent {
+      if (attached.value) {
+        Box(
+          Modifier.size(100.dp)
+            .hazeEffect(factory, HazeInput.Content, requestInvalidation.value)
+            .captureEffectNode { node = it },
+        )
+      }
+    }
+    runOnIdle {
+      val scopeContext = node.coroutineScope.coroutineContext
+      // Keep Compose's node job, but let the test run the continuation during cancellation.
+      Modifier.Node::class.java.getDeclaredField("scope").apply { isAccessible = true }
+        .set(node, CoroutineScope(scopeContext + dispatcher))
+      Job(scopeContext[Job]).invokeOnCompletion {
+        resumedWhileDetached = !node.isAttached
+        dispatches.removeFirst().run()
+      }
+      requestInvalidation.value = true
+    }
+    runOnIdle {
+      assertThat(dispatches.size).isEqualTo(1)
+      // Start the post-draw coroutine. Its yield leaves the continuation queued for detach.
+      dispatches.removeFirst().run()
+      assertThat(dispatches.size).isEqualTo(1)
+    }
+
+    withHazeInvalidationTracking {
+      runOnIdle { attached.value = false }
+      waitForIdle()
+      assertThat(resumedWhileDetached).isTrue()
+      assertThat(hazeInvalidationEvents()).isEmpty()
+    }
   }
 }
 
