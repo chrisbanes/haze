@@ -71,12 +71,7 @@ internal class HazeBackdropController(
       backendState.resolve(nativeAvailable = false)
     }
     HazeLogger.d(TAG) {
-      val selection = if (canRecoverSurfaceBudget) {
-        HazeBackdropBackendSelection.FallbackUnavailable
-      } else {
-        backendState.selection
-      }
-      "Backdrop selected $selection; " +
+      "Backdrop selected ${backendState.selection}; " +
         if (node.resolvedSourcesInput() == null) "drawing content unchanged" else "using source fallback"
     }
     releaseRenderer()
@@ -89,8 +84,9 @@ internal class HazeBackdropController(
   }
 
   fun usePortableSurfaceInput(failed: Boolean, temporary: Boolean): Boolean {
-    // Budget rejection cannot make an attachment-sticky fallback recoverable. Re-activating
-    // one would refresh sources and invalidate the owner every pass.
+    // A group may include already failed/unavailable neighbours. Budget rejection cannot make
+    // their attachment-sticky fallback recoverable. Re-activating one would refresh sources
+    // and invalidate the owner every pass.
     val recoverable = temporary && !failed && (canRecoverSurfaceBudget || !usesFallback)
     if (!usesFallback || (failed && canRecoverSurfaceBudget)) {
       activateFallback(failed)
