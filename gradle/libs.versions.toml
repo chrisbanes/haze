@@ -25,6 +25,8 @@ metalava = "0.5.1"
 navigation-compose = "2.10.0"
 robolectric = "4.18.1"
 roborazzi = "1.81.0"
+# When bumping Compose Multiplatform, match its resolved Skiko version. :haze-utils:checkSkikoVersion enforces this.
+skiko = "0.156.1"
 spotless = "8.12.0"
 leakcanary = "2.14"
 
@@ -106,6 +108,10 @@ roborazzi-core = { module = "io.github.takahirom.roborazzi:roborazzi-core", vers
 roborazzi-compose = { module = "io.github.takahirom.roborazzi:roborazzi-compose", version.ref = "roborazzi" }
 roborazzi-compose-desktop = { module = "io.github.takahirom.roborazzi:roborazzi-compose-desktop", version.ref = "roborazzi" }
 roborazzi-junit = { module = "io.github.takahirom.roborazzi:roborazzi-junit-rule", version.ref = "roborazzi" }
+
+skiko-awt = { module = "org.jetbrains.skiko:skiko-awt", version.ref = "skiko" }
+skiko-awt-runtime-all = { module = "org.jetbrains.skiko:skiko-awt-runtime-all", version.ref = "skiko" }
+
 webp-imageio = "io.github.darkxanter:webp-imageio:0.3.3"
 
 leakcanary = { module = "com.squareup.leakcanary:leakcanary-android", version.ref = "leakcanary" }

@@ -10,34 +10,29 @@ import assertk.assertions.contains
 import assertk.assertions.isEqualTo
 import assertk.assertions.isSameInstanceAs
 import dev.chrisbanes.haze.RuntimeShaderUniformProvider
+import dev.chrisbanes.haze.test.ShaderUniformUploads
 
 /** Records upload names and types, retaining array values by reference in [arrays]. */
 internal class ArrayCapturingUniforms : RuntimeShaderUniformProvider {
   val arrays = mutableMapOf<String, FloatArray>()
-  val uploads = mutableMapOf<String, MutableSet<String>>()
-  val uploadCounts = mutableMapOf<String, Int>()
+  val uploads = ShaderUniformUploads()
 
-  private fun record(name: String, type: String) {
-    uploads.getOrPut(name) { mutableSetOf() }.add(type)
-    uploadCounts[name] = uploadCounts.getOrElse(name) { 0 } + 1
-  }
+  override fun setColorUniform(name: String, color: Color) = uploads.record(name, "color")
 
-  override fun setColorUniform(name: String, color: Color) = record(name, "color")
+  override fun setFloatUniform(name: String, value: Float) = uploads.record(name, "float[1]")
 
-  override fun setFloatUniform(name: String, value: Float) = record(name, "float[1]")
+  override fun setFloatUniform(name: String, value1: Float, value2: Float) = uploads.record(name, "float[2]")
 
-  override fun setFloatUniform(name: String, value1: Float, value2: Float) = record(name, "float[2]")
-
-  override fun setFloatUniform(name: String, value1: Float, value2: Float, value3: Float, value4: Float) = record(name, "float[4]")
+  override fun setFloatUniform(name: String, value1: Float, value2: Float, value3: Float, value4: Float) = uploads.record(name, "float[4]")
 
   override fun setFloatUniform(name: String, values: FloatArray) {
     arrays[name] = values
-    record(name, "float[${values.size}]")
+    uploads.record(name, "float[${values.size}]")
   }
 
-  override fun setIntUniform(name: String, value: Int) = record(name, "int[1]")
+  override fun setIntUniform(name: String, value: Int) = uploads.record(name, "int[1]")
 
-  override fun setChildShader(name: String, shader: Shader) = record(name, "shader")
+  override fun setChildShader(name: String, shader: Shader) = uploads.record(name, "shader")
 }
 
 /**
