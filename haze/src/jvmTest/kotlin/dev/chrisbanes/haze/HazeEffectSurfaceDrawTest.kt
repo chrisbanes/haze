@@ -1103,6 +1103,7 @@ class HazeEffectSurfaceDrawTest {
     var ownerThread: Thread? = null
     var wrongThread = false
     var configured: HazeConfiguredEffectSurface<Int>? = null
+    var registrationsBefore = 0
     val factory = HazeEffectFactory<Int> {
       object : HazeEffectRenderer<Int>, HazeEffectRendererLifecycle<Int> {
         override fun update(scope: HazeEffectLifecycleScope, style: Int, sampling: HazeSampling) {
@@ -1117,7 +1118,10 @@ class HazeEffectSurfaceDrawTest {
       }
     }
     owner.resolveSurfaces = {
-      configured = configured ?: anchor.surface.createConfiguredSurface(factory, 0, Rect(0f, 0f, 20f, 20f), listOf(anchor.surface))
+      if (configured == null) {
+        registrationsBefore = anchor.surface.node.configuredSurfaceCountForTest
+        configured = anchor.surface.createConfiguredSurface(factory, 0, Rect(0f, 0f, 20f, 20f), listOf(anchor.surface))
+      }
       listOf(checkNotNull(configured).surface)
     }
     setContent {
@@ -1164,8 +1168,11 @@ class HazeEffectSurfaceDrawTest {
         start()
         join()
       }
+      val node = anchor.surface.node
+      assertThat(node.configuredSurfaceCountForTest).isEqualTo(registrationsBefore + 1)
       checkNotNull(configured).dispose()
       owner.resolveSurfaces = { emptyList() }
+      assertThat(node.configuredSurfaceCountForTest, "configured registrations after disposal").isEqualTo(registrationsBefore)
     }
     val disposedUpdates = updates
     val disposedChanges = owner.changes
