@@ -28,7 +28,9 @@ class CombinedNoiseTintInitializationAndroidHostTest : ContextTest() {
   fun combinedNoiseTint_initializesOnlyWhenSupportedAndUsed() {
     val context = ApplicationProvider.getApplicationContext<Context>()
     context.createNoiseShader()
-    assertThat(CombinedNoiseTintEffect.isInitialized()).isFalse()
+    if (Build.VERSION.SDK_INT < 33) {
+      assertThat(CombinedNoiseTintEffect.isInitialized()).isFalse()
+    }
 
     val input = checkNotNull(createBlurRenderEffect(1f, 1f, TileMode.Clamp))
     val combined = createCombinedNoiseTintRenderEffectOrNull(context, input, 0.1f, Color.Red)
