@@ -542,8 +542,8 @@ class RuntimeShaderGlassDelegateTrimMemoryTest : ContextTest() {
 
     assertThat(graphicsContext.releasedLayers).containsExactly(*blurLayers.toTypedArray())
     assertThat(blurLayers.size).isEqualTo(2)
-    assertThat(layers.hasBlurHorizontal).isEqualTo(false)
-    assertThat(layers.hasBlurred).isEqualTo(false)
+    assertThat(layers.hasBlurHorizontal).isFalse()
+    assertThat(layers.hasBlurred).isFalse()
     assertThat(layers.hasSource).isTrue()
     assertThat(layers.hasRefractionDetail).isTrue()
   }

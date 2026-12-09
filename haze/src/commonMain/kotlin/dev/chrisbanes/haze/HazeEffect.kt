@@ -16,6 +16,8 @@ import kotlin.jvm.JvmInline
 
 /**
  * Input-sampling policies used by the explicit-input [hazeEffect] overload.
+ *
+ * Future minor releases may add subtypes. Keep an `else` branch when you match exhaustively with `when`.
  */
 public sealed interface HazeSampling {
   /** Library-defined sampling defaults. */

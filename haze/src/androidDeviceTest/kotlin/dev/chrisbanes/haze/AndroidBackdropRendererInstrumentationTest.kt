@@ -40,6 +40,7 @@ import assertk.assertThat
 import assertk.assertions.isEqualTo
 import assertk.assertions.isGreaterThan
 import assertk.assertions.isLessThan
+import assertk.assertions.isNull
 import assertk.assertions.isTrue
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -410,7 +411,7 @@ class AndroidBackdropRendererInstrumentationTest {
       val area = state.areas.single()
       assertThat(area.captureConsumerCount, "native backdrop capture consumers").isEqualTo(0)
       assertThat(area.contentVersion, "native backdrop source records").isEqualTo(0L)
-      assertThat(area.contentLayer, "native backdrop source layer").isEqualTo(null)
+      assertThat(area.contentLayer, "native backdrop source layer").isNull()
     }
   }
 

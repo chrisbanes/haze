@@ -10,6 +10,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 
 GRADLE_FLAGS = ["--no-scan", "-Phaze.disableAppleTargets", "-Pandroidx.baselineprofile.skipgeneration"]
+REPOSITORY_CHECK = ":checkRepositoryConventions"
 
 # CI's `linux_build (checks)` shard in .github/workflows/build.yml; test_preflight.py keeps them equal.
 CHECKS_TASKS = [
@@ -136,6 +137,8 @@ def plan(paths, root=ROOT):
     notes = []
     code = [p for p in paths if not is_docs(p)]
     if not code:
+        if "CHANGELOG.md" in paths:
+            return [[REPOSITORY_CHECK]], [], ["Checking changelog references."]
         return [], [], ["Docs-only change: no Gradle checks needed."]
 
     python_dirs = sorted({d for p in code if (d := python_test_dir(p))})
@@ -192,6 +195,8 @@ def plan(paths, root=ROOT):
     for project in sorted(affected):
         tasks += [f"{project}:{t}" for t in DEPENDENT_TASKS.get(project, ["allTests"])]
     tasks = [t for t in tasks if not t.startswith(":sample:macos:")]
+    if changed or "CHANGELOG.md" in paths:
+        tasks.insert(0, REPOSITORY_CHECK)
     if ":haze" in changed or ":haze" in affected:
         notes.append(DESKTOP_WINDOW_NOTE)
     return ([tasks] if tasks else []), python_dirs, notes

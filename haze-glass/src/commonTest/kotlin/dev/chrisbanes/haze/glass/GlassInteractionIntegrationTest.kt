@@ -32,7 +32,9 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import assertk.assertThat
 import assertk.assertions.isEqualTo
+import assertk.assertions.isFalse
 import assertk.assertions.isGreaterThan
+import assertk.assertions.isTrue
 import dev.chrisbanes.haze.ExperimentalHazeApi
 import dev.chrisbanes.haze.HazeEffectFactory
 import dev.chrisbanes.haze.HazeInput
@@ -105,7 +107,7 @@ class GlassInteractionIntegrationTest : ContextTest() {
     waitForIdle()
 
     assertThat(scroll.value).isGreaterThan(0)
-    assertThat(runtime(effect).currentInteractionSignals.rawPressed).isEqualTo(false)
+    assertThat(runtime(effect).currentInteractionSignals.rawPressed).isFalse()
   }
 
   @Test
@@ -131,12 +133,12 @@ class GlassInteractionIntegrationTest : ContextTest() {
     }
     waitForIdle()
     assertThat(runtime(effect).currentInteractionState.position).isEqualTo(Offset(70f, 60f))
-    assertThat(runtime(effect).currentInteractionSignals.rawHovered).isEqualTo(true)
+    assertThat(runtime(effect).currentInteractionSignals.rawHovered).isTrue()
 
     onNodeWithTag("glass").performMouseInput { exit() }
     waitForIdle()
 
-    assertThat(runtime(effect).currentInteractionSignals.rawHovered).isEqualTo(false)
+    assertThat(runtime(effect).currentInteractionSignals.rawHovered).isFalse()
   }
 
   @Test

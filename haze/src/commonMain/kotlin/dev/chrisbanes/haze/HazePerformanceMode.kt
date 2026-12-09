@@ -12,6 +12,8 @@ import kotlin.jvm.JvmInline
  *
  * [Default] uses [Balanced]. [Quality] requests full-resolution input, while [Fixed] lets you
  * choose a quality level between the [Performance] and [Quality] profiles.
+ *
+ * Future minor releases may add subtypes. Keep an `else` branch when you match exhaustively with `when`.
  */
 public sealed interface HazePerformanceMode {
   /** Library-defined performance defaults. */

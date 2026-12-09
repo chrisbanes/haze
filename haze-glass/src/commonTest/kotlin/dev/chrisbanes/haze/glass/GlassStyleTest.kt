@@ -411,7 +411,7 @@ class GlassStyleTest {
     assertThat(values.hoveredInteraction?.lightingIntensity?.value).isEqualTo(0.6f)
     assertThat(values.pressedInteraction?.refractionMultiplier?.value).isEqualTo(1.1f)
     assertThat(values.pressedInteraction?.refractionMultiplier?.toSpec).isEqualTo(tween(100))
-    assertThat(values.focusedInteraction).isEqualTo(null)
+    assertThat(values.focusedInteraction).isNull()
   }
 
   @Test

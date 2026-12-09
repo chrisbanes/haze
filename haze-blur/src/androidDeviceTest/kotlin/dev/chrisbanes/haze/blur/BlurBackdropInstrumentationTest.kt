@@ -34,6 +34,7 @@ import assertk.assertThat
 import assertk.assertions.isEqualTo
 import assertk.assertions.isGreaterThan
 import assertk.assertions.isLessThan
+import assertk.assertions.isTrue
 import dev.chrisbanes.haze.ExperimentalHazeApi
 import dev.chrisbanes.haze.HazeFeatureFlags
 import dev.chrisbanes.haze.HazeInput
@@ -118,7 +119,7 @@ class BlurBackdropInstrumentationTest {
       }
     }
     assertThat(drawReady.await(5, TimeUnit.SECONDS), "Blur presented its first draw")
-      .isEqualTo(true)
+      .isTrue()
     InstrumentationRegistry.getInstrumentation().waitForIdleSync()
 
     val bitmap = activity.copyWindow()
@@ -174,7 +175,7 @@ class BlurBackdropInstrumentationTest {
       }
     }
     assertThat(initialDraw.await(5, TimeUnit.SECONDS), "Identity effect presented")
-      .isEqualTo(true)
+      .isTrue()
     InstrumentationRegistry.getInstrumentation().waitForIdleSync()
     activity.copyWindow().assertCenterEdgeSharp(
       Density(activity.resources.displayMetrics.density),
@@ -182,7 +183,7 @@ class BlurBackdropInstrumentationTest {
 
     radius.value = 14.dp
     assertThat(updatedDraw.await(5, TimeUnit.SECONDS), "Updated blur effect presented")
-      .isEqualTo(true)
+      .isTrue()
     InstrumentationRegistry.getInstrumentation().waitForIdleSync()
     activity.copyWindow().assertCenterEdgeSoftened(
       Density(activity.resources.displayMetrics.density),
@@ -241,7 +242,7 @@ class BlurBackdropInstrumentationTest {
       }
     }
     assertThat(drawReady.await(5, TimeUnit.SECONDS), "Progressive Blur presented")
-      .isEqualTo(true)
+      .isTrue()
     InstrumentationRegistry.getInstrumentation().waitForIdleSync()
 
     val bitmap = activity.copyWindow()
@@ -311,7 +312,7 @@ class BlurBackdropInstrumentationTest {
       }
     }
     assertThat(drawReady.await(5, TimeUnit.SECONDS), "Bounded Blur presented")
-      .isEqualTo(true)
+      .isTrue()
     InstrumentationRegistry.getInstrumentation().waitForIdleSync()
     val density = Density(activity.resources.displayMetrics.density)
     val bounded = activity.copyWindow()
@@ -325,7 +326,7 @@ class BlurBackdropInstrumentationTest {
     drawReady = CountDownLatch(1)
     unboundedStyle.value = true
     assertThat(drawReady.await(5, TimeUnit.SECONDS), "Unbounded Blur presented")
-      .isEqualTo(true)
+      .isTrue()
     InstrumentationRegistry.getInstrumentation().waitForIdleSync()
     val unboundedFrame = activity.copyWindow()
     assertThat(
@@ -338,7 +339,7 @@ class BlurBackdropInstrumentationTest {
     drawReady = CountDownLatch(1)
     effectSize.value = 120.dp
     assertThat(drawReady.await(5, TimeUnit.SECONDS), "Resized unbounded Blur presented")
-      .isEqualTo(true)
+      .isTrue()
     InstrumentationRegistry.getInstrumentation().waitForIdleSync()
     val resized = activity.copyWindow()
     assertThat(
@@ -351,7 +352,7 @@ class BlurBackdropInstrumentationTest {
     drawReady = CountDownLatch(1)
     unboundedStyle.value = false
     assertThat(drawReady.await(5, TimeUnit.SECONDS), "Restored bounded Blur presented")
-      .isEqualTo(true)
+      .isTrue()
     InstrumentationRegistry.getInstrumentation().waitForIdleSync()
     val restored = activity.copyWindow()
 
@@ -368,7 +369,7 @@ class BlurBackdropInstrumentationTest {
         }
       }
       assertThat(freshDraw.await(5, TimeUnit.SECONDS), "Fresh clip control presented")
-        .isEqualTo(true)
+        .isTrue()
       InstrumentationRegistry.getInstrumentation().waitForIdleSync()
       return activity.copyWindow()
     }
@@ -507,7 +508,7 @@ class BlurBackdropInstrumentationTest {
       }
     }
     assertThat(drawReady.await(5, TimeUnit.SECONDS), "${mode.name} scene presented")
-      .isEqualTo(true)
+      .isTrue()
     InstrumentationRegistry.getInstrumentation().waitForIdleSync()
     return activity.copyWindow()
   }
@@ -559,7 +560,7 @@ class BlurBackdropInstrumentationTest {
       }
     }
     assertThat(drawReady.await(5, TimeUnit.SECONDS), "Tinted Blur presented")
-      .isEqualTo(true)
+      .isTrue()
     InstrumentationRegistry.getInstrumentation().waitForIdleSync()
 
     val pixel = activity.copyWindow().let { bitmap ->
@@ -585,7 +586,7 @@ class BlurBackdropInstrumentationTest {
       result = copyResult
       latch.countDown()
     }, Handler(Looper.getMainLooper()))
-    assertThat(latch.await(5, TimeUnit.SECONDS), "Window PixelCopy completed").isEqualTo(true)
+    assertThat(latch.await(5, TimeUnit.SECONDS), "Window PixelCopy completed").isTrue()
     assertThat(result, "Window PixelCopy result").isEqualTo(PixelCopy.SUCCESS)
     return bitmap
   }

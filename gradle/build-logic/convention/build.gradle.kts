@@ -41,8 +41,20 @@ testing {
   }
 }
 
+val repositoryRoot = rootProject.layout.projectDirectory.dir("../..")
+tasks.test {
+  workingDir(repositoryRoot)
+  inputs.files(
+    fileTree(repositoryRoot) {
+      include("**/src/*/kotlin/**/*.kt", "**/src/**/robolectric.properties", "*/build.gradle.kts", "CHANGELOG.md")
+      exclude("**/build/**", "**/node_modules/**", "**/.*/**")
+    },
+  ).withPathSensitivity(PathSensitivity.RELATIVE)
+}
+
 dependencies {
   testImplementation(libs.assertk)
+  testImplementation(libs.kotlin.compilerEmbeddable)
 
   compileOnly(libs.android.gradlePlugin)
   compileOnly(libs.kotlin.gradlePlugin)

@@ -17,6 +17,8 @@ import kotlin.jvm.JvmInline
 
 /**
  * Parameters for applying a progressive visual effect.
+ *
+ * Future minor releases may add subtypes. Keep an `else` branch when you match exhaustively with `when`.
  */
 @Immutable
 public sealed interface HazeProgressive {

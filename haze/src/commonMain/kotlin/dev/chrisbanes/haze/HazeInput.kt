@@ -7,6 +7,8 @@ import androidx.compose.runtime.Stable
 
 /**
  * The content consumed by a Haze visual effect.
+ *
+ * Future minor releases may add subtypes. Keep an `else` branch when you match exhaustively with `when`.
  */
 public sealed interface HazeInput {
 
@@ -80,6 +82,8 @@ public class HazeSourceMetadata internal constructor(
 
 /**
  * Selects source content for [HazeInput.Sources].
+ *
+ * Future minor releases may add subtypes. Keep an `else` branch when you match exhaustively with `when`.
  */
 public sealed interface HazeSourceSelection {
 
@@ -139,6 +143,8 @@ internal fun HazeSourceSelection.hasRefinements(): Boolean =
 
 /**
  * Controls retained output when source content is temporarily unavailable.
+ *
+ * Future minor releases may add subtypes. Keep an `else` branch when you match exhaustively with `when`.
  */
 public sealed interface HazeSourceRetention {
 

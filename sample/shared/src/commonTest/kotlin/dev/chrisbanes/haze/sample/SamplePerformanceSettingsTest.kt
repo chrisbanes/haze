@@ -12,6 +12,8 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.v2.runComposeUiTest
 import assertk.assertThat
 import assertk.assertions.isEqualTo
+import assertk.assertions.isFalse
+import assertk.assertions.isTrue
 import dev.chrisbanes.haze.HazePerformanceMode
 import dev.chrisbanes.haze.test.ContextTest
 import kotlin.test.Test
@@ -22,7 +24,7 @@ class SamplePerformanceSettingsTest : ContextTest() {
     val settings = SamplePerformanceSettingsState()
 
     assertThat(settings.performanceMode).isEqualTo(HazePerformanceMode.Balanced)
-    assertThat(settings.metricsEnabled).isEqualTo(false)
+    assertThat(settings.metricsEnabled).isFalse()
   }
 
   @Test
@@ -70,10 +72,10 @@ class SamplePerformanceSettingsTest : ContextTest() {
 
     onNodeWithTag("sample_metrics_enabled")
       .performSemanticsAction(SemanticsActions.OnClick) { action -> action() }
-    runOnIdle { assertThat(settings.metricsEnabled).isEqualTo(true) }
+    runOnIdle { assertThat(settings.metricsEnabled).isTrue() }
     onNodeWithTag("sample_metrics_enabled")
       .performSemanticsAction(SemanticsActions.OnClick) { action -> action() }
-    runOnIdle { assertThat(settings.metricsEnabled).isEqualTo(false) }
+    runOnIdle { assertThat(settings.metricsEnabled).isFalse() }
   }
 
   @OptIn(ExperimentalTestApi::class)

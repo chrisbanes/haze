@@ -39,6 +39,7 @@ import assertk.assertions.isCloseTo
 import assertk.assertions.isEqualTo
 import assertk.assertions.isGreaterThan
 import assertk.assertions.isLessThan
+import assertk.assertions.isTrue
 import dev.chrisbanes.haze.ExperimentalHazeApi
 import dev.chrisbanes.haze.HazeFeatureFlags
 import dev.chrisbanes.haze.HazeInput
@@ -119,7 +120,7 @@ class GlassBackdropInstrumentationTest {
       }
     }
     assertThat(drawReady.await(5, TimeUnit.SECONDS), "Glass presented its first draw")
-      .isEqualTo(true)
+      .isTrue()
     InstrumentationRegistry.getInstrumentation().waitForIdleSync()
 
     val bitmap = activity.copyWindow()
@@ -180,7 +181,7 @@ class GlassBackdropInstrumentationTest {
       }
     }
     assertThat(initialDraw.await(5, TimeUnit.SECONDS), "Identity Glass presented")
-      .isEqualTo(true)
+      .isTrue()
     InstrumentationRegistry.getInstrumentation().waitForIdleSync()
     activity.copyWindow().assertCenterEdgeSharp(
       Density(activity.resources.displayMetrics.density),
@@ -188,7 +189,7 @@ class GlassBackdropInstrumentationTest {
 
     blurRadius.value = 14.dp
     assertThat(updatedDraw.await(5, TimeUnit.SECONDS), "Updated Glass presented")
-      .isEqualTo(true)
+      .isTrue()
     InstrumentationRegistry.getInstrumentation().waitForIdleSync()
     activity.copyWindow().assertCenterEdgeSoftened(
       Density(activity.resources.displayMetrics.density),
@@ -237,7 +238,7 @@ class GlassBackdropInstrumentationTest {
       }
     }
     assertThat(drawReady.await(5, TimeUnit.SECONDS), "Nine Glass nodes presented")
-      .isEqualTo(true)
+      .isTrue()
     InstrumentationRegistry.getInstrumentation().waitForIdleSync()
 
     val bitmap = activity.copyWindow()
@@ -360,7 +361,7 @@ class GlassBackdropInstrumentationTest {
       }
     }
     assertThat(drawReady.await(5, TimeUnit.SECONDS), "${mode.name} scene presented")
-      .isEqualTo(true)
+      .isTrue()
     InstrumentationRegistry.getInstrumentation().waitForIdleSync()
     return activity.copyWindow()
   }
@@ -417,7 +418,7 @@ class GlassBackdropInstrumentationTest {
       }
     }
     assertThat(initialDraw.await(5, TimeUnit.SECONDS), "Unpressed Glass presented")
-      .isEqualTo(true)
+      .isTrue()
     InstrumentationRegistry.getInstrumentation().waitForIdleSync()
     val density = Density(activity.resources.displayMetrics.density)
     val sampleX = activity.window.decorView.width / 2 + 80.dp.roundToPx(density)
@@ -429,9 +430,9 @@ class GlassBackdropInstrumentationTest {
     assertThat(
       interactionSource.tryEmit(PressInteraction.Press(Offset.Unspecified)),
       "Press interaction was accepted",
-    ).isEqualTo(true)
+    ).isTrue()
     assertThat(pressedDraw.await(5, TimeUnit.SECONDS), "Pressed Glass presented")
-      .isEqualTo(true)
+      .isTrue()
     InstrumentationRegistry.getInstrumentation().waitForIdleSync()
 
     assertThat(
@@ -467,12 +468,12 @@ class GlassBackdropInstrumentationTest {
     val blue = renderDetailBandScene(backgroundColor) {
       if (backgroundColor.value == Color.Blue) initialDraw.countDown() else updatedDraw.countDown()
     }
-    assertThat(initialDraw.await(5, TimeUnit.SECONDS), "Blue Glass presented").isEqualTo(true)
+    assertThat(initialDraw.await(5, TimeUnit.SECONDS), "Blue Glass presented").isTrue()
     blue.assertDetailBandMatchesInterior(density, "Blue background")
     val blueBand = blue.pixel(blue.detailBandX(density), blue.height / 2)
 
     backgroundColor.value = Color.Green
-    assertThat(updatedDraw.await(5, TimeUnit.SECONDS), "Green Glass presented").isEqualTo(true)
+    assertThat(updatedDraw.await(5, TimeUnit.SECONDS), "Green Glass presented").isTrue()
     // The new style applies on the frame after the draw that observed it, so poll for the change.
     var green = activity.copyWindow()
     var attempts = 0
@@ -520,7 +521,7 @@ class GlassBackdropInstrumentationTest {
       }
     }
     assertThat(drawReady.await(5, TimeUnit.SECONDS), "Glass presented its first draw")
-      .isEqualTo(true)
+      .isTrue()
     InstrumentationRegistry.getInstrumentation().waitForIdleSync()
     return activity.copyWindow()
   }
@@ -537,7 +538,7 @@ class GlassBackdropInstrumentationTest {
       result = copyResult
       latch.countDown()
     }, Handler(Looper.getMainLooper()))
-    assertThat(latch.await(5, TimeUnit.SECONDS), "Window PixelCopy completed").isEqualTo(true)
+    assertThat(latch.await(5, TimeUnit.SECONDS), "Window PixelCopy completed").isTrue()
     assertThat(result, "Window PixelCopy result").isEqualTo(PixelCopy.SUCCESS)
     return bitmap
   }

@@ -414,7 +414,7 @@ class GlassContainerRenderTest : ContextTest() {
     assertThat(owner.renderer.surfaceCount).isEqualTo(1)
     val runtime = owner.renderer.runtimeSurfaces.single()
     assertThat(runtime).isInstanceOf<GlassRuntimeEffect>()
-    assertThat(runtime === fixture.first).isEqualTo(false)
+    assertThat(runtime === fixture.first).isFalse()
     val delegate = runtime.delegate as RuntimeShaderGlassDelegate
     assertThat(delegate.layers.source).isNotNull()
     val pixels = onNodeWithTag("root").captureToImage().toPixelMap()

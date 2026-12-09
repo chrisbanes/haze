@@ -13,9 +13,11 @@ if [ "${1:-}" = "--offline" ]; then
     shift
 fi
 
+# The required docs job also runs for changelog-only PRs that skip the main build.
 ./gradlew \
     --no-scan \
     ${offline:+"$offline"} \
+    :checkRepositoryConventions \
     :internal:dokka:dokkaGenerate \
     :sample:web:wasmJsBrowserDistribution
 
@@ -26,8 +28,10 @@ rm -rf docs/sample/
 mkdir -p docs/sample
 cp -r sample/web/build/dist/wasmJs/productionExecutable/ docs/sample/wasm/
 
-# Older changelog entries use HTML details blocks, where Markdown links are left as text.
-sed 's|\[\([^]]*\)\](https://chrisbanes\.github\.io/haze/migrating-2\.0/)|<a href="../migrating-2.0/">\1</a>|g' \
+# Markdown links inside the changelog's HTML details block need HTML anchors on the site.
+sed \
+    -e 's|\[\([^]]*\)\](https://chrisbanes\.github\.io/haze/migrating-2\.0/)|<a href="../migrating-2.0/">\1</a>|g' \
+    -e '/^<details>$/,/^<\/details>$/ s|\[\([^]]*\)\](\(https://github\.com/[^)]*\))|<a href="\2">\1</a>|g' \
     CHANGELOG.md > docs/changelog.md
 
 mkdir -p docs/javascripts

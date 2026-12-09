@@ -25,8 +25,10 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import assertk.assertThat
 import assertk.assertions.isEqualTo
+import assertk.assertions.isFalse
 import assertk.assertions.isGreaterThan
 import assertk.assertions.isLessThan
+import assertk.assertions.isNotNull
 import assertk.assertions.isNull
 import assertk.assertions.isTrue
 import dev.chrisbanes.haze.HazeEffectFactory
@@ -124,7 +126,7 @@ class GlassContainerRenderAndroidHostTest : ScreenshotTest() {
     assertThat(continuousCorners(params.cornerRadii, params.mergedField)).isEqualTo(continuous)
     assertThat((runtime.delegate as RuntimeShaderGlassDelegate).fusedInputKey?.cornerShader?.isContinuous).isEqualTo(continuous)
     assertThat(params.coordinates.scaleFactor).isEqualTo(HazePerformanceMode.Balanced.resolveGlassInputScale())
-    assertThat((runtime.delegate as RuntimeShaderGlassDelegate).layers.source?.isReleased).isEqualTo(false)
+    assertThat((runtime.delegate as RuntimeShaderGlassDelegate).layers.source?.isReleased).isNotNull().isFalse()
     // A capture draws the rim through its RenderEffect, which frees the retained copy. Back on
     // the hardware canvas, the direct rim schedules a follow-up frame that rasterizes it at node
     // resolution with nothing else changing, and keeps it between frames. Robolectric's SDK 35

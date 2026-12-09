@@ -1128,8 +1128,8 @@ class GlassRenderParamsTest {
       foregroundOutsetPx = Float.NaN,
     )
 
-    assertThat(padding.isFinite()).isEqualTo(true)
-    assertThat(padding >= 0f).isEqualTo(true)
+    assertThat(padding.isFinite()).isTrue()
+    assertThat(padding >= 0f).isTrue()
   }
 
   @Test
@@ -2021,10 +2021,10 @@ class GlassRenderParamsTest {
     invalidRects.forEach { rect ->
       val bounds = effect.calculateLayerBounds(rect, density)
 
-      assertThat(bounds.left.isFinite()).isEqualTo(true)
-      assertThat(bounds.top.isFinite()).isEqualTo(true)
-      assertThat(bounds.right.isFinite()).isEqualTo(true)
-      assertThat(bounds.bottom.isFinite()).isEqualTo(true)
+      assertThat(bounds.left.isFinite()).isTrue()
+      assertThat(bounds.top.isFinite()).isTrue()
+      assertThat(bounds.right.isFinite()).isTrue()
+      assertThat(bounds.bottom.isFinite()).isTrue()
       assertThat(bounds).isEqualTo(rect.inflate(effectiveBlurRadius))
     }
   }

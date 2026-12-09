@@ -64,6 +64,8 @@ public enum class GlassReducedMotionPolicy {
  *
  * This sealed receiver is implemented by Haze and is a declaration DSL, not a consumer
  * implementation point. Each node evaluates these declarations into node-owned runtime state.
+ *
+ * Future minor releases may add subtypes. Keep an `else` branch when you match exhaustively with `when`.
  */
 @GlassStyleDsl
 public sealed interface GlassInteractionScope {
