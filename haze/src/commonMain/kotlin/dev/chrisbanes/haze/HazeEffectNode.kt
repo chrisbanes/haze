@@ -66,7 +66,8 @@ internal class HazeEffectNode(
   UnplacedAwareModifierNode,
   ObserverModifierNode,
   DrawModifierNode,
-  TraversableNode {
+  TraversableNode,
+  HazeBackdropHost {
 
   override val traverseKey: Any
     get() = HazeTraversableNodeKeys.Effect
@@ -87,7 +88,7 @@ internal class HazeEffectNode(
       }
     }
 
-  internal var explicitInput: HazeInput? = null
+  override var explicitInput: HazeInput? = null
     set(value) {
       if (value != field) {
         HazeLogger.d(TAG) { "explicitInput changed. Current: $field. New: $value" }
@@ -111,9 +112,11 @@ internal class HazeEffectNode(
   private val configuredSurfaces = mutableSetOf<HazeConfiguredSurfaceDraw>()
   private var preDrawListenerAreas: List<HazeArea> = emptyList()
 
-  internal fun resolvedSourcesInput(): HazeInput.Sources? = when (val input = explicitInput) {
+  internal fun resolvedSourcesInput(): HazeInput.Sources? = resolvedSourcesInput(backdrop.usesFallback)
+
+  override fun resolvedSourcesInput(useBackdropFallback: Boolean): HazeInput.Sources? = when (val input = explicitInput) {
     is HazeInput.Sources -> input
-    is HazeInput.Backdrop -> if (backdrop.usesFallback) {
+    is HazeInput.Backdrop -> if (useBackdropFallback) {
       input.fallback
     } else {
       null
@@ -324,7 +327,7 @@ internal class HazeEffectNode(
       }
     }
 
-  internal val areas: List<HazeArea> get() = _areas
+  override val areas: List<HazeArea> get() = _areas
 
   private fun syncPreDrawListeners() {
     val desiredAreas = if (isAttached && shouldUsePreDrawListener()) _areas else emptyList()
@@ -952,7 +955,7 @@ internal class HazeEffectNode(
     }
   }
 
-  internal fun refreshBackdropFallbackSources(previousSources: HazeInput.Sources?) {
+  override fun refreshBackdropFallbackSources(previousSources: HazeInput.Sources?) {
     refreshResolvedSourcesInput(previousSources)
     if (resolvedSourcesInput() != null) {
       invalidateVisualEffectLayerBounds()

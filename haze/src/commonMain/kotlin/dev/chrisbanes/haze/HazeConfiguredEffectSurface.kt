@@ -141,7 +141,6 @@ private class ConfiguredSurface<Style>(
   var nativeRenderer: HazeBackdropRenderer? = null
     private set
   private var preparedBackdrop: HazeEffectBackdrop? = null
-  private var temporaryFallback = false
 
   // Whether the last native preparation produced a capture. A temporarily rejected cluster then
   // reports its footprint without re-preparing the native backdrop (which releases the layers the
@@ -219,7 +218,6 @@ private class ConfiguredSurface<Style>(
       preparedBackdrop = null
       hasNativeCapture = false
       recovered = false
-      temporaryFallback = false
       input = nextInput
       backend.attach(anchor.node.surfaceNativeEligible())
     } else if (this.style == style && this.bounds.size == bounds.size && this.members == members && !configurationPending && !trackedScope.localsChanged()) {
@@ -390,7 +388,7 @@ private class ConfiguredSurface<Style>(
     layerOffset = Offset.Zero - layerBounds.topLeft
     if (layerSize.minDimension <= 0f || !layerSize.width.isFinite() || !layerSize.height.isFinite()) return null
     nativePrepared = false
-    var native = input is HazeInput.Backdrop && (!backend.usesFallback || temporaryFallback)
+    var native = input is HazeInput.Backdrop && (!backend.usesFallback || backend.canRecoverSurfaceBudget)
     if (native) {
       try {
         nativeRenderer = nativeRenderer ?: createHazeBackdropRenderer()
@@ -404,11 +402,11 @@ private class ConfiguredSurface<Style>(
         native = false
       }
     } else if (input is HazeInput.Backdrop && backend.usesFallback) {
-      members.forEach { it.usePortableInput(backend.selection == HazeBackdropBackendSelection.FallbackFailed, temporary = temporaryFallback) }
+      members.forEach { it.usePortableInput(backend.selection == HazeBackdropBackendSelection.FallbackFailed, temporary = backend.canRecoverSurfaceBudget) }
     }
     trace("HazeSurfaces.resolveEntries") { resolveEntries(owner.surfaceCoordinates) }
     // A temporarily rejected cluster keeps drawing its portable fallback until the owner restores native.
-    val awaitingNative = native && temporaryFallback && hasNativeCapture
+    val awaitingNative = native && backend.canRecoverSurfaceBudget && hasNativeCapture
     var awaitingTransform: HazeEffectContentTransform? = null
     if (!mixedSelection) {
       inSurface(scope) {
@@ -538,9 +536,14 @@ private class ConfiguredSurface<Style>(
 
   override fun usePortableInput(failed: Boolean, temporary: Boolean) {
     if (input !is HazeInput.Backdrop) return
-    val recoverable = temporary && !failed && (temporaryFallback || !backend.usesFallback)
+    val allowRecovery = temporary && !failed && (backend.canRecoverSurfaceBudget || !backend.usesFallback)
     if (failed) backend.fail() else backend.resolve(false)
-    temporaryFallback = recoverable
+    if (allowRecovery) {
+      backend.allowSurfaceBudgetRecovery()
+    } else {
+      backend.discardSurfaceBudgetRecovery()
+    }
+    val recoverable = backend.canRecoverSurfaceBudget
     // A recoverable fallback keeps the renderer for the native frame that follows.
     if (!recoverable) {
       nativeRenderer?.release()
@@ -552,8 +555,8 @@ private class ConfiguredSurface<Style>(
   }
 
   override fun useNativeInput() {
-    if (!temporaryFallback) return
-    temporaryFallback = false
+    if (!backend.canRecoverSurfaceBudget) return
+    backend.discardSurfaceBudgetRecovery()
     recovered = true
     members.forEach { it.useNativeInput() }
     backend.attach(anchor.node.surfaceNativeEligible())
