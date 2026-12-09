@@ -8240,43 +8240,43 @@ import, API, input-policy, and performance-mode changes.</p>
 
 - Added `RefractionProfile.Edge(width)` to author edge refraction independently of surface lighting.
   The default `RefractionProfile.Surface` preserves existing custom optics
-  ([#1332](https://github.com/chrisbanes/haze/pull/1332)).
+  (<a href="https://github.com/chrisbanes/haze/pull/1332">#1332</a>).
 - Added an Android tilt-aware Glass sample with fixed and gravity-driven lighting modes
-  ([#1319](https://github.com/chrisbanes/haze/pull/1319)).
+  (<a href="https://github.com/chrisbanes/haze/pull/1319">#1319</a>).
 
 ### Changed
 
 - Calibrated Clear Glass refraction against iOS 27 captures, including the inward edge falloff and
   wider optical corners that produce curved loops. Clear also uses the accepted brighter tone
-  ([#1332](https://github.com/chrisbanes/haze/pull/1332)).
+  (<a href="https://github.com/chrisbanes/haze/pull/1332">#1332</a>).
 - Calibrated Regular Glass against native iOS 27 light appearance, with a narrower refraction band,
   brighter tone, and wider diffusion on cards and panels. Fixed the physical-pixel blur cap that
   prevented larger authored radii from taking effect on dense displays
-  ([#1332](https://github.com/chrisbanes/haze/pull/1332)).
+  (<a href="https://github.com/chrisbanes/haze/pull/1332">#1332</a>).
 - Clear uses a consistent shallow blur across surface sizes
-  ([#1332](https://github.com/chrisbanes/haze/pull/1332)).
+  (<a href="https://github.com/chrisbanes/haze/pull/1332">#1332</a>).
 - Preserved in-gamut source colour when Glass requests a chroma boost, avoiding clipped saturated
   plateaus, and retained authored tint and edge-shadow Compose `ColorSpace` semantics in
   colour-managed shader uniforms
-  ([#1334](https://github.com/chrisbanes/haze/pull/1334)).
+  (<a href="https://github.com/chrisbanes/haze/pull/1334">#1334</a>).
 - Lowered the Android compile SDK requirement from the 37.2 preview SDK to the standard Android 37
   SDK while preserving the experimental native Backdrop runtime gates and fallback
-  ([#1323](https://github.com/chrisbanes/haze/pull/1323)).
+  (<a href="https://github.com/chrisbanes/haze/pull/1323">#1323</a>).
 - Consolidated Glass Lab into Glass Playground, with a compact selector for comparing the Regular
   and Clear built-in styles
-  ([#1324](https://github.com/chrisbanes/haze/pull/1324),
-  [#1326](https://github.com/chrisbanes/haze/pull/1326)).
+  (<a href="https://github.com/chrisbanes/haze/pull/1324">#1324</a>,
+  <a href="https://github.com/chrisbanes/haze/pull/1326">#1326</a>).
 
 ### Fixed
 
 - Preserved brush RGB while progressive tint alpha is modulated on Android 12 and 12L
-  ([#1331](https://github.com/chrisbanes/haze/pull/1331)).
+  (<a href="https://github.com/chrisbanes/haze/pull/1331">#1331</a>).
 - Reset retained capture-layer effects before Android's layered progressive blur path records a new
   frame, preventing stale alpha and render effects across transitions
-  ([#1333](https://github.com/chrisbanes/haze/pull/1333)).
+  (<a href="https://github.com/chrisbanes/haze/pull/1333">#1333</a>).
 - Removed hard one-pixel boundaries from rounded Glass controls and dark bevel bands from
   progressive Glass over opaque captures
-  ([#1336](https://github.com/chrisbanes/haze/pull/1336)).
+  (<a href="https://github.com/chrisbanes/haze/pull/1336">#1336</a>).
 
 ## 2.0.0-rc01 <small>2026-09-13</small> { id="2.0.0-rc01" }
 
@@ -8284,37 +8284,37 @@ import, API, input-policy, and performance-mode changes.</p>
 
 - Added `LocalHazePerformanceMode` for providing the default Blur and Glass performance mode to a
   composition subtree. Explicit modifier values still take precedence
-  ([#1314](https://github.com/chrisbanes/haze/pull/1314)).
+  (<a href="https://github.com/chrisbanes/haze/pull/1314">#1314</a>).
 - Allow `HazeInput.Backdrop()` to omit its source fallback. When native Backdrop rendering is
   unavailable, effects without a fallback leave their content unchanged
-  ([#1318](https://github.com/chrisbanes/haze/pull/1318)).
+  (<a href="https://github.com/chrisbanes/haze/pull/1318">#1318</a>).
 - Added direct and embeddable web sample links, sample performance controls, and a Glass music
   player example
-  ([#1307](https://github.com/chrisbanes/haze/pull/1307),
-  [#1310](https://github.com/chrisbanes/haze/pull/1310),
-  [#1313](https://github.com/chrisbanes/haze/pull/1313),
-  [#1314](https://github.com/chrisbanes/haze/pull/1314)).
+  (<a href="https://github.com/chrisbanes/haze/pull/1307">#1307</a>,
+  <a href="https://github.com/chrisbanes/haze/pull/1310">#1310</a>,
+  <a href="https://github.com/chrisbanes/haze/pull/1313">#1313</a>,
+  <a href="https://github.com/chrisbanes/haze/pull/1314">#1314</a>).
 
 ### Changed
 
 - `HazePerformanceMode.Fixed` now interpolates quality continuously across its supported input-pixel
   range instead of selecting one of three tiers. `Balanced` remains `Fixed(0.5f)` and now retains
   more detail in Glass
-  ([#1316](https://github.com/chrisbanes/haze/pull/1316)).
+  (<a href="https://github.com/chrisbanes/haze/pull/1316">#1316</a>).
 - Consolidated performance guidance and published updated Haze 1 versus Haze 2, performance-mode,
   fixed-quality, and native Backdrop measurements
-  ([#1301](https://github.com/chrisbanes/haze/pull/1301),
-  [#1304](https://github.com/chrisbanes/haze/pull/1304),
-  [#1317](https://github.com/chrisbanes/haze/pull/1317)).
+  (<a href="https://github.com/chrisbanes/haze/pull/1301">#1301</a>,
+  <a href="https://github.com/chrisbanes/haze/pull/1304">#1304</a>,
+  <a href="https://github.com/chrisbanes/haze/pull/1317">#1317</a>).
 
 ### Fixed
 
 - Draw Glass rims without an unnecessary offscreen effect on supported Android and Skiko canvases,
   while retaining the fallback when the destination canvas cannot use the direct shader path
-  ([#1297](https://github.com/chrisbanes/haze/pull/1297),
-  [#1298](https://github.com/chrisbanes/haze/pull/1298)).
+  (<a href="https://github.com/chrisbanes/haze/pull/1297">#1297</a>,
+  <a href="https://github.com/chrisbanes/haze/pull/1298">#1298</a>).
 - Prevent unrelated sibling redraws from re-recording an unchanged retained Haze source
-  ([#1299](https://github.com/chrisbanes/haze/pull/1299)).
+  (<a href="https://github.com/chrisbanes/haze/pull/1299">#1299</a>).
 
 ## 2.0.0-beta03 <small>2026-09-07</small> { id="2.0.0-beta03" }
 
@@ -8323,46 +8323,46 @@ import, API, input-policy, and performance-mode changes.</p>
 - Added `HazeInput.Backdrop` with portable source fallback and an experimental native backend for
   Android 17 QPR2. Native rendering is disabled by default and requires
   `HazeFeatureFlags.isPlatformBackdropEnabled`; physical Android 37.2 acceptance remains pending
-  ([#1278](https://github.com/chrisbanes/haze/pull/1278)).
+  (<a href="https://github.com/chrisbanes/haze/pull/1278">#1278</a>).
 - Added `GlassAccessibilitySettings` and `LocalGlassAccessibilitySettings` for app-supplied reduced
   transparency, increased contrast, and visible borders, plus the `edgeShadow` style builder and
   `GlassOptics.refractionDetailIntensity` controls
-  ([#1272](https://github.com/chrisbanes/haze/pull/1272),
-  [#1275](https://github.com/chrisbanes/haze/pull/1275)).
+  (<a href="https://github.com/chrisbanes/haze/pull/1272">#1272</a>,
+  <a href="https://github.com/chrisbanes/haze/pull/1275">#1275</a>).
 
 ### Changed
 
 - Replaced the experimental `GlassOptics.Adaptive` and `GlassOptics.Fixed` types with one public
   `GlassOptics` configuration. Blur and depth can now use independent shortest-dimension points
   through `OpticalSizeValue.Responsive`
-  ([#1272](https://github.com/chrisbanes/haze/pull/1272)).
+  (<a href="https://github.com/chrisbanes/haze/pull/1272">#1272</a>).
 - Refined Glass edge shading and the default specular response
-  ([#1275](https://github.com/chrisbanes/haze/pull/1275)).
+  (<a href="https://github.com/chrisbanes/haze/pull/1275">#1275</a>).
 - Skip source capture while no effects consume it
-  ([#1279](https://github.com/chrisbanes/haze/pull/1279)).
+  (<a href="https://github.com/chrisbanes/haze/pull/1279">#1279</a>).
 - Validate progressive gradient intensities as finite values in `0f..1f` and require at least two
   stops when converting gradients to brushes
-  ([#1282](https://github.com/chrisbanes/haze/pull/1282)).
+  (<a href="https://github.com/chrisbanes/haze/pull/1282">#1282</a>).
 - Refreshed Android baseline profiles for Haze 2
-  ([#1293](https://github.com/chrisbanes/haze/pull/1293),
-  [#1294](https://github.com/chrisbanes/haze/pull/1294)).
-- Updated Kotlin to 2.4.20 ([#1295](https://github.com/chrisbanes/haze/pull/1295)).
+  (<a href="https://github.com/chrisbanes/haze/pull/1293">#1293</a>,
+  <a href="https://github.com/chrisbanes/haze/pull/1294">#1294</a>).
+- Updated Kotlin to 2.4.20 (<a href="https://github.com/chrisbanes/haze/pull/1295">#1295</a>).
 
 ### Fixed
 
 - Corrected the built-in Regular and Clear Glass blur and depth responses so compact surfaces retain
   more source detail while larger surfaces increase their blur smoothly
-  ([#1272](https://github.com/chrisbanes/haze/pull/1272)).
+  (<a href="https://github.com/chrisbanes/haze/pull/1272">#1272</a>).
 - Corrected published Compose dependency scopes
-  ([#1283](https://github.com/chrisbanes/haze/pull/1283)).
+  (<a href="https://github.com/chrisbanes/haze/pull/1283">#1283</a>).
 - Fixed `Behind` source selection across nested independent Haze states
-  ([#1290](https://github.com/chrisbanes/haze/pull/1290)).
+  (<a href="https://github.com/chrisbanes/haze/pull/1290">#1290</a>).
 - Accept subpixel blur radii in the RenderScript backend
-  ([#1291](https://github.com/chrisbanes/haze/pull/1291)).
+  (<a href="https://github.com/chrisbanes/haze/pull/1291">#1291</a>).
 - Preserve progressive blur coverage for constant and restricted intensity ranges on Android 12
-  and 12L ([#1292](https://github.com/chrisbanes/haze/pull/1292)).
+  and 12L (<a href="https://github.com/chrisbanes/haze/pull/1292">#1292</a>).
 - Fixed a RenderScript teardown race that could crash during scrolling and activity relaunch
-  ([#1294](https://github.com/chrisbanes/haze/pull/1294)).
+  (<a href="https://github.com/chrisbanes/haze/pull/1294">#1294</a>).
 
 ## 2.0.0-beta02 <small>2026-08-27</small> { id="2.0.0-beta02" }
 
@@ -8372,23 +8372,23 @@ import, API, input-policy, and performance-mode changes.</p>
   geometry-adaptive material response, while Clear prioritizes visibility of content behind the
   material. The optional `haze-glass-material3` artifact adds `GlassStyle.material3()` for applying
   Material 3 defaults to either built-in or custom styles
-  ([#1264](https://github.com/chrisbanes/haze/pull/1264)).
+  (<a href="https://github.com/chrisbanes/haze/pull/1264">#1264</a>).
 
 ### Changed
 
 - Updated Compose Multiplatform and Jetpack Compose to 1.12.0
-  ([#1252](https://github.com/chrisbanes/haze/pull/1252),
-  [#1253](https://github.com/chrisbanes/haze/pull/1253)).
+  (<a href="https://github.com/chrisbanes/haze/pull/1252">#1252</a>,
+  <a href="https://github.com/chrisbanes/haze/pull/1253">#1253</a>).
 
 ### Fixed
 
 - Prevented snapshot observers from accessing detached Haze source nodes during Android activity
-  teardown ([#1262](https://github.com/chrisbanes/haze/pull/1262)).
+  teardown (<a href="https://github.com/chrisbanes/haze/pull/1262">#1262</a>).
 
 ### Removed
 
 - Removed `GlassDefaults.style`; use `GlassStyle.regular`, `GlassStyle.clear`, or compose a custom
-  style instead ([#1264](https://github.com/chrisbanes/haze/pull/1264)).
+  style instead (<a href="https://github.com/chrisbanes/haze/pull/1264">#1264</a>).
 
 ## 2.0.0-beta01 <small>2026-08-20</small> { id="2.0.0-beta01" }
 
@@ -8396,10 +8396,10 @@ import, API, input-policy, and performance-mode changes.</p>
 
 - Added `refractionFoldStrength` to `GlassOptics.Fixed` and the inline `GlassStyle.optics(...)`
   builder. The optional edge fold reverses local refraction near the Glass boundary without
-  expanding its capture area ([#1236](https://github.com/chrisbanes/haze/pull/1236)).
+  expanding its capture area (<a href="https://github.com/chrisbanes/haze/pull/1236">#1236</a>).
 - Added CameraX and Kamera samples plus a camera guide. Blur and Glass can process live previews
   rendered into their Compose source layer; Android `PreviewView` integrations must use
-  `ImplementationMode.COMPATIBLE` ([#1238](https://github.com/chrisbanes/haze/pull/1238)).
+  `ImplementationMode.COMPATIBLE` (<a href="https://github.com/chrisbanes/haze/pull/1238">#1238</a>).
 
 ### Changed
 
@@ -8415,16 +8415,16 @@ import, API, input-policy, and performance-mode changes.</p>
 
 - Haze effects now sample source content correctly through scaled or rotated `graphicsLayer`
   transforms, including transforms applied directly to the effect-bearing composable
-  ([#717](https://github.com/chrisbanes/haze/issues/717)).
+  (<a href="https://github.com/chrisbanes/haze/issues/717">#717</a>).
 - Glass pointer lights now track direct mouse, stylus, and touch input immediately; focus and
   `InteractionSource`-derived movement still use `interactionPositionAnimationSpec`
-  ([#1234](https://github.com/chrisbanes/haze/pull/1234)).
+  (<a href="https://github.com/chrisbanes/haze/pull/1234">#1234</a>).
 - Fixed visible refraction seams on elongated, rounded Glass surfaces
-  ([#1235](https://github.com/chrisbanes/haze/pull/1235)).
+  (<a href="https://github.com/chrisbanes/haze/pull/1235">#1235</a>).
 - Glass now preserves captured input when a runtime-shader draw failure falls back in the same
   frame, including own-content input with a transparent background
-  ([#1230](https://github.com/chrisbanes/haze/pull/1230),
-  [#1231](https://github.com/chrisbanes/haze/pull/1231)).
+  (<a href="https://github.com/chrisbanes/haze/pull/1230">#1230</a>,
+  <a href="https://github.com/chrisbanes/haze/pull/1231">#1231</a>).
 
 ### Removed
 
@@ -8444,12 +8444,12 @@ import, API, input-policy, and performance-mode changes.</p>
 - Added `HazePerformanceMode` for built-in Blur and Glass. `Default` is adaptive; `Quality`,
   `Balanced`, `Performance`, and `Fixed(qualityFraction)` select effect-owned profiles. Custom
   effects continue to use `HazeSampling`
-  ([#1209](https://github.com/chrisbanes/haze/pull/1209),
-  [#1211](https://github.com/chrisbanes/haze/pull/1211)).
+  (<a href="https://github.com/chrisbanes/haze/pull/1209">#1209</a>,
+  <a href="https://github.com/chrisbanes/haze/pull/1211">#1211</a>).
 - Added optional `haze-blur-material3` and `haze-glass-material3` artifacts. Their
   `HazeBlurStyle.Material3()` and `GlassStyle.Material3()` factories use the current
   `MaterialTheme.colorScheme.surface` without adding a Material dependency to the core effect
-  artifacts ([#1215](https://github.com/chrisbanes/haze/pull/1215)).
+  artifacts (<a href="https://github.com/chrisbanes/haze/pull/1215">#1215</a>).
 
 ### Changed
 
@@ -8457,7 +8457,7 @@ import, API, input-policy, and performance-mode changes.</p>
   `Adaptive`, `Quality` replaces the former full-resolution choice, and prior built-in fixed
   input-pixel fractions must be remeasured before selecting `Fixed(qualityFraction)`.
   `HazeSampling` remains the generic contract for custom effects
-  ([#1206](https://github.com/chrisbanes/haze/issues/1206)).
+  (<a href="https://github.com/chrisbanes/haze/issues/1206">#1206</a>).
 - Blur avoids redundant modifier updates when independently recreated `HazeBlurStyle` programs
   are equivalent.
 
@@ -8465,10 +8465,10 @@ import, API, input-policy, and performance-mode changes.</p>
 
 - Glass can now composite transparent captured content onto an explicit background before
   refraction and blur using `GlassStyle.backgroundColor`
-  ([#1207](https://github.com/chrisbanes/haze/issues/1207)).
+  (<a href="https://github.com/chrisbanes/haze/issues/1207">#1207</a>).
 - Restored the `macosArm64` target across every published module, along with the `sample/macos`
   app. The target was published in `2.0.0-alpha03` and dropped from `2.0.0-alpha04` in
-  [#1002](https://github.com/chrisbanes/haze/pull/1002).
+  <a href="https://github.com/chrisbanes/haze/pull/1002">#1002</a>.
 
 ## 2.0.0-alpha04 <small>2026-08-08</small> { id="2.0.0-alpha04" }
 
@@ -8544,7 +8544,7 @@ is stable.
 
 - Published the experimental `haze-glass` library to Maven Central, starting with
   `2.0.0-alpha04`, in
-  [#1171](https://github.com/chrisbanes/haze/pull/1171).
+  <a href="https://github.com/chrisbanes/haze/pull/1171">#1171</a>.
 - Added declarative hover, focus, and press responses to `GlassStyle`, including localized lighting
   and optics plus configurable transforms and motion on `Modifier.hazeGlass`.
 - Added progressive blur support to Glass.
@@ -8552,7 +8552,7 @@ is stable.
   surface's size, aspect ratio, and roundness.
 - Added direct fixed-optics authoring through `GlassStyle { optics(...) }`; keep
   `GlassOptics.Fixed` for reusable or programmatically selected values in
-  [#1192](https://github.com/chrisbanes/haze/pull/1192).
+  <a href="https://github.com/chrisbanes/haze/pull/1192">#1192</a>.
 - Added source-selection and retained-output policies to `HazeInput.Sources`. Effects select
   sources with `HazeSourceSelection` and keep the last frame through temporary source gaps by
   default; use `HazeSourceRetention.ClearWhenUnavailable` when stale pixels are inappropriate.
@@ -8565,18 +8565,18 @@ is stable.
   Haze 2.0 stable; they do not provide binary compatibility with the former Style class.
 - Blur and Glass now use workload-aware adaptive sampling by default. Explicit sampling choices
   still take precedence in
-  [#1189](https://github.com/chrisbanes/haze/pull/1189).
+  <a href="https://github.com/chrisbanes/haze/pull/1189">#1189</a>.
 - `GlassStyle` is now immutable, composable with `then`, and reusable across modifiers. Interaction
   appearance now belongs to the Style, while interaction behavior remains on the modifier in
-  [#1190](https://github.com/chrisbanes/haze/pull/1190) and
-  [#1191](https://github.com/chrisbanes/haze/pull/1191).
+  <a href="https://github.com/chrisbanes/haze/pull/1190">#1190</a> and
+  <a href="https://github.com/chrisbanes/haze/pull/1191">#1191</a>.
 - Glass light positions now use semantic `Alignment` in
-  [#1193](https://github.com/chrisbanes/haze/pull/1193).
+  <a href="https://github.com/chrisbanes/haze/pull/1193">#1193</a>.
 - One portable Glass Style now works across platforms, with graceful fallback for unsupported
   optics in
-  [#1194](https://github.com/chrisbanes/haze/pull/1194).
+  <a href="https://github.com/chrisbanes/haze/pull/1194">#1194</a>.
 - Invalid Glass configuration now fails when the Style or fixed optics are created in
-  [#1195](https://github.com/chrisbanes/haze/pull/1195).
+  <a href="https://github.com/chrisbanes/haze/pull/1195">#1195</a>.
 - Changed Glass blur composition so blur participates in refracted content.
 - Improved Android Glass performance for screens with multiple effects without changing configured
   appearance or interaction.
@@ -8585,53 +8585,53 @@ is stable.
 ### Fixed
 
 - Release rebuildable Desktop and Web effect resources when their composition lifecycle stops in
-  [#1156](https://github.com/chrisbanes/haze/pull/1156).
+  <a href="https://github.com/chrisbanes/haze/pull/1156">#1156</a>.
 - Bound and reuse Glass group-alpha composition surfaces, including allocation-free zero-alpha
   drawing and predictable fallback for oversized output in
-  [#1064](https://github.com/chrisbanes/haze/pull/1064).
+  <a href="https://github.com/chrisbanes/haze/pull/1064">#1064</a>.
 - Reuse retained Glass stages, prepared render data, and runtime shaders during animation in
-  [#1057](https://github.com/chrisbanes/haze/pull/1057).
+  <a href="https://github.com/chrisbanes/haze/pull/1057">#1057</a>.
 - **Fix cross-window recomposition livelock** in
-  [#975](https://github.com/chrisbanes/haze/pull/975). When a `HazeState` is shared between effects
+  <a href="https://github.com/chrisbanes/haze/pull/975">#975</a>. When a `HazeState` is shared between effects
   in different windows (e.g. a host composable and a `Dialog`), the previously-shared
   `HazeState.resolvedStrategy` oscillated between `Local` and `Screen`, causing an infinite
   recomposition loop. The resolved position strategy is now per-effect
   (`HazeEffectNode.resolvedPositionStrategy`), so effects in different windows no longer stomp on
   each other.
 - Fix sticky header haze scroll sync in
-  [#996](https://github.com/chrisbanes/haze/pull/996). `HazeSourceNode` now refreshes local
+  <a href="https://github.com/chrisbanes/haze/pull/996">#996</a>. `HazeSourceNode` now refreshes local
   coordinates from every `onPlaced`, and observed area-position reads dirty `HazeEffectNode` area
   offsets so sticky headers blur the currently visible content while scrolling.
 - Fixed source and effect positioning when they are hosted by separate iOS Compose roots
-  ([#978](https://github.com/chrisbanes/haze/pull/978)).
+  (<a href="https://github.com/chrisbanes/haze/pull/978">#978</a>).
 
-Thanks to [Arda K.](https://github.com/ardakazanci) for
-[#1093](https://github.com/chrisbanes/haze/pull/1093) and
-[#1114](https://github.com/chrisbanes/haze/pull/1114), and to
-[Zongle Wang](https://github.com/Goooler) for
-[#971](https://github.com/chrisbanes/haze/pull/971).
+Thanks to <a href="https://github.com/ardakazanci">Arda K.</a> for
+<a href="https://github.com/chrisbanes/haze/pull/1093">#1093</a> and
+<a href="https://github.com/chrisbanes/haze/pull/1114">#1114</a>, and to
+<a href="https://github.com/Goooler">Zongle Wang</a> for
+<a href="https://github.com/chrisbanes/haze/pull/971">#971</a>.
 
 ## 2.0.0-alpha03 <small>2026-06-08</small> { id="2.0.0-alpha03" }
 
 ### Breaking Changes
 
-- **Removed APIs:** Delete all v1 migration aliases, including `HazeStyle`, `HazeTint`, `LocalHazeStyle`, and the `HazeTint(...)` factory function in #963
-- **Changed:** `HazeBlurStyle` is now an immutable class rather than a data class. The constructor and `copy()` parameter for `colorEffects` is nullable (`null` = unspecified, `emptyList()` = explicitly empty); the public property remains non-null and returns an empty list when unspecified in #963
+- **Removed APIs:** Delete all v1 migration aliases, including `HazeStyle`, `HazeTint`, `LocalHazeStyle`, and the `HazeTint(...)` factory function in <a href="https://github.com/chrisbanes/haze/pull/963">#963</a>
+- **Changed:** `HazeBlurStyle` is now an immutable class rather than a data class. The constructor and `copy()` parameter for `colorEffects` is nullable (`null` = unspecified, `emptyList()` = explicitly empty); the public property remains non-null and returns an empty list when unspecified in <a href="https://github.com/chrisbanes/haze/pull/963">#963</a>
 
 ### Changed
 
-- Update Jetpack Compose to 1.11.2 in #938
-- Update Compose Multiplatform to 1.11.1 in #956
-- Upgrade AGP to 9.2.1 in #955
+- Update Jetpack Compose to 1.11.2 in <a href="https://github.com/chrisbanes/haze/pull/938">#938</a> by <a href="https://github.com/apps/renovate">@renovate</a>
+- Update Compose Multiplatform to 1.11.1 in <a href="https://github.com/chrisbanes/haze/pull/956">#956</a> by <a href="https://github.com/apps/renovate">@renovate</a>
+- Upgrade AGP to 9.2.1 in <a href="https://github.com/chrisbanes/haze/pull/955">#955</a>
 
 ### Fixed
 
-- Fix NPE race between `RenderScriptContext.applyBlur()` and `release()` in #962
-- Fix RenderScript blur temporary graphics layer leak on cancellation in #952
-- Fix dynamic area updates in `HazeEffectNode` in #950
-- Include resolved `CornerRadii` in fallback path cache invalidation in #954
-- Guard `VisualEffect` attach/detach until `HazeEffectNode` is attached in #953
-- Exclude `VisualEffect.Empty` from single-owner registration in #949
+- Fix NPE race between `RenderScriptContext.applyBlur()` and `release()` in <a href="https://github.com/chrisbanes/haze/pull/962">#962</a>
+- Fix RenderScript blur temporary graphics layer leak on cancellation in <a href="https://github.com/chrisbanes/haze/pull/952">#952</a>
+- Fix dynamic area updates in `HazeEffectNode` in <a href="https://github.com/chrisbanes/haze/pull/950">#950</a>
+- Include resolved `CornerRadii` in fallback path cache invalidation in <a href="https://github.com/chrisbanes/haze/pull/954">#954</a>
+- Guard `VisualEffect` attach/detach until `HazeEffectNode` is attached in <a href="https://github.com/chrisbanes/haze/pull/953">#953</a>
+- Exclude `VisualEffect.Empty` from single-owner registration in <a href="https://github.com/chrisbanes/haze/pull/949">#949</a>
 
 ## 2.0.0-alpha02 <small>2026-05-08</small> { id="2.0.0-alpha02" }
 
@@ -8653,17 +8653,17 @@ Changes since 2.0.0-alpha01.
 - kotlinx-coroutines 1.11.0
 
 ### Changed
-* Refine `VisualEffect` lifecycle API, enforce single-owner semantics in #916
-* Migrate to Compose v2 test APIs in #924
-* Update Gradle to v9.5.1 in #931
-* Update Compose Multiplatform to 1.11.0 in #933
+* Refine `VisualEffect` lifecycle API, enforce single-owner semantics in <a href="https://github.com/chrisbanes/haze/pull/916">#916</a>
+* Migrate to Compose v2 test APIs in <a href="https://github.com/chrisbanes/haze/pull/924">#924</a>
+* Update Gradle to v9.5.1 in <a href="https://github.com/chrisbanes/haze/pull/931">#931</a> by <a href="https://github.com/apps/renovate">@renovate</a>
+* Update Compose Multiplatform to 1.11.0 in <a href="https://github.com/chrisbanes/haze/pull/933">#933</a> by <a href="https://github.com/apps/renovate">@renovate</a>
 
 ### Added
-* Add recomposition testing (count + loop detection + instrumentation) in #919
+* Add recomposition testing (count + loop detection + instrumentation) in <a href="https://github.com/chrisbanes/haze/pull/919">#919</a>
 
 ### Fixed
-* Fix `IllegalStateException` from `currentValueOf` on unattached node in #921
-* Fix dark line artifact at progressive blur region edges in #929
+* Fix `IllegalStateException` from `currentValueOf` on unattached node in <a href="https://github.com/chrisbanes/haze/pull/921">#921</a>
+* Fix dark line artifact at progressive blur region edges in <a href="https://github.com/chrisbanes/haze/pull/929">#929</a>
 
 **Full Changelog**: https://github.com/chrisbanes/haze/compare/2.0.0-alpha01...2.0.0-alpha02
 
@@ -8763,7 +8763,7 @@ For detailed migration instructions, see the <a href="../migrating-2.0/">Migrati
 <h2 id="1.7.1">1.7.1 <small>2025-11-24</small><a class="headerlink" href="#1.7.1" title="Permanent link">¶</a></h2>
 <h3 id="changed_6">Changed<a class="headerlink" href="#changed_6" title="Permanent link">¶</a></h3>
 <ul>
-<li>Use LruCache rather than SieveCache in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/827" title="GitHub Issue chrisbanes/haze #827">#827</a></li>
+<li>Use LruCache rather than SieveCache in <a href="https://github.com/chrisbanes/haze/pull/827">#827</a></li>
 </ul>
 <p><strong>Full Changelog</strong>: <a href="https://github.com/chrisbanes/haze/compare/1.7.0...1.7.1">https://github.com/chrisbanes/haze/compare/1.7.0...1.7.1</a></p>
 <h2 id="1.7.0">1.7.0 <small>2025-11-10</small><a class="headerlink" href="#1.7.0" title="Permanent link">¶</a></h2>
@@ -8782,87 +8782,87 @@ For detailed migration instructions, see the <a href="../migrating-2.0/">Migrati
 </ul>
 <h3 id="changed_7">Changed<a class="headerlink" href="#changed_7" title="Permanent link">¶</a></h3>
 <ul>
-<li>Dependency updates in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/752" title="GitHub Issue chrisbanes/haze #752">#752</a></li>
-<li>Add workaround for Kotlin Yarn errors in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/764" title="GitHub Issue chrisbanes/haze #764">#764</a></li>
-<li>Bump compile and min SDK versions in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/773" title="GitHub Issue chrisbanes/haze #773">#773</a></li>
-<li>Optimize areas and area offsets in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/779" title="GitHub Issue chrisbanes/haze #779">#779</a></li>
-<li>Compose 1.9.x and Kotlin 2.2.20 in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/791" title="GitHub Issue chrisbanes/haze #791">#791</a></li>
-<li>Reduce screenshot test thresholds in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/806" title="GitHub Issue chrisbanes/haze #806">#806</a></li>
-<li>Only enable pre-draw listeners when necessary in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/809" title="GitHub Issue chrisbanes/haze #809">#809</a></li>
-<li>Add a common pre-draw listener in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/811" title="GitHub Issue chrisbanes/haze #811">#811</a></li>
-<li>Invalidate on position change in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/812" title="GitHub Issue chrisbanes/haze #812">#812</a></li>
-<li>Update Android version references in platforms.md by <a class="gh-link gh-mention" href="https://github.com/XIVIX134" title="GitHub User: @XIVIX134">@XIVIX134</a> in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/814" title="GitHub Issue chrisbanes/haze #814">#814</a></li>
+<li>Dependency updates in <a href="https://github.com/chrisbanes/haze/pull/752">#752</a></li>
+<li>Add workaround for Kotlin Yarn errors in <a href="https://github.com/chrisbanes/haze/pull/764">#764</a></li>
+<li>Bump compile and min SDK versions in <a href="https://github.com/chrisbanes/haze/pull/773">#773</a></li>
+<li>Optimize areas and area offsets in <a href="https://github.com/chrisbanes/haze/pull/779">#779</a></li>
+<li>Compose 1.9.x and Kotlin 2.2.20 in <a href="https://github.com/chrisbanes/haze/pull/791">#791</a></li>
+<li>Reduce screenshot test thresholds in <a href="https://github.com/chrisbanes/haze/pull/806">#806</a></li>
+<li>Only enable pre-draw listeners when necessary in <a href="https://github.com/chrisbanes/haze/pull/809">#809</a></li>
+<li>Add a common pre-draw listener in <a href="https://github.com/chrisbanes/haze/pull/811">#811</a></li>
+<li>Invalidate on position change in <a href="https://github.com/chrisbanes/haze/pull/812">#812</a></li>
+<li>Update Android version references in platforms.md by <a href="https://github.com/XIVIX134">@XIVIX134</a> in <a href="https://github.com/chrisbanes/haze/pull/814">#814</a></li>
 </ul>
 <h3 id="added_3">Added<a class="headerlink" href="#added_3" title="Permanent link">¶</a></h3>
 <ul>
-<li>Add LeakCanary to sample in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/769" title="GitHub Issue chrisbanes/haze #769">#769</a></li>
-<li>[Android] Optimize noise texture in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/778" title="GitHub Issue chrisbanes/haze #778">#778</a></li>
-<li>Enable Kotlin explicit API in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/790" title="GitHub Issue chrisbanes/haze #790">#790</a></li>
-<li>Introduce expandLayerBounds flag in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/807" title="GitHub Issue chrisbanes/haze #807">#807</a></li>
-<li>Add forceInvalidateOnPreDraw flag in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/810" title="GitHub Issue chrisbanes/haze #810">#810</a></li>
+<li>Add LeakCanary to sample in <a href="https://github.com/chrisbanes/haze/pull/769">#769</a></li>
+<li>[Android] Optimize noise texture in <a href="https://github.com/chrisbanes/haze/pull/778">#778</a></li>
+<li>Enable Kotlin explicit API in <a href="https://github.com/chrisbanes/haze/pull/790">#790</a></li>
+<li>Introduce expandLayerBounds flag in <a href="https://github.com/chrisbanes/haze/pull/807">#807</a></li>
+<li>Add forceInvalidateOnPreDraw flag in <a href="https://github.com/chrisbanes/haze/pull/810">#810</a></li>
 </ul>
 <h3 id="new-contributors">New Contributors<a class="headerlink" href="#new-contributors" title="Permanent link">¶</a></h3>
 <ul>
-<li><a class="gh-link gh-mention" href="https://github.com/XIVIX134" title="GitHub User: @XIVIX134">@XIVIX134</a> made their first contribution in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/814" title="GitHub Issue chrisbanes/haze #814">#814</a></li>
+<li><a href="https://github.com/XIVIX134">@XIVIX134</a> made their first contribution in <a href="https://github.com/chrisbanes/haze/pull/814">#814</a></li>
 </ul>
 <p><strong>Full Changelog</strong>: <a href="https://github.com/chrisbanes/haze/compare/1.6.10...1.7.0">https://github.com/chrisbanes/haze/compare/1.6.10...1.7.0</a></p>
 <h2 id="1.6.10">1.6.10 <small>2025-08-13</small><a class="headerlink" href="#1.6.10" title="Permanent link">¶</a></h2>
 <h3 id="added_4">Added<a class="headerlink" href="#added_4" title="Permanent link">¶</a></h3>
 <ul>
-<li>Add clipToAreasBounds flag in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/744" title="GitHub Issue chrisbanes/haze #744">#744</a></li>
+<li>Add clipToAreasBounds flag in <a href="https://github.com/chrisbanes/haze/pull/744">#744</a></li>
 </ul>
 <p><strong>Full Changelog</strong>: <a href="https://github.com/chrisbanes/haze/compare/1.6.9...1.6.10">https://github.com/chrisbanes/haze/compare/1.6.9...1.6.10</a></p>
 <h2 id="1.6.9">1.6.9 <small>2025-07-18</small><a class="headerlink" href="#1.6.9" title="Permanent link">¶</a></h2>
 <h3 id="fixed_5">Fixed<a class="headerlink" href="#fixed_5" title="Permanent link">¶</a></h3>
 <ul>
-<li>Fix transparent edges... again in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/728" title="GitHub Issue chrisbanes/haze #728">#728</a></li>
+<li>Fix transparent edges... again in <a href="https://github.com/chrisbanes/haze/pull/728">#728</a></li>
 </ul>
 <p><strong>Full Changelog</strong>: <a href="https://github.com/chrisbanes/haze/compare/1.6.8...1.6.9">https://github.com/chrisbanes/haze/compare/1.6.8...1.6.9</a></p>
 <h2 id="1.6.8">1.6.8 <small>2025-07-14</small><a class="headerlink" href="#1.6.8" title="Permanent link">¶</a></h2>
 <h3 id="changed_8">Changed<a class="headerlink" href="#changed_8" title="Permanent link">¶</a></h3>
 <ul>
-<li>Reduce unnecessary draw invalidations in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/725" title="GitHub Issue chrisbanes/haze #725">#725</a></li>
+<li>Reduce unnecessary draw invalidations in <a href="https://github.com/chrisbanes/haze/pull/725">#725</a></li>
 </ul>
 <h3 id="fixed_6">Fixed<a class="headerlink" href="#fixed_6" title="Permanent link">¶</a></h3>
 <ul>
-<li>Check if node is attached from updateEffect in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/724" title="GitHub Issue chrisbanes/haze #724">#724</a></li>
+<li>Check if node is attached from updateEffect in <a href="https://github.com/chrisbanes/haze/pull/724">#724</a></li>
 </ul>
 <p><strong>Full Changelog</strong>: <a href="https://github.com/chrisbanes/haze/compare/1.6.7...1.6.8">https://github.com/chrisbanes/haze/compare/1.6.7...1.6.8</a></p>
 <h2 id="1.6.7">1.6.7 <small>2025-07-06</small><a class="headerlink" href="#1.6.7" title="Permanent link">¶</a></h2>
 <h3 id="fixed_7">Fixed<a class="headerlink" href="#fixed_7" title="Permanent link">¶</a></h3>
 <ul>
-<li>Workaround Compose draw exception on Android 9 in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/707" title="GitHub Issue chrisbanes/haze #707">#707</a></li>
-<li>Fix bounded edge treatment not working in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/710" title="GitHub Issue chrisbanes/haze #710">#710</a></li>
-<li>Fix Haze'd dialogs not blurring background content in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/714" title="GitHub Issue chrisbanes/haze #714">#714</a></li>
+<li>Workaround Compose draw exception on Android 9 in <a href="https://github.com/chrisbanes/haze/pull/707">#707</a></li>
+<li>Fix bounded edge treatment not working in <a href="https://github.com/chrisbanes/haze/pull/710">#710</a></li>
+<li>Fix Haze'd dialogs not blurring background content in <a href="https://github.com/chrisbanes/haze/pull/714">#714</a></li>
 </ul>
 <p><strong>Full Changelog</strong>: <a href="https://github.com/chrisbanes/haze/compare/1.6.6...1.6.7">https://github.com/chrisbanes/haze/compare/1.6.6...1.6.7</a></p>
 <h2 id="1.6.6">1.6.6 <small>2025-06-28</small><a class="headerlink" href="#1.6.6" title="Permanent link">¶</a></h2>
 <h3 id="changed_9">Changed<a class="headerlink" href="#changed_9" title="Permanent link">¶</a></h3>
 <ul>
-<li>Remove dependency on kotlinx-datetime in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/704" title="GitHub Issue chrisbanes/haze #704">#704</a></li>
+<li>Remove dependency on kotlinx-datetime in <a href="https://github.com/chrisbanes/haze/pull/704">#704</a></li>
 </ul>
 <p><strong>Full Changelog</strong>: <a href="https://github.com/chrisbanes/haze/compare/1.6.5...1.6.6">https://github.com/chrisbanes/haze/compare/1.6.5...1.6.6</a></p>
 <h2 id="1.6.5">1.6.5 <small>2025-06-27</small><a class="headerlink" href="#1.6.5" title="Permanent link">¶</a></h2>
 <h3 id="changed_10">Changed<a class="headerlink" href="#changed_10" title="Permanent link">¶</a></h3>
 <ul>
-<li>Add Dokka docs module in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/687" title="GitHub Issue chrisbanes/haze #687">#687</a></li>
-<li>Hide internal functions in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/691" title="GitHub Issue chrisbanes/haze #691">#691</a></li>
+<li>Add Dokka docs module in <a href="https://github.com/chrisbanes/haze/pull/687">#687</a></li>
+<li>Hide internal functions in <a href="https://github.com/chrisbanes/haze/pull/691">#691</a></li>
 </ul>
 <h3 id="fixed_8">Fixed<a class="headerlink" href="#fixed_8" title="Permanent link">¶</a></h3>
 <ul>
-<li>[RenderScript] Don't crash when blurRadius == 0 in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/686" title="GitHub Issue chrisbanes/haze #686">#686</a></li>
-<li>Fix docs publish action in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/690" title="GitHub Issue chrisbanes/haze #690">#690</a></li>
+<li>[RenderScript] Don't crash when blurRadius == 0 in <a href="https://github.com/chrisbanes/haze/pull/686">#686</a></li>
+<li>Fix docs publish action in <a href="https://github.com/chrisbanes/haze/pull/690">#690</a></li>
 </ul>
 <p><strong>Full Changelog</strong>: <a href="https://github.com/chrisbanes/haze/compare/1.6.4...1.6.5">https://github.com/chrisbanes/haze/compare/1.6.4...1.6.5</a></p>
 <h2 id="1.6.4">1.6.4 <small>2025-06-06</small><a class="headerlink" href="#1.6.4" title="Permanent link">¶</a></h2>
 <h3 id="changed_11">Changed<a class="headerlink" href="#changed_11" title="Permanent link">¶</a></h3>
 <ul>
-<li>Refactor screenshot testing setup in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/673" title="GitHub Issue chrisbanes/haze #673">#673</a></li>
-<li>Enable Dokka v2 in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/676" title="GitHub Issue chrisbanes/haze #676">#676</a></li>
+<li>Refactor screenshot testing setup in <a href="https://github.com/chrisbanes/haze/pull/673">#673</a></li>
+<li>Enable Dokka v2 in <a href="https://github.com/chrisbanes/haze/pull/676">#676</a></li>
 </ul>
 <h3 id="fixed_9">Fixed<a class="headerlink" href="#fixed_9" title="Permanent link">¶</a></h3>
 <ul>
-<li>Fix overlapping content with layer transformations in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/674" title="GitHub Issue chrisbanes/haze #674">#674</a></li>
+<li>Fix overlapping content with layer transformations in <a href="https://github.com/chrisbanes/haze/pull/674">#674</a></li>
 </ul>
 <p><strong>Full Changelog</strong>: <a href="https://github.com/chrisbanes/haze/compare/1.6.3...1.6.4">https://github.com/chrisbanes/haze/compare/1.6.3...1.6.4</a></p>
 <h2 id="1.6.3">1.6.3 <small>2025-06-01</small><a class="headerlink" href="#1.6.3" title="Permanent link">¶</a></h2>
@@ -8870,38 +8870,38 @@ For detailed migration instructions, see the <a href="../migrating-2.0/">Migrati
 <p>🆕 MacOS CMP targets - Thanks to <a class="gh-link gh-mention" href="https://github.com/YuKongA" title="GitHub User: @YuKongA">@YuKongA</a> for adding 'native' MacOS targets. These are completely experimental (and untested), as per MacOS targets for CMP.</p>
 <h3 id="added_5">Added<a class="headerlink" href="#added_5" title="Permanent link">¶</a></h3>
 <ul>
-<li>Add macos targets by <a class="gh-link gh-mention" href="https://github.com/YuKongA" title="GitHub User: @YuKongA">@YuKongA</a> in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/660" title="GitHub Issue chrisbanes/haze #660">#660</a></li>
+<li>Add macos targets by <a href="https://github.com/YuKongA">@YuKongA</a> in <a href="https://github.com/chrisbanes/haze/pull/660">#660</a></li>
 </ul>
 <h3 id="fixed_10">Fixed<a class="headerlink" href="#fixed_10" title="Permanent link">¶</a></h3>
 <ul>
-<li>Skip drawing if not attached in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/666" title="GitHub Issue chrisbanes/haze #666">#666</a></li>
-<li>Skip layout calls if not attached in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/668" title="GitHub Issue chrisbanes/haze #668">#668</a></li>
+<li>Skip drawing if not attached in <a href="https://github.com/chrisbanes/haze/pull/666">#666</a></li>
+<li>Skip layout calls if not attached in <a href="https://github.com/chrisbanes/haze/pull/668">#668</a></li>
 </ul>
 <h3 id="new-contributors_1">New Contributors<a class="headerlink" href="#new-contributors_1" title="Permanent link">¶</a></h3>
 <ul>
-<li><a class="gh-link gh-mention" href="https://github.com/YuKongA" title="GitHub User: @YuKongA">@YuKongA</a> made their first contribution in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/660" title="GitHub Issue chrisbanes/haze #660">#660</a></li>
+<li><a href="https://github.com/YuKongA">@YuKongA</a> made their first contribution in <a href="https://github.com/chrisbanes/haze/pull/660">#660</a></li>
 </ul>
 <p><strong>Full Changelog</strong>: <a href="https://github.com/chrisbanes/haze/compare/1.6.2...1.6.3">https://github.com/chrisbanes/haze/compare/1.6.2...1.6.3</a></p>
 <h2 id="1.6.2">1.6.2 <small>2025-05-20</small><a class="headerlink" href="#1.6.2" title="Permanent link">¶</a></h2>
 <h3 id="fixed_11">Fixed<a class="headerlink" href="#fixed_11" title="Permanent link">¶</a></h3>
 <ul>
-<li>Stop clipping the drawn layer size in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/654" title="GitHub Issue chrisbanes/haze #654">#654</a></li>
-<li>Call drawContent safely in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/655" title="GitHub Issue chrisbanes/haze #655">#655</a></li>
+<li>Stop clipping the drawn layer size in <a href="https://github.com/chrisbanes/haze/pull/654">#654</a></li>
+<li>Call drawContent safely in <a href="https://github.com/chrisbanes/haze/pull/655">#655</a></li>
 </ul>
 <p><strong>Full Changelog</strong>: <a href="https://github.com/chrisbanes/haze/compare/1.6.1...1.6.2">https://github.com/chrisbanes/haze/compare/1.6.1...1.6.2</a></p>
 <h2 id="1.6.1">1.6.1 <small>2025-05-19</small><a class="headerlink" href="#1.6.1" title="Permanent link">¶</a></h2>
 <h3 id="changed_12">Changed<a class="headerlink" href="#changed_12" title="Permanent link">¶</a></h3>
 <ul>
-<li>Clarify fallbackTint kdoc in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/647" title="GitHub Issue chrisbanes/haze #647">#647</a></li>
+<li>Clarify fallbackTint kdoc in <a href="https://github.com/chrisbanes/haze/pull/647">#647</a></li>
 </ul>
 <h3 id="fixed_12">Fixed<a class="headerlink" href="#fixed_12" title="Permanent link">¶</a></h3>
 <ul>
-<li>Update outdated Dialog doc by <a class="gh-link gh-mention" href="https://github.com/Skaldebane" title="GitHub User: @Skaldebane">@Skaldebane</a> in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/639" title="GitHub Issue chrisbanes/haze #639">#639</a></li>
-<li>Handle RenderScript not initializing in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/645" title="GitHub Issue chrisbanes/haze #645">#645</a></li>
+<li>Update outdated Dialog doc by <a href="https://github.com/skaldebane">@Skaldebane</a> in <a href="https://github.com/chrisbanes/haze/pull/639">#639</a></li>
+<li>Handle RenderScript not initializing in <a href="https://github.com/chrisbanes/haze/pull/645">#645</a></li>
 </ul>
 <h3 id="new-contributors_2">New Contributors<a class="headerlink" href="#new-contributors_2" title="Permanent link">¶</a></h3>
 <ul>
-<li><a class="gh-link gh-mention" href="https://github.com/Skaldebane" title="GitHub User: @Skaldebane">@Skaldebane</a> made their first contribution in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/639" title="GitHub Issue chrisbanes/haze #639">#639</a></li>
+<li><a href="https://github.com/skaldebane">@Skaldebane</a> made their first contribution in <a href="https://github.com/chrisbanes/haze/pull/639">#639</a></li>
 </ul>
 <p><strong>Full Changelog</strong>: <a href="https://github.com/chrisbanes/haze/compare/1.6.0...1.6.1">https://github.com/chrisbanes/haze/compare/1.6.0...1.6.1</a></p>
 <h2 id="1.6.0">1.6.0 <small>2025-05-12</small><a class="headerlink" href="#1.6.0" title="Permanent link">¶</a></h2>
@@ -8914,72 +8914,72 @@ For detailed migration instructions, see the <a href="../migrating-2.0/">Migrati
 <p>With the addition of foreground blurring, the need to be able to customise how content is blurred at the edges is useful. This release contains a new <code>blurredEdgeTreatment</code> on the effect scope, which works the same way as <code>Modifier.blur</code>.</p>
 <h3 id="added_6">Added<a class="headerlink" href="#added_6" title="Permanent link">¶</a></h3>
 <ul>
-<li>Add RenderScript backed blur implementation in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/590" title="GitHub Issue chrisbanes/haze #590">#590</a></li>
-<li>Add <code>HazeState.blurEnabled</code> in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/602" title="GitHub Issue chrisbanes/haze #602">#602</a></li>
-<li>Update docs for 1.6.0 in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/603" title="GitHub Issue chrisbanes/haze #603">#603</a></li>
-<li>Add new platform docs in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/605" title="GitHub Issue chrisbanes/haze #605">#605</a></li>
-<li>Add trace functions in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/615" title="GitHub Issue chrisbanes/haze #615">#615</a></li>
-<li>Add support for content blurring in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/616" title="GitHub Issue chrisbanes/haze #616">#616</a></li>
-<li>Add blurredEdgeTreatment property in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/625" title="GitHub Issue chrisbanes/haze #625">#625</a></li>
+<li>Add RenderScript backed blur implementation in <a href="https://github.com/chrisbanes/haze/pull/590">#590</a></li>
+<li>Add <code>HazeState.blurEnabled</code> in <a href="https://github.com/chrisbanes/haze/pull/602">#602</a></li>
+<li>Update docs for 1.6.0 in <a href="https://github.com/chrisbanes/haze/pull/603">#603</a></li>
+<li>Add new platform docs in <a href="https://github.com/chrisbanes/haze/pull/605">#605</a></li>
+<li>Add trace functions in <a href="https://github.com/chrisbanes/haze/pull/615">#615</a></li>
+<li>Add support for content blurring in <a href="https://github.com/chrisbanes/haze/pull/616">#616</a></li>
+<li>Add blurredEdgeTreatment property in <a href="https://github.com/chrisbanes/haze/pull/625">#625</a></li>
 </ul>
 <h3 id="changed_13">Changed<a class="headerlink" href="#changed_13" title="Permanent link">¶</a></h3>
 <ul>
-<li>Remove the final withSaveLayer call in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/601" title="GitHub Issue chrisbanes/haze #601">#601</a></li>
-<li>Tidy up HazeProgressive drawing in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/604" title="GitHub Issue chrisbanes/haze #604">#604</a></li>
-<li>Scale the noise texture appropriately in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/613" title="GitHub Issue chrisbanes/haze #613">#613</a></li>
-<li>Tweaks to Progressive support for RenderScript in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/621" title="GitHub Issue chrisbanes/haze #621">#621</a></li>
-<li>Compose Multiplatform 1.8.0 in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/634" title="GitHub Issue chrisbanes/haze #634">#634</a></li>
+<li>Remove the final withSaveLayer call in <a href="https://github.com/chrisbanes/haze/pull/601">#601</a></li>
+<li>Tidy up HazeProgressive drawing in <a href="https://github.com/chrisbanes/haze/pull/604">#604</a></li>
+<li>Scale the noise texture appropriately in <a href="https://github.com/chrisbanes/haze/pull/613">#613</a></li>
+<li>Tweaks to Progressive support for RenderScript in <a href="https://github.com/chrisbanes/haze/pull/621">#621</a></li>
+<li>Compose Multiplatform 1.8.0 in <a href="https://github.com/chrisbanes/haze/pull/634">#634</a></li>
 </ul>
 <h3 id="fixed_13">Fixed<a class="headerlink" href="#fixed_13" title="Permanent link">¶</a></h3>
 <ul>
-<li>Fix masking for content blurring in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/619" title="GitHub Issue chrisbanes/haze #619">#619</a></li>
-<li>Fix input scaled content being 1px smaller in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/622" title="GitHub Issue chrisbanes/haze #622">#622</a></li>
-<li>Noise fixes for Android in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/626" title="GitHub Issue chrisbanes/haze #626">#626</a></li>
-<li>Fix clamping blur effect on edges in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/629" title="GitHub Issue chrisbanes/haze #629">#629</a></li>
-<li>[RenderScript] Fix tint and noise size being incorrect in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/632" title="GitHub Issue chrisbanes/haze #632">#632</a></li>
+<li>Fix masking for content blurring in <a href="https://github.com/chrisbanes/haze/pull/619">#619</a></li>
+<li>Fix input scaled content being 1px smaller in <a href="https://github.com/chrisbanes/haze/pull/622">#622</a></li>
+<li>Noise fixes for Android in <a href="https://github.com/chrisbanes/haze/pull/626">#626</a></li>
+<li>Fix clamping blur effect on edges in <a href="https://github.com/chrisbanes/haze/pull/629">#629</a></li>
+<li>[RenderScript] Fix tint and noise size being incorrect in <a href="https://github.com/chrisbanes/haze/pull/632">#632</a></li>
 </ul>
 <p><strong>Full Changelog</strong>: <a href="https://github.com/chrisbanes/haze/compare/1.5.4...1.6.0">https://github.com/chrisbanes/haze/compare/1.5.4...1.6.0</a></p>
 <h2 id="1.6.0-rc02">1.6.0-rc02 <small>2025-05-06</small><a class="headerlink" href="#1.6.0-rc02" title="Permanent link">¶</a></h2>
 <h3 id="changed_14">Changed<a class="headerlink" href="#changed_14" title="Permanent link">¶</a></h3>
 <ul>
-<li>Compose Multiplatform 1.8.0 in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/634" title="GitHub Issue chrisbanes/haze #634">#634</a></li>
+<li>Compose Multiplatform 1.8.0 in <a href="https://github.com/chrisbanes/haze/pull/634">#634</a></li>
 </ul>
 <p><strong>Full Changelog</strong>: <a href="https://github.com/chrisbanes/haze/compare/1.6.0-rc01...1.6.0-rc02">https://github.com/chrisbanes/haze/compare/1.6.0-rc01...1.6.0-rc02</a></p>
 <h2 id="1.6.0-rc01">1.6.0-rc01 <small>2025-05-05</small><a class="headerlink" href="#1.6.0-rc01" title="Permanent link">¶</a></h2>
 <h3 id="fixed_14">Fixed<a class="headerlink" href="#fixed_14" title="Permanent link">¶</a></h3>
 <ul>
-<li>[RenderScript] Fix tint and noise size being incorrect in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/632" title="GitHub Issue chrisbanes/haze #632">#632</a></li>
+<li>[RenderScript] Fix tint and noise size being incorrect in <a href="https://github.com/chrisbanes/haze/pull/632">#632</a></li>
 </ul>
 <p><strong>Full Changelog</strong>: <a href="https://github.com/chrisbanes/haze/compare/1.6.0-beta03...1.6.0-rc01">https://github.com/chrisbanes/haze/compare/1.6.0-beta03...1.6.0-rc01</a></p>
 <h2 id="1.6.0-beta03">1.6.0-beta03 <small>2025-05-04</small><a class="headerlink" href="#1.6.0-beta03" title="Permanent link">¶</a></h2>
 <h3 id="added_7">Added<a class="headerlink" href="#added_7" title="Permanent link">¶</a></h3>
 <ul>
-<li>Add blurredEdgeTreatment property in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/625" title="GitHub Issue chrisbanes/haze #625">#625</a></li>
+<li>Add blurredEdgeTreatment property in <a href="https://github.com/chrisbanes/haze/pull/625">#625</a></li>
 </ul>
 <h3 id="changed_15">Changed<a class="headerlink" href="#changed_15" title="Permanent link">¶</a></h3>
 <ul>
-<li>Noise fixes for Android in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/626" title="GitHub Issue chrisbanes/haze #626">#626</a></li>
+<li>Noise fixes for Android in <a href="https://github.com/chrisbanes/haze/pull/626">#626</a></li>
 </ul>
 <h3 id="fixed_15">Fixed<a class="headerlink" href="#fixed_15" title="Permanent link">¶</a></h3>
 <ul>
-<li>Fix clamping blur effect on edges in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/629" title="GitHub Issue chrisbanes/haze #629">#629</a></li>
+<li>Fix clamping blur effect on edges in <a href="https://github.com/chrisbanes/haze/pull/629">#629</a></li>
 </ul>
 <p><strong>Full Changelog</strong>: <a href="https://github.com/chrisbanes/haze/compare/1.6.0-beta02...1.6.0-beta03">https://github.com/chrisbanes/haze/compare/1.6.0-beta02...1.6.0-beta03</a></p>
 <h2 id="1.6.0-beta02">1.6.0-beta02 <small>2025-04-29</small><a class="headerlink" href="#1.6.0-beta02" title="Permanent link">¶</a></h2>
 <h3 id="added_8">Added<a class="headerlink" href="#added_8" title="Permanent link">¶</a></h3>
 <ul>
-<li>Add trace functions in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/615" title="GitHub Issue chrisbanes/haze #615">#615</a></li>
-<li>Add support for content blurring in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/616" title="GitHub Issue chrisbanes/haze #616">#616</a></li>
+<li>Add trace functions in <a href="https://github.com/chrisbanes/haze/pull/615">#615</a></li>
+<li>Add support for content blurring in <a href="https://github.com/chrisbanes/haze/pull/616">#616</a></li>
 </ul>
 <h3 id="changed_16">Changed<a class="headerlink" href="#changed_16" title="Permanent link">¶</a></h3>
 <ul>
-<li>Scale the noise texture appropriately in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/613" title="GitHub Issue chrisbanes/haze #613">#613</a></li>
-<li>Tweaks to Progressive support for RenderScript in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/621" title="GitHub Issue chrisbanes/haze #621">#621</a></li>
+<li>Scale the noise texture appropriately in <a href="https://github.com/chrisbanes/haze/pull/613">#613</a></li>
+<li>Tweaks to Progressive support for RenderScript in <a href="https://github.com/chrisbanes/haze/pull/621">#621</a></li>
 </ul>
 <h3 id="fixed_16">Fixed<a class="headerlink" href="#fixed_16" title="Permanent link">¶</a></h3>
 <ul>
-<li>Fix masking for content blurring in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/619" title="GitHub Issue chrisbanes/haze #619">#619</a></li>
-<li>Fix input scaled content being 1px smaller in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/622" title="GitHub Issue chrisbanes/haze #622">#622</a></li>
+<li>Fix masking for content blurring in <a href="https://github.com/chrisbanes/haze/pull/619">#619</a></li>
+<li>Fix input scaled content being 1px smaller in <a href="https://github.com/chrisbanes/haze/pull/622">#622</a></li>
 </ul>
 <p><strong>Full Changelog</strong>: <a href="https://github.com/chrisbanes/haze/compare/1.6.0-beta01...1.6.0-beta02">https://github.com/chrisbanes/haze/compare/1.6.0-beta01...1.6.0-beta02</a></p>
 <h2 id="1.6.0-beta01">1.6.0-beta01 <small>2025-04-23</small><a class="headerlink" href="#1.6.0-beta01" title="Permanent link">¶</a></h2>
@@ -8991,157 +8991,157 @@ For detailed migration instructions, see the <a href="../migrating-2.0/">Migrati
 <p>We have now identified a fix for the issues which meant that blurring was disabled on Android 12, and it is now enabled by default.</p>
 <h3 id="added_9">Added<a class="headerlink" href="#added_9" title="Permanent link">¶</a></h3>
 <ul>
-<li>Add RenderScript backed blur implementation in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/590" title="GitHub Issue chrisbanes/haze #590">#590</a></li>
-<li>Add <code>HazeState.blurEnabled</code> in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/602" title="GitHub Issue chrisbanes/haze #602">#602</a></li>
-<li>Update docs for 1.6.0 in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/603" title="GitHub Issue chrisbanes/haze #603">#603</a></li>
-<li>Add new platform docs in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/605" title="GitHub Issue chrisbanes/haze #605">#605</a></li>
+<li>Add RenderScript backed blur implementation in <a href="https://github.com/chrisbanes/haze/pull/590">#590</a></li>
+<li>Add <code>HazeState.blurEnabled</code> in <a href="https://github.com/chrisbanes/haze/pull/602">#602</a></li>
+<li>Update docs for 1.6.0 in <a href="https://github.com/chrisbanes/haze/pull/603">#603</a></li>
+<li>Add new platform docs in <a href="https://github.com/chrisbanes/haze/pull/605">#605</a></li>
 </ul>
 <h3 id="changed_17">Changed<a class="headerlink" href="#changed_17" title="Permanent link">¶</a></h3>
 <ul>
-<li>Remove the final withSaveLayer call in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/601" title="GitHub Issue chrisbanes/haze #601">#601</a></li>
-<li>Tidy up HazeProgressive drawing in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/604" title="GitHub Issue chrisbanes/haze #604">#604</a></li>
+<li>Remove the final withSaveLayer call in <a href="https://github.com/chrisbanes/haze/pull/601">#601</a></li>
+<li>Tidy up HazeProgressive drawing in <a href="https://github.com/chrisbanes/haze/pull/604">#604</a></li>
 </ul>
 <p><strong>Full Changelog</strong>: <a href="https://github.com/chrisbanes/haze/compare/1.5.4...1.6.0-beta01">https://github.com/chrisbanes/haze/compare/1.5.4...1.6.0-beta01</a></p>
 <h2 id="1.5.4">1.5.4 <small>2025-04-17</small><a class="headerlink" href="#1.5.4" title="Permanent link">¶</a></h2>
 <h3 id="changed_18">Changed<a class="headerlink" href="#changed_18" title="Permanent link">¶</a></h3>
 <ul>
-<li>Re-use BlurEffect instances in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/600" title="GitHub Issue chrisbanes/haze #600">#600</a></li>
+<li>Re-use BlurEffect instances in <a href="https://github.com/chrisbanes/haze/pull/600">#600</a></li>
 </ul>
 <p><strong>Full Changelog</strong>: <a href="https://github.com/chrisbanes/haze/compare/1.5.3...1.5.4">https://github.com/chrisbanes/haze/compare/1.5.3...1.5.4</a></p>
 <h2 id="1.5.3">1.5.3 <small>2025-04-13</small><a class="headerlink" href="#1.5.3" title="Permanent link">¶</a></h2>
 <h3 id="changed_19">Changed<a class="headerlink" href="#changed_19" title="Permanent link">¶</a></h3>
 <ul>
-<li>Reduce scope of consumer R8 rules in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/579" title="GitHub Issue chrisbanes/haze #579">#579</a></li>
-<li>Extract BlurEffect interface in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/589" title="GitHub Issue chrisbanes/haze #589">#589</a></li>
-<li>Use <code>Sample</code> as routes directly by <a class="gh-link gh-mention" href="https://github.com/Goooler" title="GitHub User: @Goooler">@Goooler</a> in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/593" title="GitHub Issue chrisbanes/haze #593">#593</a></li>
+<li>Reduce scope of consumer R8 rules in <a href="https://github.com/chrisbanes/haze/pull/579">#579</a></li>
+<li>Extract BlurEffect interface in <a href="https://github.com/chrisbanes/haze/pull/589">#589</a></li>
+<li>Use <code>Sample</code> as routes directly by <a href="https://github.com/Goooler">@Goooler</a> in <a href="https://github.com/chrisbanes/haze/pull/593">#593</a></li>
 </ul>
 <h3 id="fixed_17">Fixed<a class="headerlink" href="#fixed_17" title="Permanent link">¶</a></h3>
 <ul>
-<li>Fix links on docs site in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/581" title="GitHub Issue chrisbanes/haze #581">#581</a></li>
-<li>Fix haze effects inside of of pagers by <a class="gh-link gh-mention" href="https://github.com/Monkopedia" title="GitHub User: @Monkopedia">@Monkopedia</a> in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/594" title="GitHub Issue chrisbanes/haze #594">#594</a></li>
+<li>Fix links on docs site in <a href="https://github.com/chrisbanes/haze/pull/581">#581</a></li>
+<li>Fix haze effects inside of of pagers by <a href="https://github.com/Monkopedia">@Monkopedia</a> in <a href="https://github.com/chrisbanes/haze/pull/594">#594</a></li>
 </ul>
 <h3 id="new-contributors_3">New Contributors<a class="headerlink" href="#new-contributors_3" title="Permanent link">¶</a></h3>
 <ul>
-<li><a class="gh-link gh-mention" href="https://github.com/Goooler" title="GitHub User: @Goooler">@Goooler</a> made their first contribution in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/593" title="GitHub Issue chrisbanes/haze #593">#593</a></li>
-<li><a class="gh-link gh-mention" href="https://github.com/Monkopedia" title="GitHub User: @Monkopedia">@Monkopedia</a> made their first contribution in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/594" title="GitHub Issue chrisbanes/haze #594">#594</a></li>
+<li><a href="https://github.com/Goooler">@Goooler</a> made their first contribution in <a href="https://github.com/chrisbanes/haze/pull/593">#593</a></li>
+<li><a href="https://github.com/Monkopedia">@Monkopedia</a> made their first contribution in <a href="https://github.com/chrisbanes/haze/pull/594">#594</a></li>
 </ul>
 <p><strong>Full Changelog</strong>: <a href="https://github.com/chrisbanes/haze/compare/1.5.2...1.5.3">https://github.com/chrisbanes/haze/compare/1.5.2...1.5.3</a></p>
 <h2 id="1.5.2">1.5.2 <small>2025-03-23</small><a class="headerlink" href="#1.5.2" title="Permanent link">¶</a></h2>
 <h3 id="changed_20">Changed<a class="headerlink" href="#changed_20" title="Permanent link">¶</a></h3>
 <ul>
-<li>Migrate samples to AndroidX Navigation in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/563" title="GitHub Issue chrisbanes/haze #563">#563</a></li>
-<li>Disable context-receivers compiler flag in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/564" title="GitHub Issue chrisbanes/haze #564">#564</a></li>
-<li>Update baseline profile in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/568" title="GitHub Issue chrisbanes/haze #568">#568</a></li>
+<li>Migrate samples to AndroidX Navigation in <a href="https://github.com/chrisbanes/haze/pull/563">#563</a></li>
+<li>Disable context-receivers compiler flag in <a href="https://github.com/chrisbanes/haze/pull/564">#564</a></li>
+<li>Update baseline profile in <a href="https://github.com/chrisbanes/haze/pull/568">#568</a></li>
 </ul>
 <h3 id="fixed_18">Fixed<a class="headerlink" href="#fixed_18" title="Permanent link">¶</a></h3>
 <ul>
-<li>Fix flicker when using AndroidX Navigation in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/566" title="GitHub Issue chrisbanes/haze #566">#566</a></li>
-<li>Fix wrong blur rect after rotating in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/567" title="GitHub Issue chrisbanes/haze #567">#567</a></li>
+<li>Fix flicker when using AndroidX Navigation in <a href="https://github.com/chrisbanes/haze/pull/566">#566</a></li>
+<li>Fix wrong blur rect after rotating in <a href="https://github.com/chrisbanes/haze/pull/567">#567</a></li>
 </ul>
 <p><strong>Full Changelog</strong>: <a href="https://github.com/chrisbanes/haze/compare/1.5.1...1.5.2">https://github.com/chrisbanes/haze/compare/1.5.1...1.5.2</a></p>
 <h2 id="1.5.1">1.5.1 <small>2025-03-19</small><a class="headerlink" href="#1.5.1" title="Permanent link">¶</a></h2>
 <h3 id="fixed_19">Fixed<a class="headerlink" href="#fixed_19" title="Permanent link">¶</a></h3>
 <ul>
-<li>Fix compilation failure of iOS sample by <a class="gh-link gh-mention" href="https://github.com/keta1" title="GitHub User: @keta1">@keta1</a> in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/553" title="GitHub Issue chrisbanes/haze #553">#553</a></li>
-<li>[Skiko] Fix noise effect not being masked for progressive effect in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/555" title="GitHub Issue chrisbanes/haze #555">#555</a></li>
+<li>Fix compilation failure of iOS sample by <a href="https://github.com/keta1">@keta1</a> in <a href="https://github.com/chrisbanes/haze/pull/553">#553</a></li>
+<li>[Skiko] Fix noise effect not being masked for progressive effect in <a href="https://github.com/chrisbanes/haze/pull/555">#555</a></li>
 </ul>
 <h3 id="new-contributors_4">New Contributors<a class="headerlink" href="#new-contributors_4" title="Permanent link">¶</a></h3>
 <ul>
-<li><a class="gh-link gh-mention" href="https://github.com/keta1" title="GitHub User: @keta1">@keta1</a> made their first contribution in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/553" title="GitHub Issue chrisbanes/haze #553">#553</a></li>
+<li><a href="https://github.com/keta1">@keta1</a> made their first contribution in <a href="https://github.com/chrisbanes/haze/pull/553">#553</a></li>
 </ul>
 <p><strong>Full Changelog</strong>: <a href="https://github.com/chrisbanes/haze/compare/1.5.0...1.5.1">https://github.com/chrisbanes/haze/compare/1.5.0...1.5.1</a></p>
 <h2 id="1.5.0">1.5.0 <small>2025-03-06</small><a class="headerlink" href="#1.5.0" title="Permanent link">¶</a></h2>
 <h3 id="highlights_4">Highlights<a class="headerlink" href="#highlights_4" title="Permanent link">¶</a></h3>
 <ul>
-<li>Optimised blurring shader for progressive effects. Thanks to <a class="gh-link gh-mention" href="https://github.com/Kyant0" title="GitHub User: @Kyant0">@Kyant0</a> in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/537" title="GitHub Issue chrisbanes/haze #537">#537</a></li>
+<li>Optimised blurring shader for progressive effects. Thanks to <a href="https://github.com/Kyant0">@Kyant0</a> in <a href="https://github.com/chrisbanes/haze/pull/537">#537</a></li>
 <li>HazeProgressive.Brush. You can now supply completely custom masks (via a shader) for progressive effects.</li>
 <li>Added <code>HazeLogger</code>. You can now turn on Haze's internal logging. Handy for debugging and reporting issues.</li>
 <li>Various bug fixes. Thanks to everyone who reported issues.</li>
 </ul>
 <h3 id="added_10">Added<a class="headerlink" href="#added_10" title="Permanent link">¶</a></h3>
 <ul>
-<li>Add iOS sample in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/532" title="GitHub Issue chrisbanes/haze #532">#532</a></li>
-<li>Add HazeLogger in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/534" title="GitHub Issue chrisbanes/haze #534">#534</a></li>
-<li>Add HazeProgressive.Brush in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/542" title="GitHub Issue chrisbanes/haze #542">#542</a></li>
-<li>Add HazeProgressive.forShader in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/546" title="GitHub Issue chrisbanes/haze #546">#546</a></li>
+<li>Add iOS sample in <a href="https://github.com/chrisbanes/haze/pull/532">#532</a></li>
+<li>Add HazeLogger in <a href="https://github.com/chrisbanes/haze/pull/534">#534</a></li>
+<li>Add HazeProgressive.Brush in <a href="https://github.com/chrisbanes/haze/pull/542">#542</a></li>
+<li>Add HazeProgressive.forShader in <a href="https://github.com/chrisbanes/haze/pull/546">#546</a></li>
 </ul>
 <h3 id="changed_21">Changed<a class="headerlink" href="#changed_21" title="Permanent link">¶</a></h3>
 <ul>
-<li>Optimize Gaussian blur shader by <a class="gh-link gh-mention" href="https://github.com/Kyant0" title="GitHub User: @Kyant0">@Kyant0</a> in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/537" title="GitHub Issue chrisbanes/haze #537">#537</a></li>
+<li>Optimize Gaussian blur shader by <a href="https://github.com/Kyant0">@Kyant0</a> in <a href="https://github.com/chrisbanes/haze/pull/537">#537</a></li>
 </ul>
 <h3 id="fixed_20">Fixed<a class="headerlink" href="#fixed_20" title="Permanent link">¶</a></h3>
 <ul>
-<li>Fix progressive effect being drawn incorrectly  in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/538" title="GitHub Issue chrisbanes/haze #538">#538</a></li>
-<li>Don't create GraphicsLayer if dimension is zero in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/540" title="GitHub Issue chrisbanes/haze #540">#540</a></li>
-<li>Fix support for nested Haze hierarchies in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/545" title="GitHub Issue chrisbanes/haze #545">#545</a></li>
-<li>Fix baseline profile generation in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/550" title="GitHub Issue chrisbanes/haze #550">#550</a></li>
+<li>Fix progressive effect being drawn incorrectly  in <a href="https://github.com/chrisbanes/haze/pull/538">#538</a></li>
+<li>Don't create GraphicsLayer if dimension is zero in <a href="https://github.com/chrisbanes/haze/pull/540">#540</a></li>
+<li>Fix support for nested Haze hierarchies in <a href="https://github.com/chrisbanes/haze/pull/545">#545</a></li>
+<li>Fix baseline profile generation in <a href="https://github.com/chrisbanes/haze/pull/550">#550</a></li>
 </ul>
 <h3 id="new-contributors_5">New Contributors<a class="headerlink" href="#new-contributors_5" title="Permanent link">¶</a></h3>
 <ul>
-<li><a class="gh-link gh-mention" href="https://github.com/Kyant0" title="GitHub User: @Kyant0">@Kyant0</a> made their first contribution in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/537" title="GitHub Issue chrisbanes/haze #537">#537</a></li>
+<li><a href="https://github.com/Kyant0">@Kyant0</a> made their first contribution in <a href="https://github.com/chrisbanes/haze/pull/537">#537</a></li>
 </ul>
 <p><strong>Full Changelog</strong>: <a href="https://github.com/chrisbanes/haze/compare/1.4.0...1.5.0">https://github.com/chrisbanes/haze/compare/1.4.0...1.5.0</a></p>
 <h2 id="1.4.0">1.4.0 <small>2025-02-28</small><a class="headerlink" href="#1.4.0" title="Permanent link">¶</a></h2>
 <h3 id="added_11">Added<a class="headerlink" href="#added_11" title="Permanent link">¶</a></h3>
 <ul>
-<li>Add HazeDialog composable in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/513" title="GitHub Issue chrisbanes/haze #513">#513</a></li>
+<li>Add HazeDialog composable in <a href="https://github.com/chrisbanes/haze/pull/513">#513</a></li>
 </ul>
 <h3 id="changed_22">Changed<a class="headerlink" href="#changed_22" title="Permanent link">¶</a></h3>
 <ul>
-<li>Bump Android Compile SDK to 35 in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/512" title="GitHub Issue chrisbanes/haze #512">#512</a></li>
-<li>Re-introduce expanded layer size in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/522" title="GitHub Issue chrisbanes/haze #522">#522</a></li>
-<li>Use high-precision types in blurring shader in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/530" title="GitHub Issue chrisbanes/haze #530">#530</a></li>
+<li>Bump Android Compile SDK to 35 in <a href="https://github.com/chrisbanes/haze/pull/512">#512</a></li>
+<li>Re-introduce expanded layer size in <a href="https://github.com/chrisbanes/haze/pull/522">#522</a></li>
+<li>Use high-precision types in blurring shader in <a href="https://github.com/chrisbanes/haze/pull/530">#530</a></li>
 </ul>
 <h3 id="fixed_21">Fixed<a class="headerlink" href="#fixed_21" title="Permanent link">¶</a></h3>
 <ul>
-<li>Fix default style to include blurring in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/527" title="GitHub Issue chrisbanes/haze #527">#527</a></li>
-<li>Fix progressive effect on certain OEMs in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/528" title="GitHub Issue chrisbanes/haze #528">#528</a></li>
+<li>Fix default style to include blurring in <a href="https://github.com/chrisbanes/haze/pull/527">#527</a></li>
+<li>Fix progressive effect on certain OEMs in <a href="https://github.com/chrisbanes/haze/pull/528">#528</a></li>
 </ul>
 <p><strong>Full Changelog</strong>: <a href="https://github.com/chrisbanes/haze/compare/1.3.1...1.4.0">https://github.com/chrisbanes/haze/compare/1.3.1...1.4.0</a></p>
 <h2 id="1.3.1">1.3.1 <small>2025-02-09</small><a class="headerlink" href="#1.3.1" title="Permanent link">¶</a></h2>
 <h3 id="changed_23">Changed<a class="headerlink" href="#changed_23" title="Permanent link">¶</a></h3>
 <ul>
-<li>Move Lifecycle usage to androidMain in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/500" title="GitHub Issue chrisbanes/haze #500">#500</a></li>
-<li>Only use positionOnScreen on Android in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/503" title="GitHub Issue chrisbanes/haze #503">#503</a></li>
+<li>Move Lifecycle usage to androidMain in <a href="https://github.com/chrisbanes/haze/pull/500">#500</a></li>
+<li>Only use positionOnScreen on Android in <a href="https://github.com/chrisbanes/haze/pull/503">#503</a></li>
 </ul>
 <h3 id="fixed_22">Fixed<a class="headerlink" href="#fixed_22" title="Permanent link">¶</a></h3>
 <ul>
-<li>Release GraphicsLayer when stopped in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/499" title="GitHub Issue chrisbanes/haze #499">#499</a></li>
+<li>Release GraphicsLayer when stopped in <a href="https://github.com/chrisbanes/haze/pull/499">#499</a></li>
 </ul>
 <p><strong>Full Changelog</strong>: <a href="https://github.com/chrisbanes/haze/compare/1.3.0...1.3.1">https://github.com/chrisbanes/haze/compare/1.3.0...1.3.1</a></p>
 <h2 id="1.3.0">1.3.0 <small>2025-01-27</small><a class="headerlink" href="#1.3.0" title="Permanent link">¶</a></h2>
 <h3 id="added_12">Added<a class="headerlink" href="#added_12" title="Permanent link">¶</a></h3>
 <ul>
-<li>Add Brush support to HazeTint in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/481" title="GitHub Issue chrisbanes/haze #481">#481</a></li>
-<li>Add Bottom Sheet sample in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/485" title="GitHub Issue chrisbanes/haze #485">#485</a></li>
-<li>Add support for radial progressive effects in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/491" title="GitHub Issue chrisbanes/haze #491">#491</a></li>
-<li>Adds section on using Haze in deep UI hierarchies. by <a class="gh-link gh-mention" href="https://github.com/StylingAndroid" title="GitHub User: @StylingAndroid">@StylingAndroid</a> in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/494" title="GitHub Issue chrisbanes/haze #494">#494</a></li>
+<li>Add Brush support to HazeTint in <a href="https://github.com/chrisbanes/haze/pull/481">#481</a></li>
+<li>Add Bottom Sheet sample in <a href="https://github.com/chrisbanes/haze/pull/485">#485</a></li>
+<li>Add support for radial progressive effects in <a href="https://github.com/chrisbanes/haze/pull/491">#491</a></li>
+<li>Adds section on using Haze in deep UI hierarchies. by <a href="https://github.com/StylingAndroid">@StylingAndroid</a> in <a href="https://github.com/chrisbanes/haze/pull/494">#494</a></li>
 </ul>
 <h3 id="changed_24">Changed<a class="headerlink" href="#changed_24" title="Permanent link">¶</a></h3>
 <ul>
-<li>Move all samples to <code>shared</code> in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/484" title="GitHub Issue chrisbanes/haze #484">#484</a></li>
+<li>Move all samples to <code>shared</code> in <a href="https://github.com/chrisbanes/haze/pull/484">#484</a></li>
 </ul>
 <h3 id="fixed_23">Fixed<a class="headerlink" href="#fixed_23" title="Permanent link">¶</a></h3>
 <ul>
-<li>Fix alpha property changes not invalidating in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/490" title="GitHub Issue chrisbanes/haze #490">#490</a></li>
+<li>Fix alpha property changes not invalidating in <a href="https://github.com/chrisbanes/haze/pull/490">#490</a></li>
 </ul>
 <h3 id="new-contributors_6">New Contributors<a class="headerlink" href="#new-contributors_6" title="Permanent link">¶</a></h3>
 <ul>
-<li><a class="gh-link gh-mention" href="https://github.com/StylingAndroid" title="GitHub User: @StylingAndroid">@StylingAndroid</a> made their first contribution in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/494" title="GitHub Issue chrisbanes/haze #494">#494</a></li>
+<li><a href="https://github.com/StylingAndroid">@StylingAndroid</a> made their first contribution in <a href="https://github.com/chrisbanes/haze/pull/494">#494</a></li>
 </ul>
 <p><strong>Full Changelog</strong>: <a href="https://github.com/chrisbanes/haze/compare/1.2.2...1.3.0">https://github.com/chrisbanes/haze/compare/1.2.2...1.3.0</a></p>
 <h2 id="1.2.2">1.2.2 <small>2025-01-16</small><a class="headerlink" href="#1.2.2" title="Permanent link">¶</a></h2>
 <h3 id="fixed_24">Fixed<a class="headerlink" href="#fixed_24" title="Permanent link">¶</a></h3>
 <ul>
-<li>Add workaround for positionOnScreen throwing in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/472" title="GitHub Issue chrisbanes/haze #472">#472</a></li>
-<li>[Skia] Fix hazeSource content changes not updating hazeEffects in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/476" title="GitHub Issue chrisbanes/haze #476">#476</a></li>
+<li>Add workaround for positionOnScreen throwing in <a href="https://github.com/chrisbanes/haze/pull/472">#472</a></li>
+<li>[Skia] Fix hazeSource content changes not updating hazeEffects in <a href="https://github.com/chrisbanes/haze/pull/476">#476</a></li>
 </ul>
 <p><strong>Full Changelog</strong>: <a href="https://github.com/chrisbanes/haze/compare/1.2.1...1.2.2">https://github.com/chrisbanes/haze/compare/1.2.1...1.2.2</a></p>
 <h2 id="1.2.1">1.2.1 <small>2025-01-13</small><a class="headerlink" href="#1.2.1" title="Permanent link">¶</a></h2>
 <h3 id="fixed_25">Fixed<a class="headerlink" href="#fixed_25" title="Permanent link">¶</a></h3>
 <ul>
-<li>Fix Haze not drawing any effects in previews in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/470" title="GitHub Issue chrisbanes/haze #470">#470</a></li>
-<li>Fix issues with missing effects in LazyLayouts in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/469" title="GitHub Issue chrisbanes/haze #469">#469</a></li>
+<li>Fix Haze not drawing any effects in previews in <a href="https://github.com/chrisbanes/haze/pull/470">#470</a></li>
+<li>Fix issues with missing effects in LazyLayouts in <a href="https://github.com/chrisbanes/haze/pull/469">#469</a></li>
 </ul>
 <p><strong>Full Changelog</strong>: <a href="https://github.com/chrisbanes/haze/compare/1.2.0...1.2.1">https://github.com/chrisbanes/haze/compare/1.2.0...1.2.1</a></p>
 <h2 id="1.2.0">1.2.0 <small>2025-01-09</small><a class="headerlink" href="#1.2.0" title="Permanent link">¶</a></h2>
@@ -9160,18 +9160,18 @@ For detailed migration instructions, see the <a href="../migrating-2.0/">Migrati
 <p>A small quality of life change, but the documentation website is now versioned: <a href="https://chrisbanes.github.io/haze/">https://chrisbanes.github.io/haze/</a></p>
 <h3 id="changed_25">Changed<a class="headerlink" href="#changed_25" title="Permanent link">¶</a></h3>
 <ul>
-<li>Stop using synchronized lazy in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/446" title="GitHub Issue chrisbanes/haze #446">#446</a></li>
-<li>Add support for multiple Haze nodes attached to a HazeState in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/441" title="GitHub Issue chrisbanes/haze #441">#441</a></li>
-<li>Rename modifiers for clarity in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/452" title="GitHub Issue chrisbanes/haze #452">#452</a></li>
-<li>[Sample] Hook up back button on Android in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/459" title="GitHub Issue chrisbanes/haze #459">#459</a></li>
-<li>Remove expanded layer size in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/461" title="GitHub Issue chrisbanes/haze #461">#461</a></li>
-<li>Small tidy ups ready for release in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/463" title="GitHub Issue chrisbanes/haze #463">#463</a></li>
+<li>Stop using synchronized lazy in <a href="https://github.com/chrisbanes/haze/pull/446">#446</a></li>
+<li>Add support for multiple Haze nodes attached to a HazeState in <a href="https://github.com/chrisbanes/haze/pull/441">#441</a></li>
+<li>Rename modifiers for clarity in <a href="https://github.com/chrisbanes/haze/pull/452">#452</a></li>
+<li>[Sample] Hook up back button on Android in <a href="https://github.com/chrisbanes/haze/pull/459">#459</a></li>
+<li>Remove expanded layer size in <a href="https://github.com/chrisbanes/haze/pull/461">#461</a></li>
+<li>Small tidy ups ready for release in <a href="https://github.com/chrisbanes/haze/pull/463">#463</a></li>
 </ul>
 <p><strong>Full Changelog</strong>: <a href="https://github.com/chrisbanes/haze/compare/1.1.1...1.2.0">https://github.com/chrisbanes/haze/compare/1.1.1...1.2.0</a></p>
 <h2 id="1.1.1">1.1.1 <small>2024-12-04</small><a class="headerlink" href="#1.1.1" title="Permanent link">¶</a></h2>
 <h3 id="changed_26">Changed<a class="headerlink" href="#changed_26" title="Permanent link">¶</a></h3>
 <ul>
-<li>Use onPlaced for screenshot tests in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/433" title="GitHub Issue chrisbanes/haze #433">#433</a></li>
+<li>Use onPlaced for screenshot tests in <a href="https://github.com/chrisbanes/haze/pull/433">#433</a></li>
 </ul>
 <p><strong>Full Changelog</strong>: <a href="https://github.com/chrisbanes/haze/compare/1.1.0...1.1.1">https://github.com/chrisbanes/haze/compare/1.1.0...1.1.1</a></p>
 <h2 id="1.1.0">1.1.0 <small>2024-12-02</small><a class="headerlink" href="#1.1.0" title="Permanent link">¶</a></h2>
@@ -9179,15 +9179,15 @@ For detailed migration instructions, see the <a href="../migrating-2.0/">Migrati
 <p>🆕 Input Scale - A new feature in this release is being able to set the <a href="https://chrisbanes.github.io/haze/latest/usage/#input-scale">input scale</a>, allowing you to downscale content for <em>potential</em> performance gains.</p>
 <h3 id="added_13">Added<a class="headerlink" href="#added_13" title="Permanent link">¶</a></h3>
 <ul>
-<li>Add inputScale in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/416" title="GitHub Issue chrisbanes/haze #416">#416</a></li>
-<li>Improve HazeInputScale API in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/423" title="GitHub Issue chrisbanes/haze #423">#423</a></li>
-<li>Add automatic HazeInputScale in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/427" title="GitHub Issue chrisbanes/haze #427">#427</a></li>
+<li>Add inputScale in <a href="https://github.com/chrisbanes/haze/pull/416">#416</a></li>
+<li>Improve HazeInputScale API in <a href="https://github.com/chrisbanes/haze/pull/423">#423</a></li>
+<li>Add automatic HazeInputScale in <a href="https://github.com/chrisbanes/haze/pull/427">#427</a></li>
 </ul>
 <h3 id="changed_27">Changed<a class="headerlink" href="#changed_27" title="Permanent link">¶</a></h3>
 <ul>
-<li>Reduce variance in benchmarks in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/418" title="GitHub Issue chrisbanes/haze #418">#418</a></li>
-<li>More benchmark consistency work in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/424" title="GitHub Issue chrisbanes/haze #424">#424</a></li>
-<li>Remove noise scaling on Android in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/428" title="GitHub Issue chrisbanes/haze #428">#428</a></li>
+<li>Reduce variance in benchmarks in <a href="https://github.com/chrisbanes/haze/pull/418">#418</a></li>
+<li>More benchmark consistency work in <a href="https://github.com/chrisbanes/haze/pull/424">#424</a></li>
+<li>Remove noise scaling on Android in <a href="https://github.com/chrisbanes/haze/pull/428">#428</a></li>
 </ul>
 <p><strong>Full Changelog</strong>: <a href="https://github.com/chrisbanes/haze/compare/1.0.2...1.1.0">https://github.com/chrisbanes/haze/compare/1.0.2...1.1.0</a></p>
 <h2 id="1.0.2">1.0.2 <small>2024-11-15</small><a class="headerlink" href="#1.0.2" title="Permanent link">¶</a></h2>
@@ -9195,21 +9195,21 @@ For detailed migration instructions, see the <a href="../migrating-2.0/">Migrati
 <p>🆕 Ability to control where the blurring effect is used - You can now control where the blur effect is used. Specifically for Android, there's more information <a href="https://chrisbanes.github.io/haze/faq/#what-versions-of-android-does-haze-work-on">here</a>.</p>
 <h3 id="added_14">Added<a class="headerlink" href="#added_14" title="Permanent link">¶</a></h3>
 <ul>
-<li>Add blurEnabled on HazeChildScope property in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/408" title="GitHub Issue chrisbanes/haze #408">#408</a></li>
+<li>Add blurEnabled on HazeChildScope property in <a href="https://github.com/chrisbanes/haze/pull/408">#408</a></li>
 </ul>
 <p><strong>Full Changelog</strong>: <a href="https://github.com/chrisbanes/haze/compare/1.0.1...1.0.2">https://github.com/chrisbanes/haze/compare/1.0.1...1.0.2</a></p>
 <h2 id="1.0.1">1.0.1 <small>2024-11-11</small><a class="headerlink" href="#1.0.1" title="Permanent link">¶</a></h2>
 <h3 id="added_15">Added<a class="headerlink" href="#added_15" title="Permanent link">¶</a></h3>
 <ul>
-<li>Add <code>preferPerformance</code> flag on HazeProgressive in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/401" title="GitHub Issue chrisbanes/haze #401">#401</a></li>
+<li>Add <code>preferPerformance</code> flag on HazeProgressive in <a href="https://github.com/chrisbanes/haze/pull/401">#401</a></li>
 </ul>
 <h3 id="changed_28">Changed<a class="headerlink" href="#changed_28" title="Permanent link">¶</a></h3>
 <ul>
-<li>Cache RenderEffects in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/402" title="GitHub Issue chrisbanes/haze #402">#402</a></li>
+<li>Cache RenderEffects in <a href="https://github.com/chrisbanes/haze/pull/402">#402</a></li>
 </ul>
 <h3 id="fixed_26">Fixed<a class="headerlink" href="#fixed_26" title="Permanent link">¶</a></h3>
 <ul>
-<li>Implement fallback for HazeProgressive in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/400" title="GitHub Issue chrisbanes/haze #400">#400</a></li>
+<li>Implement fallback for HazeProgressive in <a href="https://github.com/chrisbanes/haze/pull/400">#400</a></li>
 </ul>
 <p><strong>Full Changelog</strong>: <a href="https://github.com/chrisbanes/haze/compare/1.0.0...1.0.1">https://github.com/chrisbanes/haze/compare/1.0.0...1.0.1</a></p>
 <h2 id="1.0.0">1.0.0 <small>2024-11-07</small><a class="headerlink" href="#1.0.0" title="Permanent link">¶</a></h2>
@@ -9217,25 +9217,25 @@ For detailed migration instructions, see the <a href="../migrating-2.0/">Migrati
 <p>For a full list of changes since 0.7.3, see the <a href="https://chrisbanes.github.io/haze/migrating-1.0/">migration guide</a>.</p>
 <h3 id="new-contributors_7">New Contributors<a class="headerlink" href="#new-contributors_7" title="Permanent link">¶</a></h3>
 <ul>
-<li><a class="gh-link gh-mention" href="https://github.com/Sanlorng" title="GitHub User: @Sanlorng">@Sanlorng</a> made their first contribution in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/306" title="GitHub Issue chrisbanes/haze #306">#306</a></li>
+<li><a href="https://github.com/Sanlorng">@Sanlorng</a> made their first contribution in <a href="https://github.com/chrisbanes/haze/pull/306">#306</a></li>
 </ul>
 <p><strong>Full Changelog</strong>: <a href="https://github.com/chrisbanes/haze/compare/0.7.3...1.0.0">https://github.com/chrisbanes/haze/compare/0.7.3...1.0.0</a></p>
 <h2 id="0.9.0-rc03">0.9.0-rc03 <small>2024-11-02</small><a class="headerlink" href="#0.9.0-rc03" title="Permanent link">¶</a></h2>
 <h3 id="changed_29">Changed<a class="headerlink" href="#changed_29" title="Permanent link">¶</a></h3>
 <ul>
-<li>Remove LayoutAwareModifierNode and onPlaced again in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/383" title="GitHub Issue chrisbanes/haze #383">#383</a></li>
+<li>Remove LayoutAwareModifierNode and onPlaced again in <a href="https://github.com/chrisbanes/haze/pull/383">#383</a></li>
 </ul>
 <h3 id="fixed_27">Fixed<a class="headerlink" href="#fixed_27" title="Permanent link">¶</a></h3>
 <ul>
-<li>Fix crashes caused by blurRadius of 0px in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/382" title="GitHub Issue chrisbanes/haze #382">#382</a></li>
+<li>Fix crashes caused by blurRadius of 0px in <a href="https://github.com/chrisbanes/haze/pull/382">#382</a></li>
 </ul>
 <p><strong>Full Changelog</strong>: <a href="https://github.com/chrisbanes/haze/compare/0.9.0-rc02...0.9.0-rc03">https://github.com/chrisbanes/haze/compare/0.9.0-rc02...0.9.0-rc03</a></p>
 <h2 id="0.9.0-rc02">0.9.0-rc02 <small>2024-10-26</small><a class="headerlink" href="#0.9.0-rc02" title="Permanent link">¶</a></h2>
 <h3 id="changed_30">Changed<a class="headerlink" href="#changed_30" title="Permanent link">¶</a></h3>
 <ul>
-<li>Doc updates for Haze v0.9 in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/369" title="GitHub Issue chrisbanes/haze #369">#369</a></li>
-<li>Upgrade to Robolectric 4.14-beta-1 in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/370" title="GitHub Issue chrisbanes/haze #370">#370</a></li>
-<li>Start using LayoutAwareModifierNode and onPlaced again in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/372" title="GitHub Issue chrisbanes/haze #372">#372</a></li>
+<li>Doc updates for Haze v0.9 in <a href="https://github.com/chrisbanes/haze/pull/369">#369</a></li>
+<li>Upgrade to Robolectric 4.14-beta-1 in <a href="https://github.com/chrisbanes/haze/pull/370">#370</a></li>
+<li>Start using LayoutAwareModifierNode and onPlaced again in <a href="https://github.com/chrisbanes/haze/pull/372">#372</a></li>
 </ul>
 <p><strong>Full Changelog</strong>: <a href="https://github.com/chrisbanes/haze/compare/0.9.0-rc01...0.9.0-rc02">https://github.com/chrisbanes/haze/compare/0.9.0-rc01...0.9.0-rc02</a></p>
 <h2 id="0.9.0-rc01">0.9.0-rc01 <small>2024-10-21</small><a class="headerlink" href="#0.9.0-rc01" title="Permanent link">¶</a></h2>
@@ -9243,17 +9243,17 @@ For detailed migration instructions, see the <a href="../migrating-2.0/">Migrati
 <p>Performance improvements for progressive blur - On platforms which support runtime shaders (everything other than Android SDK &lt; 33), progressive is ~1.9x faster than before, through the usage of a new (custom) runtime shader.</p>
 <h3 id="added_16">Added<a class="headerlink" href="#added_16" title="Permanent link">¶</a></h3>
 <ul>
-<li>Add runtime shader for progressive blur in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/368" title="GitHub Issue chrisbanes/haze #368">#368</a></li>
+<li>Add runtime shader for progressive blur in <a href="https://github.com/chrisbanes/haze/pull/368">#368</a></li>
 </ul>
 <h3 id="changed_31">Changed<a class="headerlink" href="#changed_31" title="Permanent link">¶</a></h3>
 <ul>
-<li>Small micro optimizations in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/364" title="GitHub Issue chrisbanes/haze #364">#364</a></li>
+<li>Small micro optimizations in <a href="https://github.com/chrisbanes/haze/pull/364">#364</a></li>
 </ul>
 <p><strong>Full Changelog</strong>: <a href="https://github.com/chrisbanes/haze/compare/0.9.0-beta04.1...0.9.0-rc01">https://github.com/chrisbanes/haze/compare/0.9.0-beta04.1...0.9.0-rc01</a></p>
 <h2 id="0.9.0-beta04.1">0.9.0-beta04.1 <small>2024-10-16</small><a class="headerlink" href="#0.9.0-beta04.1" title="Permanent link">¶</a></h2>
 <h3 id="fixed_28">Fixed<a class="headerlink" href="#fixed_28" title="Permanent link">¶</a></h3>
 <ul>
-<li>Fix defaults for blurRadius and noiseFactor in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/361" title="GitHub Issue chrisbanes/haze #361">#361</a></li>
+<li>Fix defaults for blurRadius and noiseFactor in <a href="https://github.com/chrisbanes/haze/pull/361">#361</a></li>
 </ul>
 <p><strong>Full Changelog</strong>: <a href="https://github.com/chrisbanes/haze/compare/0.9.0-beta04...0.9.0-beta04.1">https://github.com/chrisbanes/haze/compare/0.9.0-beta04...0.9.0-beta04.1</a></p>
 <h2 id="0.9.0-beta04">0.9.0-beta04 <small>2024-10-16</small><a class="headerlink" href="#0.9.0-beta04" title="Permanent link">¶</a></h2>
@@ -9270,21 +9270,21 @@ The performance of progressive blurring is untested as yet, but for sure it's go
 <p>The styling APIs have changed again (sorry about that), but I'm feeling much better about the new API. We now have a the LocalHazeStyle composition local (for global styling), <code>style</code> parameter on hazeChild for node-specific, and then the individual properties on hazeChild <code>block</code>.</p>
 <h3 id="added_17">Added<a class="headerlink" href="#added_17" title="Permanent link">¶</a></h3>
 <ul>
-<li>Progressive blur in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/346" title="GitHub Issue chrisbanes/haze #346">#346</a></li>
-<li>Add ExoPlayer sample in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/356" title="GitHub Issue chrisbanes/haze #356">#356</a></li>
+<li>Progressive blur in <a href="https://github.com/chrisbanes/haze/pull/346">#346</a></li>
+<li>Add ExoPlayer sample in <a href="https://github.com/chrisbanes/haze/pull/356">#356</a></li>
 </ul>
 <h3 id="changed_32">Changed<a class="headerlink" href="#changed_32" title="Permanent link">¶</a></h3>
 <ul>
-<li>More benchmark tests (and perf improvements) in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/349" title="GitHub Issue chrisbanes/haze #349">#349</a></li>
-<li>Throw error on descendant layouts in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/357" title="GitHub Issue chrisbanes/haze #357">#357</a></li>
-<li>Style improvements for 0.9.x in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/360" title="GitHub Issue chrisbanes/haze #360">#360</a></li>
+<li>More benchmark tests (and perf improvements) in <a href="https://github.com/chrisbanes/haze/pull/349">#349</a></li>
+<li>Throw error on descendant layouts in <a href="https://github.com/chrisbanes/haze/pull/357">#357</a></li>
+<li>Style improvements for 0.9.x in <a href="https://github.com/chrisbanes/haze/pull/360">#360</a></li>
 </ul>
 <p><strong>Full Changelog</strong>: <a href="https://github.com/chrisbanes/haze/compare/0.9.0-beta03...0.9.0-beta04">https://github.com/chrisbanes/haze/compare/0.9.0-beta03...0.9.0-beta04</a></p>
 <h2 id="0.9.0-beta03">0.9.0-beta03 <small>2024-10-04</small><a class="headerlink" href="#0.9.0-beta03" title="Permanent link">¶</a></h2>
 <h3 id="changed_33">Changed<a class="headerlink" href="#changed_33" title="Permanent link">¶</a></h3>
 <ul>
-<li>Only use a GraphicsLayer on Android on hw-accel canvases in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/341" title="GitHub Issue chrisbanes/haze #341">#341</a></li>
-<li>Remove the unused defaultStyle vars in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/342" title="GitHub Issue chrisbanes/haze #342">#342</a></li>
+<li>Only use a GraphicsLayer on Android on hw-accel canvases in <a href="https://github.com/chrisbanes/haze/pull/341">#341</a></li>
+<li>Remove the unused defaultStyle vars in <a href="https://github.com/chrisbanes/haze/pull/342">#342</a></li>
 </ul>
 <p><strong>Full Changelog</strong>: <a href="https://github.com/chrisbanes/haze/compare/0.9.0-beta02...0.9.0-beta03">https://github.com/chrisbanes/haze/compare/0.9.0-beta02...0.9.0-beta03</a></p>
 <h2 id="0.9.0-beta02">0.9.0-beta02 <small>2024-10-01</small><a class="headerlink" href="#0.9.0-beta02" title="Permanent link">¶</a></h2>
@@ -9295,12 +9295,12 @@ The performance of progressive blurring is untested as yet, but for sure it's go
 </ul>
 <h3 id="added_18">Added<a class="headerlink" href="#added_18" title="Permanent link">¶</a></h3>
 <ul>
-<li>Add alpha param to hazeChild in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/313" title="GitHub Issue chrisbanes/haze #313">#313</a></li>
+<li>Add alpha param to hazeChild in <a href="https://github.com/chrisbanes/haze/pull/313">#313</a></li>
 </ul>
 <h3 id="changed_34">Changed<a class="headerlink" href="#changed_34" title="Permanent link">¶</a></h3>
 <ul>
-<li>Tidy up API for v0.9.0 in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/330" title="GitHub Issue chrisbanes/haze #330">#330</a></li>
-<li>Disable invalidation tick in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/331" title="GitHub Issue chrisbanes/haze #331">#331</a></li>
+<li>Tidy up API for v0.9.0 in <a href="https://github.com/chrisbanes/haze/pull/330">#330</a></li>
+<li>Disable invalidation tick in <a href="https://github.com/chrisbanes/haze/pull/331">#331</a></li>
 </ul>
 <p><strong>Full Changelog</strong>: <a href="https://github.com/chrisbanes/haze/compare/0.9.0-beta01...0.9.0-beta02">https://github.com/chrisbanes/haze/compare/0.9.0-beta01...0.9.0-beta02</a></p>
 <h2 id="0.9.0-beta01">0.9.0-beta01 <small>2024-09-05</small><a class="headerlink" href="#0.9.0-beta01" title="Permanent link">¶</a></h2>
@@ -9313,47 +9313,47 @@ The performance of progressive blurring is untested as yet, but for sure it's go
 </ul>
 <h3 id="added_19">Added<a class="headerlink" href="#added_19" title="Permanent link">¶</a></h3>
 <ul>
-<li>Add FluentMaterials by <a class="gh-link gh-mention" href="https://github.com/Sanlorng" title="GitHub User: @Sanlorng">@Sanlorng</a> in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/306" title="GitHub Issue chrisbanes/haze #306">#306</a></li>
-<li>Add lambda version of HazeChild in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/309" title="GitHub Issue chrisbanes/haze #309">#309</a></li>
+<li>Add FluentMaterials by <a href="https://github.com/Sanlorng">@Sanlorng</a> in <a href="https://github.com/chrisbanes/haze/pull/306">#306</a></li>
+<li>Add lambda version of HazeChild in <a href="https://github.com/chrisbanes/haze/pull/309">#309</a></li>
 </ul>
 <h3 id="new-contributors_8">New Contributors<a class="headerlink" href="#new-contributors_8" title="Permanent link">¶</a></h3>
 <ul>
-<li><a class="gh-link gh-mention" href="https://github.com/Sanlorng" title="GitHub User: @Sanlorng">@Sanlorng</a> made their first contribution in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/306" title="GitHub Issue chrisbanes/haze #306">#306</a></li>
+<li><a href="https://github.com/Sanlorng">@Sanlorng</a> made their first contribution in <a href="https://github.com/chrisbanes/haze/pull/306">#306</a></li>
 </ul>
 <p><strong>Full Changelog</strong>: <a href="https://github.com/chrisbanes/haze/compare/0.9.0-alpha08...0.9.0-beta01">https://github.com/chrisbanes/haze/compare/0.9.0-alpha08...0.9.0-beta01</a></p>
 <h2 id="0.9.0-alpha08">0.9.0-alpha08 <small>2024-08-21</small><a class="headerlink" href="#0.9.0-alpha08" title="Permanent link">¶</a></h2>
 <h3 id="added_20">Added<a class="headerlink" href="#added_20" title="Permanent link">¶</a></h3>
 <ul>
-<li>Add Brush suppport for tints in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/298" title="GitHub Issue chrisbanes/haze #298">#298</a></li>
+<li>Add Brush suppport for tints in <a href="https://github.com/chrisbanes/haze/pull/298">#298</a></li>
 </ul>
 <p><strong>Full Changelog</strong>: <a href="https://github.com/chrisbanes/haze/compare/0.9.0-alpha07...0.9.0-alpha08">https://github.com/chrisbanes/haze/compare/0.9.0-alpha07...0.9.0-alpha08</a></p>
 <h2 id="0.9.0-alpha07">0.9.0-alpha07 <small>2024-08-15</small><a class="headerlink" href="#0.9.0-alpha07" title="Permanent link">¶</a></h2>
 <h3 id="fixed_29">Fixed<a class="headerlink" href="#fixed_29" title="Permanent link">¶</a></h3>
 <ul>
-<li>Add workaround for invalidations not happening on Skia backed platforms in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/296" title="GitHub Issue chrisbanes/haze #296">#296</a></li>
+<li>Add workaround for invalidations not happening on Skia backed platforms in <a href="https://github.com/chrisbanes/haze/pull/296">#296</a></li>
 </ul>
 <p><strong>Full Changelog</strong>: <a href="https://github.com/chrisbanes/haze/compare/0.9.0-alpha06...0.9.0-alpha07">https://github.com/chrisbanes/haze/compare/0.9.0-alpha06...0.9.0-alpha07</a></p>
 <h2 id="0.9.0-alpha06">0.9.0-alpha06 <small>2024-08-07</small><a class="headerlink" href="#0.9.0-alpha06" title="Permanent link">¶</a></h2>
 <h3 id="fixed_30">Fixed<a class="headerlink" href="#fixed_30" title="Permanent link">¶</a></h3>
 <ul>
-<li>Fix clipping size in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/288" title="GitHub Issue chrisbanes/haze #288">#288</a></li>
+<li>Fix clipping size in <a href="https://github.com/chrisbanes/haze/pull/288">#288</a></li>
 </ul>
 <p><strong>Full Changelog</strong>: <a href="https://github.com/chrisbanes/haze/compare/0.9.0-alpha05...0.9.0-alpha06">https://github.com/chrisbanes/haze/compare/0.9.0-alpha05...0.9.0-alpha06</a></p>
 <h2 id="0.9.0-alpha05">0.9.0-alpha05 <small>2024-08-01</small><a class="headerlink" href="#0.9.0-alpha05" title="Permanent link">¶</a></h2>
 <h3 id="changed_35">Changed<a class="headerlink" href="#changed_35" title="Permanent link">¶</a></h3>
 <ul>
-<li>Remove shape clipping in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/287" title="GitHub Issue chrisbanes/haze #287">#287</a></li>
+<li>Remove shape clipping in <a href="https://github.com/chrisbanes/haze/pull/287">#287</a></li>
 </ul>
 <p><strong>Full Changelog</strong>: <a href="https://github.com/chrisbanes/haze/compare/0.9.0-alpha04...0.9.0-alpha05">https://github.com/chrisbanes/haze/compare/0.9.0-alpha04...0.9.0-alpha05</a></p>
 <h2 id="0.9.0-alpha04">0.9.0-alpha04 <small>2024-07-23</small><a class="headerlink" href="#0.9.0-alpha04" title="Permanent link">¶</a></h2>
 <h3 id="changed_36">Changed<a class="headerlink" href="#changed_36" title="Permanent link">¶</a></h3>
 <ul>
-<li>Implement better edges in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/275" title="GitHub Issue chrisbanes/haze #275">#275</a></li>
-<li>Invalidate the render effect on size changes in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/278" title="GitHub Issue chrisbanes/haze #278">#278</a></li>
+<li>Implement better edges in <a href="https://github.com/chrisbanes/haze/pull/275">#275</a></li>
+<li>Invalidate the render effect on size changes in <a href="https://github.com/chrisbanes/haze/pull/278">#278</a></li>
 </ul>
 <h3 id="fixed_31">Fixed<a class="headerlink" href="#fixed_31" title="Permanent link">¶</a></h3>
 <ul>
-<li>Fix clipping for rectangles in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/279" title="GitHub Issue chrisbanes/haze #279">#279</a></li>
+<li>Fix clipping for rectangles in <a href="https://github.com/chrisbanes/haze/pull/279">#279</a></li>
 </ul>
 <p><strong>Full Changelog</strong>: <a href="https://github.com/chrisbanes/haze/compare/0.9.0-alpha03...0.9.0-alpha04">https://github.com/chrisbanes/haze/compare/0.9.0-alpha03...0.9.0-alpha04</a></p>
 <h2 id="0.9.0-alpha03">0.9.0-alpha03 <small>2024-07-19</small><a class="headerlink" href="#0.9.0-alpha03" title="Permanent link">¶</a></h2>
@@ -9361,140 +9361,140 @@ The performance of progressive blurring is untested as yet, but for sure it's go
 <p>🆕 Masks - You can now supply a <code>Brush</code> to <code>hazeChild</code> which will act as a mask. The mask allows things like gradient blurs, by supplying a <code>Brush.verticalGradient</code> or similar.</p>
 <h3 id="added_21">Added<a class="headerlink" href="#added_21" title="Permanent link">¶</a></h3>
 <ul>
-<li>Add ability to provide mask for blurred areas in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/267" title="GitHub Issue chrisbanes/haze #267">#267</a></li>
+<li>Add ability to provide mask for blurred areas in <a href="https://github.com/chrisbanes/haze/pull/267">#267</a></li>
 </ul>
 <h3 id="changed_37">Changed<a class="headerlink" href="#changed_37" title="Permanent link">¶</a></h3>
 <ul>
-<li>Revert usage of Poko in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/268" title="GitHub Issue chrisbanes/haze #268">#268</a></li>
-<li>Turn off auto invalidation in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/271" title="GitHub Issue chrisbanes/haze #271">#271</a></li>
-<li>Revert "Update plugin mavenpublish to v0.29.0" in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/273" title="GitHub Issue chrisbanes/haze #273">#273</a></li>
+<li>Revert usage of Poko in <a href="https://github.com/chrisbanes/haze/pull/268">#268</a></li>
+<li>Turn off auto invalidation in <a href="https://github.com/chrisbanes/haze/pull/271">#271</a></li>
+<li>Revert "Update plugin mavenpublish to v0.29.0" in <a href="https://github.com/chrisbanes/haze/pull/273">#273</a></li>
 </ul>
 <h3 id="fixed_32">Fixed<a class="headerlink" href="#fixed_32" title="Permanent link">¶</a></h3>
 <ul>
-<li>Throw error when background color is not specified in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/265" title="GitHub Issue chrisbanes/haze #265">#265</a></li>
-<li>Fix samples crashing in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/270" title="GitHub Issue chrisbanes/haze #270">#270</a></li>
-<li>Fix content node being placed at incorrect position in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/272" title="GitHub Issue chrisbanes/haze #272">#272</a></li>
+<li>Throw error when background color is not specified in <a href="https://github.com/chrisbanes/haze/pull/265">#265</a></li>
+<li>Fix samples crashing in <a href="https://github.com/chrisbanes/haze/pull/270">#270</a></li>
+<li>Fix content node being placed at incorrect position in <a href="https://github.com/chrisbanes/haze/pull/272">#272</a></li>
 </ul>
 <p><strong>Full Changelog</strong>: <a href="https://github.com/chrisbanes/haze/compare/0.9.0-alpha02...0.9.0-alpha03">https://github.com/chrisbanes/haze/compare/0.9.0-alpha02...0.9.0-alpha03</a></p>
 <h2 id="0.9.0-alpha02">0.9.0-alpha02 <small>2024-07-17</small><a class="headerlink" href="#0.9.0-alpha02" title="Permanent link">¶</a></h2>
 <h3 id="fixed_33">Fixed<a class="headerlink" href="#fixed_33" title="Permanent link">¶</a></h3>
 <ul>
-<li>Fix NPE from missing content layer in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/263" title="GitHub Issue chrisbanes/haze #263">#263</a></li>
+<li>Fix NPE from missing content layer in <a href="https://github.com/chrisbanes/haze/pull/263">#263</a></li>
 </ul>
 <p><strong>Full Changelog</strong>: <a href="https://github.com/chrisbanes/haze/compare/0.9.0-alpha01...0.9.0-alpha02">https://github.com/chrisbanes/haze/compare/0.9.0-alpha01...0.9.0-alpha02</a></p>
 <h2 id="0.9.0-alpha01">0.9.0-alpha01 <small>2024-07-16</small><a class="headerlink" href="#0.9.0-alpha01" title="Permanent link">¶</a></h2>
 <p>For more information, see <a href="https://chrisbanes.github.io/haze/migrating-0.9/">https://chrisbanes.github.io/haze/migrating-0.9/</a></p>
 <h3 id="changed_38">Changed<a class="headerlink" href="#changed_38" title="Permanent link">¶</a></h3>
 <ul>
-<li>[next] Initial upgrade to Compose Multiplatform 1.7.0-alpha in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/250" title="GitHub Issue chrisbanes/haze #250">#250</a></li>
-<li>New rendering mode in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/259" title="GitHub Issue chrisbanes/haze #259">#259</a></li>
-<li>Add some docs for 0.9 in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/261" title="GitHub Issue chrisbanes/haze #261">#261</a></li>
+<li>[next] Initial upgrade to Compose Multiplatform 1.7.0-alpha in <a href="https://github.com/chrisbanes/haze/pull/250">#250</a></li>
+<li>New rendering mode in <a href="https://github.com/chrisbanes/haze/pull/259">#259</a></li>
+<li>Add some docs for 0.9 in <a href="https://github.com/chrisbanes/haze/pull/261">#261</a></li>
 </ul>
 <p><strong>Full Changelog</strong>: <a href="https://github.com/chrisbanes/haze/compare/0.7.3...0.9.0-alpha01">https://github.com/chrisbanes/haze/compare/0.7.3...0.9.0-alpha01</a></p>
 <h2 id="0.7.3">0.7.3 <small>2024-07-08</small><a class="headerlink" href="#0.7.3" title="Permanent link">¶</a></h2>
 <h3 id="changed_39">Changed<a class="headerlink" href="#changed_39" title="Permanent link">¶</a></h3>
 <ul>
-<li>Integrate GlobalPositionAwareModifierNode into Haze modifiers in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/246" title="GitHub Issue chrisbanes/haze #246">#246</a></li>
-<li>Add ListOverImage sample in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/248" title="GitHub Issue chrisbanes/haze #248">#248</a></li>
+<li>Integrate GlobalPositionAwareModifierNode into Haze modifiers in <a href="https://github.com/chrisbanes/haze/pull/246">#246</a></li>
+<li>Add ListOverImage sample in <a href="https://github.com/chrisbanes/haze/pull/248">#248</a></li>
 </ul>
 <p><strong>Full Changelog</strong>: <a href="https://github.com/chrisbanes/haze/compare/0.7.2...0.7.3">https://github.com/chrisbanes/haze/compare/0.7.2...0.7.3</a></p>
 <h2 id="0.7.2">0.7.2 <small>2024-06-17</small><a class="headerlink" href="#0.7.2" title="Permanent link">¶</a></h2>
 <h3 id="changed_40">Changed<a class="headerlink" href="#changed_40" title="Permanent link">¶</a></h3>
 <ul>
-<li>Web updates (JS/Canvas) by <a class="gh-link gh-mention" href="https://github.com/nevrozza" title="GitHub User: @nevrozza">@nevrozza</a> in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/228" title="GitHub Issue chrisbanes/haze #228">#228</a></li>
+<li>Web updates (JS/Canvas) by <a href="https://github.com/nevrozza">@nevrozza</a> in <a href="https://github.com/chrisbanes/haze/pull/228">#228</a></li>
 </ul>
 <h3 id="fixed_34">Fixed<a class="headerlink" href="#fixed_34" title="Permanent link">¶</a></h3>
 <ul>
-<li>Fix sample code in usage docs by <a class="gh-link gh-mention" href="https://github.com/lhoyong" title="GitHub User: @lhoyong">@lhoyong</a> in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/211" title="GitHub Issue chrisbanes/haze #211">#211</a></li>
-<li>Fix typo in naming of "lorem ipsum" placeholder value by <a class="gh-link gh-mention" href="https://github.com/twyatt" title="GitHub User: @twyatt">@twyatt</a> in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/215" title="GitHub Issue chrisbanes/haze #215">#215</a></li>
-<li>Fix CI and docs build in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/237" title="GitHub Issue chrisbanes/haze #237">#237</a></li>
+<li>Fix sample code in usage docs by <a href="https://github.com/lhoyong">@lhoyong</a> in <a href="https://github.com/chrisbanes/haze/pull/211">#211</a></li>
+<li>Fix typo in naming of "lorem ipsum" placeholder value by <a href="https://github.com/twyatt">@twyatt</a> in <a href="https://github.com/chrisbanes/haze/pull/215">#215</a></li>
+<li>Fix CI and docs build in <a href="https://github.com/chrisbanes/haze/pull/237">#237</a></li>
 </ul>
 <h3 id="new-contributors_9">New Contributors<a class="headerlink" href="#new-contributors_9" title="Permanent link">¶</a></h3>
 <ul>
-<li><a class="gh-link gh-mention" href="https://github.com/lhoyong" title="GitHub User: @lhoyong">@lhoyong</a> made their first contribution in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/211" title="GitHub Issue chrisbanes/haze #211">#211</a></li>
-<li><a class="gh-link gh-mention" href="https://github.com/twyatt" title="GitHub User: @twyatt">@twyatt</a> made their first contribution in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/215" title="GitHub Issue chrisbanes/haze #215">#215</a></li>
-<li><a class="gh-link gh-mention" href="https://github.com/nevrozza" title="GitHub User: @nevrozza">@nevrozza</a> made their first contribution in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/228" title="GitHub Issue chrisbanes/haze #228">#228</a></li>
+<li><a href="https://github.com/lhoyong">@lhoyong</a> made their first contribution in <a href="https://github.com/chrisbanes/haze/pull/211">#211</a></li>
+<li><a href="https://github.com/twyatt">@twyatt</a> made their first contribution in <a href="https://github.com/chrisbanes/haze/pull/215">#215</a></li>
+<li><a href="https://github.com/nevrozza">@nevrozza</a> made their first contribution in <a href="https://github.com/chrisbanes/haze/pull/228">#228</a></li>
 </ul>
 <p><strong>Full Changelog</strong>: <a href="https://github.com/chrisbanes/haze/compare/0.7.1...0.7.2">https://github.com/chrisbanes/haze/compare/0.7.1...0.7.2</a></p>
 <h2 id="0.7.1">0.7.1 <small>2024-05-01</small><a class="headerlink" href="#0.7.1" title="Permanent link">¶</a></h2>
 <h3 id="changed_41">Changed<a class="headerlink" href="#changed_41" title="Permanent link">¶</a></h3>
 <ul>
-<li>Remove usage of LFS in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/198" title="GitHub Issue chrisbanes/haze #198">#198</a></li>
-<li>Kotlin 1.9.23 + CMP 1.6.2 in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/199" title="GitHub Issue chrisbanes/haze #199">#199</a></li>
-<li>Don't include test sources in API files in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/204" title="GitHub Issue chrisbanes/haze #204">#204</a></li>
+<li>Remove usage of LFS in <a href="https://github.com/chrisbanes/haze/pull/198">#198</a></li>
+<li>Kotlin 1.9.23 + CMP 1.6.2 in <a href="https://github.com/chrisbanes/haze/pull/199">#199</a></li>
+<li>Don't include test sources in API files in <a href="https://github.com/chrisbanes/haze/pull/204">#204</a></li>
 </ul>
 <h3 id="added_22">Added<a class="headerlink" href="#added_22" title="Permanent link">¶</a></h3>
 <ul>
-<li>Add scroll behavior to Scaffold sample in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/197" title="GitHub Issue chrisbanes/haze #197">#197</a></li>
+<li>Add scroll behavior to Scaffold sample in <a href="https://github.com/chrisbanes/haze/pull/197">#197</a></li>
 </ul>
 <h3 id="fixed_35">Fixed<a class="headerlink" href="#fixed_35" title="Permanent link">¶</a></h3>
 <ul>
-<li>Fix glitch with clipping content out in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/205" title="GitHub Issue chrisbanes/haze #205">#205</a></li>
-<li>Reset state when LazyLayout reuses node in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/203" title="GitHub Issue chrisbanes/haze #203">#203</a></li>
-<li>[Android] Fix dialog being offset for non edge-to-edge windows in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/206" title="GitHub Issue chrisbanes/haze #206">#206</a></li>
-<li>Fix content clip path at edges in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/207" title="GitHub Issue chrisbanes/haze #207">#207</a></li>
+<li>Fix glitch with clipping content out in <a href="https://github.com/chrisbanes/haze/pull/205">#205</a></li>
+<li>Reset state when LazyLayout reuses node in <a href="https://github.com/chrisbanes/haze/pull/203">#203</a></li>
+<li>[Android] Fix dialog being offset for non edge-to-edge windows in <a href="https://github.com/chrisbanes/haze/pull/206">#206</a></li>
+<li>Fix content clip path at edges in <a href="https://github.com/chrisbanes/haze/pull/207">#207</a></li>
 </ul>
 <p><strong>Full Changelog</strong>: <a href="https://github.com/chrisbanes/haze/compare/0.7.0...0.7.1">https://github.com/chrisbanes/haze/compare/0.7.0...0.7.1</a></p>
 <h2 id="0.7.0">0.7.0 <small>2024-04-12</small><a class="headerlink" href="#0.7.0" title="Permanent link">¶</a></h2>
 <h3 id="changed_42">Changed<a class="headerlink" href="#changed_42" title="Permanent link">¶</a></h3>
 <ul>
-<li>Enable Robolectric hardware rendering in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/147" title="GitHub Issue chrisbanes/haze #147">#147</a></li>
-<li>Tidy up settings.gradle.kts in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/181" title="GitHub Issue chrisbanes/haze #181">#181</a></li>
-<li>Remove deprecated library and APIs in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/182" title="GitHub Issue chrisbanes/haze #182">#182</a></li>
+<li>Enable Robolectric hardware rendering in <a href="https://github.com/chrisbanes/haze/pull/147">#147</a></li>
+<li>Tidy up settings.gradle.kts in <a href="https://github.com/chrisbanes/haze/pull/181">#181</a></li>
+<li>Remove deprecated library and APIs in <a href="https://github.com/chrisbanes/haze/pull/182">#182</a></li>
 </ul>
 <h3 id="fixed_36">Fixed<a class="headerlink" href="#fixed_36" title="Permanent link">¶</a></h3>
 <ul>
-<li>Fix HazeChild being conditionally added in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/174" title="GitHub Issue chrisbanes/haze #174">#174</a></li>
+<li>Fix HazeChild being conditionally added in <a href="https://github.com/chrisbanes/haze/pull/174">#174</a></li>
 </ul>
 <p><strong>Full Changelog</strong>: <a href="https://github.com/chrisbanes/haze/compare/0.6.2...0.7.0">https://github.com/chrisbanes/haze/compare/0.6.2...0.7.0</a></p>
 <h2 id="0.6.2">0.6.2 <small>2024-03-10</small><a class="headerlink" href="#0.6.2" title="Permanent link">¶</a></h2>
 <h3 id="fixed_37">Fixed<a class="headerlink" href="#fixed_37" title="Permanent link">¶</a></h3>
 <ul>
-<li>Fix corner radius not applying to the correct corners by <a class="gh-link gh-mention" href="https://github.com/mikepenz" title="GitHub User: @mikepenz">@mikepenz</a> in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/162" title="GitHub Issue chrisbanes/haze #162">#162</a></li>
+<li>Fix corner radius not applying to the correct corners by <a href="https://github.com/mikepenz">@mikepenz</a> in <a href="https://github.com/chrisbanes/haze/pull/162">#162</a></li>
 </ul>
 <h3 id="added_23">Added<a class="headerlink" href="#added_23" title="Permanent link">¶</a></h3>
 <ul>
-<li>[Test] Add test-case to verify rounded corners by <a class="gh-link gh-mention" href="https://github.com/mikepenz" title="GitHub User: @mikepenz">@mikepenz</a> in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/163" title="GitHub Issue chrisbanes/haze #163">#163</a></li>
+<li>[Test] Add test-case to verify rounded corners by <a href="https://github.com/mikepenz">@mikepenz</a> in <a href="https://github.com/chrisbanes/haze/pull/163">#163</a></li>
 </ul>
 <h3 id="new-contributors_10">New Contributors<a class="headerlink" href="#new-contributors_10" title="Permanent link">¶</a></h3>
 <ul>
-<li><a class="gh-link gh-mention" href="https://github.com/mikepenz" title="GitHub User: @mikepenz">@mikepenz</a> made their first contribution in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/162" title="GitHub Issue chrisbanes/haze #162">#162</a></li>
+<li><a href="https://github.com/mikepenz">@mikepenz</a> made their first contribution in <a href="https://github.com/chrisbanes/haze/pull/162">#162</a></li>
 </ul>
 <p><strong>Full Changelog</strong>: <a href="https://github.com/chrisbanes/haze/compare/0.6.1...0.6.2">https://github.com/chrisbanes/haze/compare/0.6.1...0.6.2</a></p>
 <h2 id="0.6.1">0.6.1 <small>2024-03-09</small><a class="headerlink" href="#0.6.1" title="Permanent link">¶</a></h2>
 <h3 id="changed_43">Changed<a class="headerlink" href="#changed_43" title="Permanent link">¶</a></h3>
 <ul>
-<li>Migrate samples to use Coil in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/154" title="GitHub Issue chrisbanes/haze #154">#154</a></li>
+<li>Migrate samples to use Coil in <a href="https://github.com/chrisbanes/haze/pull/154">#154</a></li>
 </ul>
 <h3 id="added_24">Added<a class="headerlink" href="#added_24" title="Permanent link">¶</a></h3>
 <ul>
-<li>Add Kotlin WebAssembly support in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/153" title="GitHub Issue chrisbanes/haze #153">#153</a></li>
+<li>Add Kotlin WebAssembly support in <a href="https://github.com/chrisbanes/haze/pull/153">#153</a></li>
 </ul>
 <h3 id="fixed_38">Fixed<a class="headerlink" href="#fixed_38" title="Permanent link">¶</a></h3>
 <ul>
-<li>[Android] Fix empty bounds handling in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/160" title="GitHub Issue chrisbanes/haze #160">#160</a></li>
+<li>[Android] Fix empty bounds handling in <a href="https://github.com/chrisbanes/haze/pull/160">#160</a></li>
 </ul>
 <p><strong>Full Changelog</strong>: <a href="https://github.com/chrisbanes/haze/compare/0.6.0...0.6.1">https://github.com/chrisbanes/haze/compare/0.6.0...0.6.1</a></p>
 <h2 id="0.6.0">0.6.0 <small>2024-03-06</small><a class="headerlink" href="#0.6.0" title="Permanent link">¶</a></h2>
 <h3 id="highlights_13">Highlights<a class="headerlink" href="#highlights_13" title="Permanent link">¶</a></h3>
 <ul>
-<li>[iOS and Desktop] Fix edges not being blurred uniformly (<a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/142" title="GitHub Issue chrisbanes/haze #142">#142</a>). Big thanks to <a class="gh-link gh-mention" href="https://github.com/Dynaruid" title="GitHub User: @Dynaruid">@Dynaruid</a> for contributing this!</li>
-<li>[Android] Fix artifacts on rounded edges (<a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/132" title="GitHub Issue chrisbanes/haze #132">#132</a>)</li>
+<li>[iOS and Desktop] Fix edges not being blurred uniformly (<a href="https://github.com/chrisbanes/haze/pull/142">#142</a>). Big thanks to <a href="https://github.com/Dynaruid">@Dynaruid</a> for contributing this!</li>
+<li>[Android] Fix artifacts on rounded edges (<a href="https://github.com/chrisbanes/haze/issues/132">#132</a>)</li>
 </ul>
 <h3 id="changed_44">Changed<a class="headerlink" href="#changed_44" title="Permanent link">¶</a></h3>
 <ul>
-<li>Use Poppins in screenshot testing in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/144" title="GitHub Issue chrisbanes/haze #144">#144</a></li>
+<li>Use Poppins in screenshot testing in <a href="https://github.com/chrisbanes/haze/pull/144">#144</a></li>
 </ul>
 <h3 id="fixed_39">Fixed<a class="headerlink" href="#fixed_39" title="Permanent link">¶</a></h3>
 <ul>
-<li>Fixed where the edges appeared as if they were not properly blurred by <a class="gh-link gh-mention" href="https://github.com/Dynaruid" title="GitHub User: @Dynaruid">@Dynaruid</a> in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/142" title="GitHub Issue chrisbanes/haze #142">#142</a></li>
-<li>Fix Android clip/rounding issue in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/133" title="GitHub Issue chrisbanes/haze #133">#133</a></li>
-<li>Correct default value for Noise in Usage.md by <a class="gh-link gh-mention" href="https://github.com/dev-weiqi" title="GitHub User: @dev-weiqi">@dev-weiqi</a> in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/149" title="GitHub Issue chrisbanes/haze #149">#149</a></li>
+<li>Fixed where the edges appeared as if they were not properly blurred by <a href="https://github.com/Dynaruid">@Dynaruid</a> in <a href="https://github.com/chrisbanes/haze/pull/142">#142</a></li>
+<li>Fix Android clip/rounding issue in <a href="https://github.com/chrisbanes/haze/pull/133">#133</a></li>
+<li>Correct default value for Noise in Usage.md by <a href="https://github.com/dev-weiqi">@dev-weiqi</a> in <a href="https://github.com/chrisbanes/haze/pull/149">#149</a></li>
 </ul>
 <h3 id="new-contributors_11">New Contributors<a class="headerlink" href="#new-contributors_11" title="Permanent link">¶</a></h3>
 <ul>
-<li><a class="gh-link gh-mention" href="https://github.com/Dynaruid" title="GitHub User: @Dynaruid">@Dynaruid</a> made their first contribution in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/142" title="GitHub Issue chrisbanes/haze #142">#142</a></li>
-<li><a class="gh-link gh-mention" href="https://github.com/dev-weiqi" title="GitHub User: @dev-weiqi">@dev-weiqi</a> made their first contribution in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/149" title="GitHub Issue chrisbanes/haze #149">#149</a></li>
+<li><a href="https://github.com/Dynaruid">@Dynaruid</a> made their first contribution in <a href="https://github.com/chrisbanes/haze/pull/142">#142</a></li>
+<li><a href="https://github.com/dev-weiqi">@dev-weiqi</a> made their first contribution in <a href="https://github.com/chrisbanes/haze/pull/149">#149</a></li>
 </ul>
 <p><strong>Full Changelog</strong>: <a href="https://github.com/chrisbanes/haze/compare/0.5.4...0.6.0">https://github.com/chrisbanes/haze/compare/0.5.4...0.6.0</a></p>
 <h2 id="0.5.4">0.5.4 <small>2024-02-27</small><a class="headerlink" href="#0.5.4" title="Permanent link">¶</a></h2>
@@ -9506,7 +9506,7 @@ The performance of progressive blurring is untested as yet, but for sure it's go
 <h2 id="0.5.1">0.5.1 <small>2024-02-07</small><a class="headerlink" href="#0.5.1" title="Permanent link">¶</a></h2>
 <h3 id="fixed_40">Fixed<a class="headerlink" href="#fixed_40" title="Permanent link">¶</a></h3>
 <ul>
-<li>Fix Android noise texture changing luminance in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/126" title="GitHub Issue chrisbanes/haze #126">#126</a></li>
+<li>Fix Android noise texture changing luminance in <a href="https://github.com/chrisbanes/haze/pull/126">#126</a></li>
 </ul>
 <p><strong>Full Changelog</strong>: <a href="https://github.com/chrisbanes/haze/compare/0.5.0...0.5.1">https://github.com/chrisbanes/haze/compare/0.5.0...0.5.1</a></p>
 <h2 id="0.5.0">0.5.0 <small>2024-01-31</small><a class="headerlink" href="#0.5.0" title="Permanent link">¶</a></h2>
@@ -9521,26 +9521,26 @@ The performance of progressive blurring is untested as yet, but for sure it's go
 </ul>
 <h3 id="changed_45">Changed<a class="headerlink" href="#changed_45" title="Permanent link">¶</a></h3>
 <ul>
-<li>Merge :haze and :haze-jetpack-compose in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/106" title="GitHub Issue chrisbanes/haze #106">#106</a></li>
-<li>Lots of small fixes in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/113" title="GitHub Issue chrisbanes/haze #113">#113</a></li>
-<li>Optimize Android implementations in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/115" title="GitHub Issue chrisbanes/haze #115">#115</a></li>
+<li>Merge :haze and :haze-jetpack-compose in <a href="https://github.com/chrisbanes/haze/pull/106">#106</a></li>
+<li>Lots of small fixes in <a href="https://github.com/chrisbanes/haze/pull/113">#113</a></li>
+<li>Optimize Android implementations in <a href="https://github.com/chrisbanes/haze/pull/115">#115</a></li>
 </ul>
 <h3 id="added_25">Added<a class="headerlink" href="#added_25" title="Permanent link">¶</a></h3>
 <ul>
-<li>Baseline profile by <a class="gh-link gh-mention" href="https://github.com/simonlebras" title="GitHub User: @simonlebras">@simonlebras</a> in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/93" title="GitHub Issue chrisbanes/haze #93">#93</a></li>
-<li>Baseline Profile tweaks in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/95" title="GitHub Issue chrisbanes/haze #95">#95</a></li>
-<li>Add HazeStyle class in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/110" title="GitHub Issue chrisbanes/haze #110">#110</a></li>
-<li>Add Haze Materials in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/111" title="GitHub Issue chrisbanes/haze #111">#111</a></li>
-<li>Add macrobenchmark tests in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/116" title="GitHub Issue chrisbanes/haze #116">#116</a></li>
+<li>Baseline profile by <a href="https://github.com/simonlebras">@simonlebras</a> in <a href="https://github.com/chrisbanes/haze/pull/93">#93</a></li>
+<li>Baseline Profile tweaks in <a href="https://github.com/chrisbanes/haze/pull/95">#95</a></li>
+<li>Add HazeStyle class in <a href="https://github.com/chrisbanes/haze/pull/110">#110</a></li>
+<li>Add Haze Materials in <a href="https://github.com/chrisbanes/haze/pull/111">#111</a></li>
+<li>Add macrobenchmark tests in <a href="https://github.com/chrisbanes/haze/pull/116">#116</a></li>
 </ul>
 <h3 id="fixed_41">Fixed<a class="headerlink" href="#fixed_41" title="Permanent link">¶</a></h3>
 <ul>
-<li>Fix Small Typo in Docs by <a class="gh-link gh-mention" href="https://github.com/jorgedotcom" title="GitHub User: @jorgedotcom">@jorgedotcom</a> in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/100" title="GitHub Issue chrisbanes/haze #100">#100</a></li>
+<li>Fix Small Typo in Docs by <a href="https://github.com/jorgedotcom">@jorgedotcom</a> in <a href="https://github.com/chrisbanes/haze/pull/100">#100</a></li>
 </ul>
 <h3 id="new-contributors_12">New Contributors<a class="headerlink" href="#new-contributors_12" title="Permanent link">¶</a></h3>
 <ul>
-<li><a class="gh-link gh-mention" href="https://github.com/simonlebras" title="GitHub User: @simonlebras">@simonlebras</a> made their first contribution in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/93" title="GitHub Issue chrisbanes/haze #93">#93</a></li>
-<li><a class="gh-link gh-mention" href="https://github.com/jorgedotcom" title="GitHub User: @jorgedotcom">@jorgedotcom</a> made their first contribution in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/100" title="GitHub Issue chrisbanes/haze #100">#100</a></li>
+<li><a href="https://github.com/simonlebras">@simonlebras</a> made their first contribution in <a href="https://github.com/chrisbanes/haze/pull/93">#93</a></li>
+<li><a href="https://github.com/jorgedotcom">@jorgedotcom</a> made their first contribution in <a href="https://github.com/chrisbanes/haze/pull/100">#100</a></li>
 </ul>
 <p><strong>Full Changelog</strong>: <a href="https://github.com/chrisbanes/haze/compare/0.4.5...0.5.0">https://github.com/chrisbanes/haze/compare/0.4.5...0.5.0</a></p>
 <h2 id="0.4.5">0.4.5 <small>2024-01-12</small><a class="headerlink" href="#0.4.5" title="Permanent link">¶</a></h2>
@@ -9551,24 +9551,24 @@ The performance of progressive blurring is untested as yet, but for sure it's go
 </ul>
 <h3 id="fixed_42">Fixed<a class="headerlink" href="#fixed_42" title="Permanent link">¶</a></h3>
 <ul>
-<li>Calculate areas in screen coordinates in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/88" title="GitHub Issue chrisbanes/haze #88">#88</a></li>
-<li>Merge Android implementations in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/91" title="GitHub Issue chrisbanes/haze #91">#91</a></li>
+<li>Calculate areas in screen coordinates in <a href="https://github.com/chrisbanes/haze/pull/88">#88</a></li>
+<li>Merge Android implementations in <a href="https://github.com/chrisbanes/haze/pull/91">#91</a></li>
 </ul>
 <p><strong>Full Changelog</strong>: <a href="https://github.com/chrisbanes/haze/compare/0.4.4...0.4.5">https://github.com/chrisbanes/haze/compare/0.4.4...0.4.5</a></p>
 <h2 id="0.4.4">0.4.4 <small>2024-01-08</small><a class="headerlink" href="#0.4.4" title="Permanent link">¶</a></h2>
 <h3 id="fixed_43">Fixed<a class="headerlink" href="#fixed_43" title="Permanent link">¶</a></h3>
 <ul>
-<li>Fix hazeChild tint not updating on Android base in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/83" title="GitHub Issue chrisbanes/haze #83">#83</a></li>
+<li>Fix hazeChild tint not updating on Android base in <a href="https://github.com/chrisbanes/haze/pull/83">#83</a></li>
 </ul>
 <h3 id="added_26">Added<a class="headerlink" href="#added_26" title="Permanent link">¶</a></h3>
 <ul>
-<li>Add screenshot tests to verify <code>hazeChild</code> tint changes in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/85" title="GitHub Issue chrisbanes/haze #85">#85</a></li>
+<li>Add screenshot tests to verify <code>hazeChild</code> tint changes in <a href="https://github.com/chrisbanes/haze/pull/85">#85</a></li>
 </ul>
 <p><strong>Full Changelog</strong>: <a href="https://github.com/chrisbanes/haze/compare/0.4.3...0.4.4">https://github.com/chrisbanes/haze/compare/0.4.3...0.4.4</a></p>
 <h2 id="0.4.3">0.4.3 <small>2024-01-05</small><a class="headerlink" href="#0.4.3" title="Permanent link">¶</a></h2>
 <h3 id="fixed_44">Fixed<a class="headerlink" href="#fixed_44" title="Permanent link">¶</a></h3>
 <ul>
-<li>Avoid using <code>RenderNode</code> blur implementation on API 31 for now. See <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/77" title="GitHub Issue chrisbanes/haze #77">#77</a></li>
+<li>Avoid using <code>RenderNode</code> blur implementation on API 31 for now. See <a href="https://github.com/chrisbanes/haze/issues/77">#77</a></li>
 <li>Transparent tints now work everywhere.</li>
 </ul>
 <h3 id="added_27">Added<a class="headerlink" href="#added_27" title="Permanent link">¶</a></h3>
@@ -9577,9 +9577,9 @@ The performance of progressive blurring is untested as yet, but for sure it's go
 </ul>
 <h3 id="changed_46">Changed<a class="headerlink" href="#changed_46" title="Permanent link">¶</a></h3>
 <ul>
-<li>Fix transparent tints causing crash on Android in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/74" title="GitHub Issue chrisbanes/haze #74">#74</a></li>
-<li>Skip RenderNode impl on API 31 in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/79" title="GitHub Issue chrisbanes/haze #79">#79</a></li>
-<li>Allow override tint on <code>hazeChild</code> in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/81" title="GitHub Issue chrisbanes/haze #81">#81</a></li>
+<li>Fix transparent tints causing crash on Android in <a href="https://github.com/chrisbanes/haze/pull/74">#74</a></li>
+<li>Skip RenderNode impl on API 31 in <a href="https://github.com/chrisbanes/haze/pull/79">#79</a></li>
+<li>Allow override tint on <code>hazeChild</code> in <a href="https://github.com/chrisbanes/haze/pull/81">#81</a></li>
 </ul>
 <p><strong>Full Changelog</strong>: <a href="https://github.com/chrisbanes/haze/compare/0.4.2...0.4.3">https://github.com/chrisbanes/haze/compare/0.4.2...0.4.3</a></p>
 <h2 id="0.4.2">0.4.2 <small>2024-01-03</small><a class="headerlink" href="#0.4.2" title="Permanent link">¶</a></h2>
@@ -9590,23 +9590,23 @@ The performance of progressive blurring is untested as yet, but for sure it's go
 </ul>
 <h3 id="changed_47">Changed<a class="headerlink" href="#changed_47" title="Permanent link">¶</a></h3>
 <ul>
-<li>Drop Android minimum sdk version to 21 in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/61" title="GitHub Issue chrisbanes/haze #61">#61</a></li>
-<li>No-op on Android impl when LocalInspectionMode is true in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/72" title="GitHub Issue chrisbanes/haze #72">#72</a></li>
+<li>Drop Android minimum sdk version to 21 in <a href="https://github.com/chrisbanes/haze/pull/61">#61</a></li>
+<li>No-op on Android impl when LocalInspectionMode is true in <a href="https://github.com/chrisbanes/haze/pull/72">#72</a></li>
 </ul>
 <h3 id="added_28">Added<a class="headerlink" href="#added_28" title="Permanent link">¶</a></h3>
 <ul>
-<li>Add screenshot testing with Roborazzi in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/70" title="GitHub Issue chrisbanes/haze #70">#70</a></li>
+<li>Add screenshot testing with Roborazzi in <a href="https://github.com/chrisbanes/haze/pull/70">#70</a></li>
 </ul>
 <p><strong>Full Changelog</strong>: <a href="https://github.com/chrisbanes/haze/compare/0.4.1...0.4.2">https://github.com/chrisbanes/haze/compare/0.4.1...0.4.2</a></p>
 <h2 id="0.4.1">0.4.1 <small>2023-12-12</small><a class="headerlink" href="#0.4.1" title="Permanent link">¶</a></h2>
 <h3 id="fixed_46">Fixed<a class="headerlink" href="#fixed_46" title="Permanent link">¶</a></h3>
 <ul>
-<li>Apply Jetpack Compose Shape to HazeChild.kt on init by <a class="gh-link gh-mention" href="https://github.com/almozavr" title="GitHub User: @almozavr">@almozavr</a> in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/55" title="GitHub Issue chrisbanes/haze #55">#55</a></li>
-<li>Port <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/55" title="GitHub Issue chrisbanes/haze #55">#55</a> to :haze in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/56" title="GitHub Issue chrisbanes/haze #56">#56</a></li>
+<li>Apply Jetpack Compose Shape to HazeChild.kt on init by <a href="https://github.com/almozavr">@almozavr</a> in <a href="https://github.com/chrisbanes/haze/pull/55">#55</a></li>
+<li>Port <a href="https://github.com/chrisbanes/haze/pull/55">#55</a> to :haze in <a href="https://github.com/chrisbanes/haze/pull/56">#56</a></li>
 </ul>
 <h3 id="new-contributors_13">New Contributors<a class="headerlink" href="#new-contributors_13" title="Permanent link">¶</a></h3>
 <ul>
-<li><a class="gh-link gh-mention" href="https://github.com/almozavr" title="GitHub User: @almozavr">@almozavr</a> made their first contribution in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/55" title="GitHub Issue chrisbanes/haze #55">#55</a></li>
+<li><a href="https://github.com/almozavr">@almozavr</a> made their first contribution in <a href="https://github.com/chrisbanes/haze/pull/55">#55</a></li>
 </ul>
 <p><strong>Full Changelog</strong>: <a href="https://github.com/chrisbanes/haze/compare/0.4.0...0.4.1">https://github.com/chrisbanes/haze/compare/0.4.0...0.4.1</a></p>
 <h2 id="0.4.0">0.4.0 <small>2023-12-11</small><a class="headerlink" href="#0.4.0" title="Permanent link">¶</a></h2>
@@ -9642,58 +9642,58 @@ The performance of progressive blurring is untested as yet, but for sure it's go
 </code></pre></div>
 <h3 id="changed_48">Changed<a class="headerlink" href="#changed_48" title="Permanent link">¶</a></h3>
 <ul>
-<li>Update to Kotlin 1.9.20 in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/27" title="GitHub Issue chrisbanes/haze #27">#27</a></li>
-<li>API refactor in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/36" title="GitHub Issue chrisbanes/haze #36">#36</a></li>
-<li>Small API tidy-ups in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/53" title="GitHub Issue chrisbanes/haze #53">#53</a></li>
-<li>More API tweaks in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/54" title="GitHub Issue chrisbanes/haze #54">#54</a></li>
+<li>Update to Kotlin 1.9.20 in <a href="https://github.com/chrisbanes/haze/pull/27">#27</a></li>
+<li>API refactor in <a href="https://github.com/chrisbanes/haze/pull/36">#36</a></li>
+<li>Small API tidy-ups in <a href="https://github.com/chrisbanes/haze/pull/53">#53</a></li>
+<li>More API tweaks in <a href="https://github.com/chrisbanes/haze/pull/54">#54</a></li>
 </ul>
 <h3 id="fixed_47">Fixed<a class="headerlink" href="#fixed_47" title="Permanent link">¶</a></h3>
 <ul>
-<li>Fix position issue by <a class="gh-link gh-mention" href="https://github.com/MohamedRejeb" title="GitHub User: @MohamedRejeb">@MohamedRejeb</a> in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/52" title="GitHub Issue chrisbanes/haze #52">#52</a></li>
+<li>Fix position issue by <a href="https://github.com/MohamedRejeb">@MohamedRejeb</a> in <a href="https://github.com/chrisbanes/haze/pull/52">#52</a></li>
 </ul>
 <p><strong>Full Changelog</strong>: <a href="https://github.com/chrisbanes/haze/compare/0.3.1...0.4.0">https://github.com/chrisbanes/haze/compare/0.3.1...0.4.0</a></p>
 <h2 id="0.3.1">0.3.1 <small>2023-11-10</small><a class="headerlink" href="#0.3.1" title="Permanent link">¶</a></h2>
 <p>Small hotfix. We now build Android and JVM targets outputting Java 11 bytecode.</p>
 <h3 id="fixed_48">Fixed<a class="headerlink" href="#fixed_48" title="Permanent link">¶</a></h3>
 <ul>
-<li>Fix JVM targets in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/28" title="GitHub Issue chrisbanes/haze #28">#28</a></li>
+<li>Fix JVM targets in <a href="https://github.com/chrisbanes/haze/pull/28">#28</a></li>
 </ul>
 <p><strong>Full Changelog</strong>: <a href="https://github.com/chrisbanes/haze/compare/0.3.0...0.3.1">https://github.com/chrisbanes/haze/compare/0.3.0...0.3.1</a></p>
 <h2 id="0.3.0">0.3.0 <small>2023-11-08</small><a class="headerlink" href="#0.3.0" title="Permanent link">¶</a></h2>
 <h3 id="added_29">Added<a class="headerlink" href="#added_29" title="Permanent link">¶</a></h3>
 <ul>
 <li>🆕 Round Rect support - We now have support for rounded rectangles, thanks to <a class="gh-link gh-mention" href="https://github.com/MohamedRejeb" title="GitHub User: @MohamedRejeb">@MohamedRejeb</a>.</li>
-<li>Add RoundRect support by <a class="gh-link gh-mention" href="https://github.com/MohamedRejeb" title="GitHub User: @MohamedRejeb">@MohamedRejeb</a> in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/16" title="GitHub Issue chrisbanes/haze #16">#16</a></li>
+<li>Add RoundRect support by <a href="https://github.com/MohamedRejeb">@MohamedRejeb</a> in <a href="https://github.com/chrisbanes/haze/pull/16">#16</a></li>
 </ul>
 <h3 id="changed_49">Changed<a class="headerlink" href="#changed_49" title="Permanent link">¶</a></h3>
 <ul>
-<li>Apply noise texture using HARD_LIGHT in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/21" title="GitHub Issue chrisbanes/haze #21">#21</a></li>
-<li>Use Metalava to track public API in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/23" title="GitHub Issue chrisbanes/haze #23">#23</a></li>
-<li>Provide more customization in the API in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/22" title="GitHub Issue chrisbanes/haze #22">#22</a></li>
+<li>Apply noise texture using HARD_LIGHT in <a href="https://github.com/chrisbanes/haze/pull/21">#21</a></li>
+<li>Use Metalava to track public API in <a href="https://github.com/chrisbanes/haze/pull/23">#23</a></li>
+<li>Provide more customization in the API in <a href="https://github.com/chrisbanes/haze/pull/22">#22</a></li>
 </ul>
 <h3 id="new-contributors_14">New Contributors<a class="headerlink" href="#new-contributors_14" title="Permanent link">¶</a></h3>
 <ul>
-<li><a class="gh-link gh-mention" href="https://github.com/MohamedRejeb" title="GitHub User: @MohamedRejeb">@MohamedRejeb</a> made their first contribution in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/16" title="GitHub Issue chrisbanes/haze #16">#16</a></li>
+<li><a href="https://github.com/MohamedRejeb">@MohamedRejeb</a> made their first contribution in <a href="https://github.com/chrisbanes/haze/pull/16">#16</a></li>
 </ul>
 <p><strong>Full Changelog</strong>: <a href="https://github.com/chrisbanes/haze/compare/v0.2.0...0.3.0">https://github.com/chrisbanes/haze/compare/v0.2.0...0.3.0</a></p>
 <h2 id="0.2.0">0.2.0 <small>2023-11-01</small><a class="headerlink" href="#0.2.0" title="Permanent link">¶</a></h2>
 <h3 id="changed_50">Changed<a class="headerlink" href="#changed_50" title="Permanent link">¶</a></h3>
 <ul>
-<li>Update Android sample to use haze-jetpack-compose in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/9" title="GitHub Issue chrisbanes/haze #9">#9</a></li>
-<li>Use NodeElement instead of composed by <a class="gh-link gh-mention" href="https://github.com/qdsfdhvh" title="GitHub User: @qdsfdhvh">@qdsfdhvh</a> in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/13" title="GitHub Issue chrisbanes/haze #13">#13</a></li>
-<li>Migrate Android implementations to Modifier.Node in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/15" title="GitHub Issue chrisbanes/haze #15">#15</a></li>
+<li>Update Android sample to use haze-jetpack-compose in <a href="https://github.com/chrisbanes/haze/pull/9">#9</a></li>
+<li>Use NodeElement instead of composed by <a href="https://github.com/qdsfdhvh">@qdsfdhvh</a> in <a href="https://github.com/chrisbanes/haze/pull/13">#13</a></li>
+<li>Migrate Android implementations to Modifier.Node in <a href="https://github.com/chrisbanes/haze/pull/15">#15</a></li>
 </ul>
 <h3 id="added_30">Added<a class="headerlink" href="#added_30" title="Permanent link">¶</a></h3>
 <ul>
-<li>Add noise to Android implementation in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/12" title="GitHub Issue chrisbanes/haze #12">#12</a></li>
+<li>Add noise to Android implementation in <a href="https://github.com/chrisbanes/haze/pull/12">#12</a></li>
 </ul>
 <h3 id="fixed_49">Fixed<a class="headerlink" href="#fixed_49" title="Permanent link">¶</a></h3>
 <ul>
-<li>Fix Skiko backed Haze not displaying multiple Rects in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/17" title="GitHub Issue chrisbanes/haze #17">#17</a></li>
+<li>Fix Skiko backed Haze not displaying multiple Rects in <a href="https://github.com/chrisbanes/haze/pull/17">#17</a></li>
 </ul>
 <h3 id="new-contributors_15">New Contributors<a class="headerlink" href="#new-contributors_15" title="Permanent link">¶</a></h3>
 <ul>
-<li><a class="gh-link gh-mention" href="https://github.com/qdsfdhvh" title="GitHub User: @qdsfdhvh">@qdsfdhvh</a> made their first contribution in <a class="gh-link gh-issue" href="https://github.com/chrisbanes/haze/issues/13" title="GitHub Issue chrisbanes/haze #13">#13</a></li>
+<li><a href="https://github.com/qdsfdhvh">@qdsfdhvh</a> made their first contribution in <a href="https://github.com/chrisbanes/haze/pull/13">#13</a></li>
 </ul>
 <p><strong>Full Changelog</strong>: <a href="https://github.com/chrisbanes/haze/compare/v0.1.0...v0.2.0">https://github.com/chrisbanes/haze/compare/v0.1.0...v0.2.0</a></p>
 <h2 id="0.1.0">0.1.0 <small>2023-10-30</small><a class="headerlink" href="#0.1.0" title="Permanent link">¶</a></h2>
