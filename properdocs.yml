@@ -12,7 +12,6 @@ exclude_docs: |
   agents/**
   research/**
   specs/**
-  superpowers/**
 
 repo_name: "Haze"
 repo_url: "https://github.com/chrisbanes/haze"

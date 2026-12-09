@@ -3,7 +3,7 @@
 Haze is a Kotlin Multiplatform library. Core APIs live in `haze`, effects in `haze-blur` and
 `haze-glass`, presets in the materials modules, and shared tooling in `internal/`. Examples live
 in `sample/`; library screenshots in `haze-screenshot-tests`, sample screenshots in
-`sample/screenshot-tests`, and site content in `docs/` and `site/`.
+`sample/screenshot-tests`, and site content in `docs/`.
 
 ## Everyday rules
 
@@ -33,9 +33,9 @@ in `sample/`; library screenshots in `haze-screenshot-tests`, sample screenshots
 - Binary compatibility binds only released signatures: those in the module's latest
   `api/<version>.txt`. Evolve an unreleased declaration in place, such as adding a parameter with
   a default, and add forwarding overloads only to keep a released signature working.
-- Public enums and `sealed exhaustive` types, in core `haze` too, may gain entries or subtypes in
-  minor releases. In the KDoc of each one you add or change, say so and tell callers to keep an
-  `else` branch when they match exhaustively. Record each addition in `CHANGELOG.md`.
+- Public enums and sealed types may gain entries or subtypes in minor releases. Record each
+  addition in `CHANGELOG.md`.
+- See [`missingElseBranchNotes`](gradle/build-logic/convention/src/test/kotlin/dev/chrisbanes/gradle/RepositoryConventions.kt) for the required public enum and sealed-type KDoc.
 - Use AssertK for value, type, collection, boolean, and exception assertions, including custom
   assertion helpers. Do not use assertions from `kotlin.test`, JUnit, or Truth. Prefer semantic
   assertions (`isNull`, `contains`, `isInstanceOf`); use `isTrue`/`isFalse` only for boolean results.
@@ -66,7 +66,7 @@ Share application infrastructure, fixtures, or abstractions that are themselves 
   existing AVD first.
 - Normally use API 34; use API 30 for pre-31 fallback behavior and API 31 for
   its rendering path. Request another API when the affected behavior requires
-  it. The library/sample/benchmark minimums of 23/24/28 do not require keeping
+  it. The library/sample/benchmark minimums of 24/24/28 do not require keeping
   an interactive AVD for each minimum.
 - Use full-rendering images for interactive visual work; ATD images are
   unsuitable. Request Google APIs or Play Store images only when the
@@ -115,10 +115,9 @@ Share application infrastructure, fixtures, or abstractions that are themselves 
 
 Read the relevant guide before starting that work:
 
+- See [`bareChangelogReferences`](gradle/build-logic/convention/src/test/kotlin/dev/chrisbanes/gradle/RepositoryConventions.kt) for changelog issue and PR link formatting.
 - Whenever editing `CHANGELOG.md`, link entries to the relevant GitHub issues where available,
-  verifying that each issue matches the change. Write every issue or pull request reference you add
-  or edit as an explicit Markdown link, such as [#1412](https://github.com/chrisbanes/haze/issues/1412)
-  or [#1332](https://github.com/chrisbanes/haze/pull/1332). For pull requests by non-maintainers, include
+  verifying that each issue matches the change. For pull requests by non-maintainers, include
   the contributor's name or username linked to their GitHub profile, and verify the author and
   maintainer status before attributing them.
 - During a GitHub Project `drain`, a ticket PR may defer its `CHANGELOG.md` entries under

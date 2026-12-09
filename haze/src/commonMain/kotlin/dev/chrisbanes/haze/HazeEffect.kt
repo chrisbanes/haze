@@ -90,6 +90,7 @@ public fun <Style> Modifier.hazeEffect(
   }
 }
 
+@OptIn(InternalHazeApi::class)
 private class TypedHazeEffectNodeElement<Style>(
   val factory: HazeEffectFactory<Style>,
   val input: HazeInput,

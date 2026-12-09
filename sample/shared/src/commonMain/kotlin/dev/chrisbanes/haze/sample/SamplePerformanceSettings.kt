@@ -65,10 +65,8 @@ private val performanceModes = listOf(
   null,
 )
 
-@Suppress("DEPRECATION")
 internal val HazePerformanceMode?.sampleLabel: String
   get() = when (this) {
-    HazePerformanceMode.Adaptive -> "Balanced"
     HazePerformanceMode.Performance -> "Performance"
     HazePerformanceMode.Balanced -> "Balanced"
     HazePerformanceMode.Quality -> "Quality"

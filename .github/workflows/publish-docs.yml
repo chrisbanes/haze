@@ -126,8 +126,8 @@ jobs:
           path: |
             docs/
             !docs/agents/**
+            !docs/research/**
             !docs/specs/**
-            !docs/superpowers/**
 
   deploy_docs:
     runs-on: macos-26

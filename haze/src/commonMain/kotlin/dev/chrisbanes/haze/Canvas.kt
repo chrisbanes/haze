@@ -5,6 +5,7 @@ package dev.chrisbanes.haze
 
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 
+@OptIn(InternalHazeApi::class)
 internal fun ContentDrawScope.drawContentSafely() {
   try {
     drawContent()

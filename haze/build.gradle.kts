@@ -47,6 +47,8 @@ kotlin {
       dependencies {
         api(libs.compose.animation.core)
         api(libs.compose.ui)
+        // Only @InternalHazeApi signatures expose haze-utils types. Modules using them declare
+        // haze-utils directly so it stays off other consumers' compile classpaths.
         implementation(projects.hazeUtils)
         implementation(libs.androidx.lifecycle.runtime.compose)
       }
@@ -96,9 +98,10 @@ kotlin {
     }
   }
 
-  compilerOptions {
-    optIn.add("dev.chrisbanes.haze.ExperimentalHazeApi")
-    optIn.add("dev.chrisbanes.haze.InternalHazeApi")
+  // Main sources opt in file by file; tests use the experimental and internal APIs freely.
+  sourceSets.matching { it.name.endsWith("Test") }.configureEach {
+    languageSettings.optIn("dev.chrisbanes.haze.ExperimentalHazeApi")
+    languageSettings.optIn("dev.chrisbanes.haze.InternalHazeApi")
   }
 }
 

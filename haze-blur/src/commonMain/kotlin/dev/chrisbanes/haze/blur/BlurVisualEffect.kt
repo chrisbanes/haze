@@ -1,6 +1,8 @@
 // Copyright 2025, Christopher Banes and the Haze project contributors
 // SPDX-License-Identifier: Apache-2.0
 
+@file:OptIn(InternalHazeApi::class)
+
 package dev.chrisbanes.haze.blur
 
 import androidx.collection.LruCache
@@ -34,7 +36,6 @@ import dev.chrisbanes.haze.asBrush
 
 /** Node-owned Blur renderer configured by [BlurConfiguration]. */
 @Stable
-@OptIn(InternalHazeApi::class)
 internal class BlurVisualEffect(
   private val progressiveBrushFactory: (HazeProgressive) -> Brush = { it.asBrush() },
   internal val renderEffectSlotFactory: () -> BlurRenderEffectSlot = ::BlurRenderEffectSlot,

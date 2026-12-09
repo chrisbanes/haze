@@ -675,7 +675,7 @@ private fun DrawScope.drawMemberColours(
 ) {
   for (index in members.indices.reversed()) {
     val memberColor = color(members[index])
-    // Src with path coverage wipes the member's whole bounding box on the API 23-27 renderer;
+    // Src with path coverage wipes the member's whole bounding box on the API 24-27 renderer;
     // DstOut then Plus is the same coverage blend without that.
     drawPath(paths[index], Color.Black, blendMode = BlendMode.DstOut)
     drawPath(

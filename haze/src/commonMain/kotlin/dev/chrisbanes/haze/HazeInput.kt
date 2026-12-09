@@ -118,6 +118,7 @@ public sealed interface HazeSourceSelection {
   public data object All : HazeSourceSelection
 }
 
+@OptIn(InternalHazeApi::class)
 @Poko
 private class FilteredHazeSourceSelection(
   val selection: HazeSourceSelection,

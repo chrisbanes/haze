@@ -56,8 +56,8 @@ after the run, including after a failure.
 If every method on an Android 17 developer preview fails in Macrobenchmark's trace query (for
 example `Failed to connect to localhost:9001`), check `adb shell dumpsys dropbox --print
 SYSTEM_TOMBSTONE` for a `trace_processor_shell` abort. On `DP11.261030.003`, the trace processor
-shipped with `androidx.benchmark` 1.5.0 crashed on every trace; the project uses 1.6.0-alpha02,
-which works there. Record the version you used with the results.
+shipped with `androidx.benchmark` 1.5.0 crashed on every trace. Version 1.6.0-alpha02 worked in that
+run. The project now uses 1.6.0-alpha03. Record the version you used with the results.
 
 ### Check CPU placement before attributing a regression
 
