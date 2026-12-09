@@ -5,11 +5,21 @@
 
 package dev.chrisbanes.haze
 
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.yield
 
+internal interface HazeBackdropHost {
+  val explicitInput: HazeInput?
+  val isAttached: Boolean
+  val coroutineScope: CoroutineScope
+  val areas: List<HazeArea>
+  fun resolvedSourcesInput(useBackdropFallback: Boolean): HazeInput.Sources?
+  fun refreshBackdropFallbackSources(previousSources: HazeInput.Sources?)
+}
+
 internal class HazeBackdropController(
-  private val node: HazeEffectNode,
+  private val host: HazeBackdropHost,
   private val createRenderer: () -> HazeBackdropRenderer?,
 ) {
   private val backendState = HazeBackdropBackendState()
@@ -56,15 +66,15 @@ internal class HazeBackdropController(
     // switches to it; any other node keeps its selection for the next frame.
     if (
       backendState.selection == HazeBackdropBackendSelection.Undecided &&
-      (node.explicitInput as? HazeInput.Backdrop)?.fallback != null
+      (host.explicitInput as? HazeInput.Backdrop)?.fallback != null
     ) {
       activateFallback(failed = false)
     }
   }
 
   fun activateFallback(failed: Boolean) {
-    val input = node.explicitInput
-    val previousSources = node.resolvedSourcesInput()
+    val input = host.explicitInput
+    val previousSources = host.resolvedSourcesInput(usesFallback)
     if (failed) {
       backendState.fail()
     } else {
@@ -72,14 +82,14 @@ internal class HazeBackdropController(
     }
     HazeLogger.d(TAG) {
       "Backdrop selected ${backendState.selection}; " +
-        if (node.resolvedSourcesInput() == null) "drawing content unchanged" else "using source fallback"
+        if (host.resolvedSourcesInput(usesFallback) == null) "drawing content unchanged" else "using source fallback"
     }
     releaseRenderer()
-    node.coroutineScope.launch {
+    host.coroutineScope.launch {
       yield()
-      if (!node.isAttached || node.explicitInput !== input || !usesFallback) return@launch
+      if (!host.isAttached || host.explicitInput !== input || !usesFallback) return@launch
       // Source and capture demand are snapshot state and must be updated outside the draw pass.
-      node.refreshBackdropFallbackSources(previousSources)
+      host.refreshBackdropFallbackSources(previousSources)
     }
   }
 
@@ -117,8 +127,8 @@ internal class HazeBackdropController(
 
   fun reconcileSourceDemand() {
     if (captureDemandDeferred) return
-    val demandState = node.resolvedSourcesInput()?.state
-    if (!node.isAttached) return
+    val demandState = host.resolvedSourcesInput(usesFallback)?.state
+    if (!host.isAttached) return
     if (sourceDemandState !== demandState) {
       sourceDemandState?.removeSourceDemand(sourceDemandKey)
       demandState?.addSourceDemand(sourceDemandKey)
@@ -144,7 +154,7 @@ internal class HazeBackdropController(
   }
 
   private fun desiredCaptureDemandAreas(): List<HazeArea> =
-    if (node.resolvedSourcesInput() != null) node.areas else emptyList()
+    if (host.resolvedSourcesInput(usesFallback) != null) host.areas else emptyList()
 
   inline fun withDeferredCaptureDemand(block: () -> Unit) {
     if (captureDemandDeferred) {
@@ -158,12 +168,12 @@ internal class HazeBackdropController(
     } finally {
       captureDemandDeferred = false
     }
-    if (!node.isAttached) return
-    val demandState = node.resolvedSourcesInput()?.state
+    if (!host.isAttached) return
+    val demandState = host.resolvedSourcesInput(usesFallback)?.state
     if (sourceDemandState === demandState && captureDemandAreas === desiredCaptureDemandAreas()) return
-    node.coroutineScope.launch {
+    host.coroutineScope.launch {
       yield()
-      if (!node.isAttached) return@launch
+      if (!host.isAttached) return@launch
       // An input change can leave demand registered for the previous source.
       reconcileSourceDemand()
       syncCaptureDemand()
