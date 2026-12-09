@@ -20,6 +20,49 @@ import kotlin.test.Test
 class HazeProgressiveTest {
 
   @Test
+  fun linearGradient_rejectsInvalidStartAndEnd() {
+    for (offset in listOf(Offset.Unspecified, Offset(Float.NaN, 0f), Offset(0f, Float.NEGATIVE_INFINITY))) {
+      val start = assertFailure { HazeProgressive.LinearGradient(start = offset) }
+      start.isInstanceOf<IllegalArgumentException>()
+      start.hasMessage("start must contain only finite or positive-infinite coordinates")
+      val end = assertFailure { HazeProgressive.LinearGradient(end = offset) }
+      end.isInstanceOf<IllegalArgumentException>()
+      end.hasMessage("end must contain only finite or positive-infinite coordinates")
+    }
+  }
+
+  @Test
+  fun radialGradient_rejectsInvalidCenterAndRadius() {
+    for (offset in listOf(Offset(Float.NaN, 0f), Offset(0f, Float.NEGATIVE_INFINITY))) {
+      val failure = assertFailure { HazeProgressive.RadialGradient(center = offset) }
+      failure.isInstanceOf<IllegalArgumentException>()
+      failure.hasMessage("center must be unspecified or contain only finite or positive-infinite coordinates")
+    }
+    for (radius in listOf(Float.NaN, Float.NEGATIVE_INFINITY, -1f, -0f, 0f)) {
+      val failure = assertFailure { HazeProgressive.RadialGradient(radius = radius) }
+      failure.isInstanceOf<IllegalArgumentException>()
+      failure.hasMessage("radius must be positive")
+    }
+  }
+
+  @Test
+  fun generatedGradients_preserveBoundsRelativeGeometry() {
+    val right = Offset(Float.POSITIVE_INFINITY, 0f)
+    val bottom = Offset(0f, Float.POSITIVE_INFINITY)
+    val linear = HazeProgressive.LinearGradient(start = right, end = bottom)
+
+    assertThat(linear.start).isEqualTo(right)
+    assertThat(linear.end).isEqualTo(bottom)
+    assertThat(HazeProgressive.LinearGradient().end).isEqualTo(Offset.Infinite)
+    assertThat(HazeProgressive.horizontalGradient().end).isEqualTo(right)
+    assertThat(HazeProgressive.verticalGradient().end).isEqualTo(bottom)
+    assertThat(HazeProgressive.RadialGradient().center).isEqualTo(Offset.Unspecified)
+    assertThat(HazeProgressive.RadialGradient().radius).isEqualTo(Float.POSITIVE_INFINITY)
+    assertThat(HazeProgressive.RadialGradient(center = bottom).center).isEqualTo(bottom)
+    assertThat(HazeProgressive.RadialGradient(center = right).center).isEqualTo(right)
+  }
+
+  @Test
   fun radialGradient_hasValueBasedEqualityHashCodeAndToString() {
     val gradient = HazeProgressive.RadialGradient(
       center = Offset(12f, 24f),

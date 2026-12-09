@@ -72,7 +72,7 @@ class GlassContainerNearZeroPressTest : ContextTest() {
     assertThat(rect.bottom).isCloseTo(180f, 0.01f)
   }
 
-  /** A negative spring sample floors to `Float.MIN_VALUE`; `isValidGlassMember` then drops the member for that frame. */
+  /** When the spring undershoots zero, the floored member is too small to join the merged field. */
   @Test
   fun springUndershootPress_mergedMemberLeavesFieldWhileFloored_runtime() = runComposeUiTest {
     val spring = spring<Float>(dampingRatio = 0.5f, stiffness = 200f)
@@ -80,18 +80,18 @@ class GlassContainerNearZeroPressTest : ContextTest() {
     val node = checkNotNull(fixture.first.memberBindingForTest).node
     mainClock.autoAdvance = false
     runBlocking { fixture.firstSource.emit(PressInteraction.Press(Offset(10f, 10f))) }
-    var floored = false
+    var flooredFrames = 0
     repeat(120) {
       mainClock.advanceTimeByFrame()
       fixture.capture()
       fixture.owner().renderer.runtimeSurfaces.singleOrNull()?.mergedField?.let { fixture.assertFieldPositive() }
       val size = checkNotNull(fixture.first.attachedContextForTest).modifierSize
-      if (fixture.first.currentMaterialTransform(size).scaleX == Float.MIN_VALUE) {
-        floored = true
+      if (fixture.first.currentMaterialTransform(size).scaleX == MIN_GLASS_RENDER_VALUE) {
+        flooredFrames++
         assertThat(fixture.owner().model.surfaces.none { surface -> surface.members.any { it.identity === node } }).isTrue()
       }
     }
-    assertThat(floored).isTrue()
+    assertThat(flooredFrames, "frames at the Glass render floor").isGreaterThan(0)
     mainClock.autoAdvance = true
     waitForIdle()
     assertThat(fixture.owner().model.surfaces.single().members).hasSize(2)

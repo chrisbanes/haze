@@ -7,6 +7,7 @@
 package dev.chrisbanes.haze.blur
 
 import android.content.Context
+import android.os.Build
 import android.renderscript.Allocation
 import android.renderscript.BaseObj
 import android.renderscript.RSIllegalArgumentException
@@ -24,6 +25,7 @@ import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
+import assertk.assertAll
 import assertk.assertFailure
 import assertk.assertThat
 import assertk.assertions.containsExactly
@@ -44,6 +46,7 @@ import dev.chrisbanes.haze.HazeEffectFactory
 import dev.chrisbanes.haze.HazeEffectRenderer
 import dev.chrisbanes.haze.HazeEffectRuntimeDrawScope
 import dev.chrisbanes.haze.HazeInput
+import dev.chrisbanes.haze.HazeLogger
 import dev.chrisbanes.haze.TrimMemoryLevel
 import dev.chrisbanes.haze.hazeEffect
 import dev.chrisbanes.haze.test.ContextTest
@@ -56,6 +59,8 @@ import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowBuild
+import org.robolectric.shadows.ShadowLog
 
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35])
@@ -402,6 +407,55 @@ private object UnusedGraphicsContext : GraphicsContext {
  * delegate's write is replaced and a full draw runs the update that calls it.
  */
 class RenderScriptSurfaceFailureAndroidHostTest : ScreenshotTest() {
+  @Test
+  @Config(sdk = [35])
+  fun createOrNull_logsInitializationFailureAndAllowsRetry() = runScreenshotTest {
+    val fingerprint = Build.FINGERPRINT
+    val logging = HazeLogger.enabled
+    val create = SharedRenderScript.create
+    var attempts = 0
+    val successes = mutableListOf<Boolean>()
+    try {
+      ShadowBuild.setFingerprint("device")
+      HazeLogger.enabled = true
+      SharedRenderScript.create = { context ->
+        if (++attempts == 1) throw RSRuntimeException("Injected RenderScript initialization failure")
+        create(context)
+      }
+      val factory = HazeEffectFactory {
+        object : HazeEffectRenderer<Unit> {
+          override fun HazeEffectDrawScope.draw(style: Unit) {
+            if (successes.isEmpty()) {
+              val runtime = this as HazeEffectRuntimeDrawScope
+              repeat(2) {
+                val delegate = RenderScriptBlurVisualEffectDelegate.createOrNull(BlurVisualEffect(), runtime)
+                successes += delegate != null
+                delegate?.detach()
+              }
+            }
+            drawInput()
+          }
+        }
+      }
+
+      setContent {
+        Box(Modifier.size(100.dp).hazeEffect(factory, HazeInput.Content, Unit))
+      }
+      frame()
+
+      val log = ShadowLog.getLogsForTag(RenderScriptBlurVisualEffectDelegate.TAG)
+      assertAll {
+        assertThat(successes).containsExactly(false, true)
+        assertThat(attempts).isEqualTo(2)
+        assertThat(log.any { "Injected RenderScript initialization failure" in it.msg }).isTrue()
+      }
+    } finally {
+      SharedRenderScript.create = create
+      HazeLogger.enabled = logging
+      ShadowBuild.setFingerprint(fingerprint)
+    }
+  }
+
   @Test
   @Config(sdk = [35])
   fun updateSurface_surfaceDrawThrows_doesNotReportOutputUpdated() = runScreenshotTest {

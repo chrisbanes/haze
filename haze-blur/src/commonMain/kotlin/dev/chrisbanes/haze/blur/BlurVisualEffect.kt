@@ -53,6 +53,7 @@ internal class BlurVisualEffect(
   // Android can draw a software frame between hardware frames without releasing the primary delegate.
   internal var usesSoftwareDrawDelegate: Boolean = false
   internal var hasSelectedHardwareCanvas: Boolean = false
+  internal var renderScriptInitializationFailed: Boolean = false
   private var needsLayerBoundsInvalidation: Boolean = false
   internal val renderEffectCache =
     LruCache<RenderEffectCacheKey, PlatformRenderEffect>(maxSize = 50)
@@ -109,6 +110,7 @@ internal class BlurVisualEffect(
       primaryDelegate.detach()
       clearSoftwareDrawDelegate()
       hasSelectedHardwareCanvas = false
+      renderScriptInitializationFailed = false
       isAttached = false
       needsDelegateSelection = true
       clearRenderEffectCache()

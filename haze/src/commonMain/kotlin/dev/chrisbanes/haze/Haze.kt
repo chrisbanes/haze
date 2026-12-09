@@ -283,6 +283,8 @@ internal fun HazeArea.notifyPreDrawListeners(
  * When running on Android 12 devices (and newer), usage of this API renders the corresponding composable
  * into a separate graphics layer. On older Android platforms, a translucent scrim will be drawn
  * instead.
+ *
+ * @throws IllegalArgumentException if [zIndex] is not finite.
  */
 @Stable
 public fun Modifier.hazeSource(
@@ -306,6 +308,7 @@ public fun Modifier.hazeSource(
  * while sharing is active. Each edge must be finite and non-negative. The edges are absolute and do
  * not flip in a right-to-left layout, so `LayerOutsets(right = ...)` expands the right edge
  * whatever the layout direction. Pass values adjusted for the layout direction.
+ * @throws IllegalArgumentException if [zIndex] is not finite or an outset edge is invalid.
  */
 @ExperimentalHazeApi
 @Stable
@@ -334,6 +337,10 @@ internal data class HazeSourceElement(
   val inputSharing: HazeInputSharing = HazeInputSharing.Never,
   val inputSharingOutsets: LayerOutsets = LayerOutsets.Zero,
 ) : ModifierNodeElement<HazeSourceNode>() {
+
+  init {
+    require(zIndex.isFinite()) { "zIndex must be finite" }
+  }
 
   override fun create(): HazeSourceNode = HazeSourceNode(
     state = state,

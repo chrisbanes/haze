@@ -15,6 +15,9 @@ import dev.chrisbanes.haze.RuntimeShaderUniformProvider
 
 internal const val MAX_GLASS_MERGED_MEMBERS = 4
 
+// Keeps collapsed geometry and its reciprocal representable in shader float arithmetic.
+internal const val MIN_GLASS_RENDER_VALUE = 1e-12f
+
 /**
  * One rounded-rectangle member of a [GlassMergedField], in material-local pixels, with its own
  * interaction lighting and optical response.
@@ -456,17 +459,23 @@ internal fun RuntimeShaderUniformProvider.setMergedFieldUniforms(
 
 private fun Rect.scaledBy(scale: Float) = Rect(left * scale, top * scale, right * scale, bottom * scale)
 
-// Rebasing or scaling a near-zero pressed rect can round its size to zero; keep the smallest positive size.
+// Rebasing or scaling a nearly collapsed pressed rect can round its size to zero.
 internal fun Rect.withPositiveSize(): Rect =
-  if (width > 0f && height > 0f) {
+  if (width >= MIN_GLASS_RENDER_VALUE && height >= MIN_GLASS_RENDER_VALUE) {
     this
   } else {
-    Rect(left, top, if (width > 0f) right else left.nextUpCommon(), if (height > 0f) bottom else top.nextUpCommon())
+    Rect(
+      left,
+      top,
+      if (width >= MIN_GLASS_RENDER_VALUE) right else left.endOfPositiveRenderSize(),
+      if (height >= MIN_GLASS_RENDER_VALUE) bottom else top.endOfPositiveRenderSize(),
+    )
   }
 
-// shortcut: common Kotlin has no Float.nextUp; assumes a finite, non-NaN value as field rects are.
-private fun Float.nextUpCommon(): Float = when {
-  this == 0f -> Float.MIN_VALUE
-  this > 0f -> Float.fromBits(toRawBits() + 1)
-  else -> Float.fromBits(toRawBits() - 1)
+// shortcut: assumes finite field coordinates, validate first if callers can supply other values.
+private fun Float.endOfPositiveRenderSize(): Float {
+  val minimumEnd = this + MIN_GLASS_RENDER_VALUE
+  if (minimumEnd > this) return minimumEnd
+  // At large offsets the floor rounds away, so advance to the next representable coordinate.
+  return Float.fromBits(toRawBits() + if (this > 0f) 1 else -1)
 }

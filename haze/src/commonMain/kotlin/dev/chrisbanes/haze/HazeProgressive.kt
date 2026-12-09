@@ -35,6 +35,7 @@ public sealed interface HazeProgressive {
    * @param end - Ending position of the gradient. Defaults to
    * [androidx.compose.ui.geometry.Offset.Infinite] which represents the bottom-right of the drawing area.
    * @param endIntensity - The intensity of the haze effect at the end, in the range `0f`..`1f`
+   * @throws IllegalArgumentException if [start] or [end] contains NaN or negative infinity.
    */
   public data class LinearGradient(
     public val easing: Easing = EaseIn,
@@ -44,6 +45,8 @@ public sealed interface HazeProgressive {
     public val endIntensity: Float = 1f,
   ) : HazeProgressive {
     init {
+      require(start.hasValidGradientCoordinates()) { "start must contain only finite or positive-infinite coordinates" }
+      require(end.hasValidGradientCoordinates()) { "end must contain only finite or positive-infinite coordinates" }
       requireIntensity("startIntensity", startIntensity)
       requireIntensity("endIntensity", endIntensity)
     }
@@ -65,9 +68,11 @@ public sealed interface HazeProgressive {
    * the radial gradient. [Float.POSITIVE_INFINITY] can be used for either [Offset.x] or
    * [Offset.y] to indicate the far right or far bottom of the drawing area respectively.
    * @param centerIntensity - The intensity of the haze effect at the [center], in the range `0f`..`1f`.
-   * @param radius Radius for the radial gradient. Defaults to positive infinity to indicate
+   * @param radius Positive radius for the radial gradient. Defaults to positive infinity to indicate
    * the largest radius that can fit within the bounds of the drawing area.
    * @param radiusIntensity - The intensity of the haze effect at the [radius], in the range `0f`..`1f`
+   * @throws IllegalArgumentException if a specified [center] contains NaN or negative infinity,
+   * or if [radius] is zero, negative, or NaN.
    */
   public class RadialGradient(
     public val easing: Easing = EaseIn,
@@ -77,6 +82,10 @@ public sealed interface HazeProgressive {
     public val radiusIntensity: Float = 0f,
   ) : HazeProgressive {
     init {
+      require(center == Offset.Unspecified || center.hasValidGradientCoordinates()) {
+        "center must be unspecified or contain only finite or positive-infinite coordinates"
+      }
+      require(radius > 0f) { "radius must be positive" }
       requireIntensity("centerIntensity", centerIntensity)
       requireIntensity("radiusIntensity", radiusIntensity)
     }
@@ -220,6 +229,9 @@ private fun HazeProgressive.RadialGradient.asBrush(numStops: Int = 20): Brush {
     radius = radius,
   )
 }
+
+private fun Offset.hasValidGradientCoordinates(): Boolean =
+  this != Offset.Unspecified && x > Float.NEGATIVE_INFINITY && y > Float.NEGATIVE_INFINITY
 
 private fun requireIntensity(property: String, value: Float) {
   require(value.isFinite() && value in 0f..1f) {

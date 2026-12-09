@@ -75,6 +75,17 @@ class GlassMergedFieldTest {
   }
 
   @Test
+  fun withPositiveSize_keepsCollapsedAndSubnormalDimensionsRenderable() {
+    for (rect in listOf(Rect.Zero, Rect(0f, -Float.MIN_VALUE, Float.MIN_VALUE, 0f))) {
+      val repaired = rect.withPositiveSize()
+
+      assertThat(repaired.topLeft).isEqualTo(rect.topLeft)
+      assertThat((1f / repaired.width).isFinite()).isTrue()
+      assertThat((1f / repaired.height).isFinite()).isTrue()
+    }
+  }
+
+  @Test
   fun scaled_keepsOneUlpMemberPositive() {
     val member = mergedMember(700f, 10f, 80f, 10f).copy(rect = Rect(739.63f, 10f, Float.fromBits(739.63f.toRawBits() + 1), 20f))
     val scaled = mergedField(member, mergeDistancePx = 0f).scaled(0.4f).members.single()

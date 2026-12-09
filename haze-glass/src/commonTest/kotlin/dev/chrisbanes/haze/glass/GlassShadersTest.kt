@@ -20,6 +20,18 @@ import kotlin.test.Test
 class GlassShadersTest {
 
   @Test
+  fun mergedShaders_guardPressTransformDenominators() {
+    val fused = GlassShaders.buildFused(merged = true)
+    val optical = GlassShaders.buildOptical(merged = true)
+
+    for (shader in listOf(fused, optical)) {
+      assertThat(shader).contains("max(memberLayoutRects[i].zw, vec2(1e-12))")
+      assertThat(shader).contains("max(rect.zw / size, vec2(1e-12))")
+    }
+    assertThat(fused).contains("layoutRect.zw / max(rect.zw, vec2(1e-12))")
+  }
+
+  @Test
   fun fresnel_clampsDotBeforePow() {
     // A normal's z component can exceed 1 by float error, which would make pow's base negative.
     for (source in listOf(GlassShaders.buildFused(), GlassShaders.buildOptical())) {

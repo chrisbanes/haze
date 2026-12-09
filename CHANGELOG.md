@@ -18,6 +18,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - On Android, merged `hazeGlassContainer` surfaces keep their rim in a screen-resolution layer once
   it stops changing, instead of drawing it again every frame, which lowers their GPU cost. Each
   merged cluster holds one more layer the size of its on-screen bounds.
+- `hazeSource` throws `IllegalArgumentException` for a non-finite `zIndex`. `HazeProgressive`
+  gradients throw for NaN or negative-infinite coordinates and for zero, negative, or NaN radial
+  radii. `Offset.Unspecified` is still valid for the radial center, and positive infinity still
+  selects drawing-area bounds ([#2021](https://github.com/chrisbanes/haze/issues/2021)).
 
 ### Fixed
 
@@ -29,6 +33,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Glass switches to its configured source fallback if native backdrop shader creation fails
   after a successful draw and releases its foreground layers when backdrop preparation aborts
   ([#2019](https://github.com/chrisbanes/haze/issues/2019)).
+- Glass keeps near-collapsed surfaces renderable by guarding size and scale divisions against zero
+  ([#2021](https://github.com/chrisbanes/haze/issues/2021)).
+- Android falls back to a scrim after a RenderScript blur initialization failure and waits until
+  the effect reattaches to retry. Enable `HazeLogger` to see the failure
+  ([#2021](https://github.com/chrisbanes/haze/issues/2021)).
+- Typed `hazeEffect` modifiers include the effect factory in their hash code
+  ([#2021](https://github.com/chrisbanes/haze/issues/2021)).
 
 ## 2.2.0 <small>2026-12-02</small> { id="2.2.0" }
 
