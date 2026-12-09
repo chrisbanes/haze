@@ -31,6 +31,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.dp
 import assertk.assertThat
 import assertk.assertions.isGreaterThan
@@ -93,19 +94,30 @@ class GlassScreenshotTest : ScreenshotTest() {
       tint(DefaultTint)
       optics(GlassOptics(refractionStrength = 0.45f))
     }
-    val styles = List(3) { style }
+    var middleStyle by mutableStateOf(style)
 
     setContent {
       ScreenshotTheme {
         CreditCardGlassSample(
-          style = styles.first(),
-          styles = styles,
+          style = style,
+          styles = listOf(style, middleStyle, style),
           numberCards = 3,
         )
       }
     }
     // Stacked runtime shaders amplify Skia's platform-specific pixel variance.
     captureRoot(unmatchedPixelThreshold = 0.016f)
+    val stacked = captureRootPixels().snapshot()
+
+    middleStyle = style.then { alpha(0f) }
+    waitForIdle()
+    val middleRemoved = captureRootPixels().snapshot()
+
+    // The middle card overlaps the back card in this strip immediately above the front card.
+    val frontTop = ((stacked.height - stacked.width * 0.7f * 9 / 16) / 2).toInt()
+    val overlap = IntRect(stacked.width / 3, frontTop - 32, stacked.width * 2 / 3, frontTop - 8)
+    assertThat(stacked.crop(overlap).meanAbsoluteDifference(middleRemoved.crop(overlap)), "Middle card overlap")
+      .isGreaterThan(1f / 255f)
   }
 
   @Test
@@ -170,7 +182,7 @@ class GlassScreenshotTest : ScreenshotTest() {
 
     style = style.then { edgeSoftness(18.dp) }
     waitForIdle()
-    captureRoot("soft", unmatchedPixelThreshold = 0.01f)
+    captureRoot("soft")
   }
 
   @Test

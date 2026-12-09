@@ -22,13 +22,39 @@ import assertk.assertThat
 import assertk.assertions.isGreaterThan
 import assertk.assertions.isLessThan
 import dev.chrisbanes.haze.createRuntimeShaderRenderEffect
+import dev.chrisbanes.haze.test.ContextTest
 import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.test.Test
 import org.jetbrains.skia.RuntimeEffect
 
 /** Exercises the actual optical, coverage, and sharp-detail stages used by glass containers. */
-class GlassContainerOpticalPipelineTest {
+class GlassContainerOpticalPipelineTest : ContextTest() {
+  @Test
+  fun fusedGlass_matchesSplitOpticalAndDetailStages() {
+    for (gap in listOf(40.1f, 10f)) {
+      val fused = render(fused = true, gap = gap).toPixelMap()
+      val split = render(fused = false, gap = gap).toPixelMap()
+      val left = materialOrigin.x.toInt()
+      val top = materialOrigin.y.toInt()
+      val width = if (gap < 40f) 250 else 120
+      val height = 40
+      var difference = 0f
+      for (y in top until top + height) {
+        for (x in left until left + width) {
+          val first = fused[x, y]
+          val second = split[x, y]
+          difference += abs(first.red * first.alpha - second.red * second.alpha) +
+            abs(first.green * first.alpha - second.green * second.alpha) +
+            abs(first.blue * first.alpha - second.blue * second.alpha) +
+            abs(first.alpha - second.alpha)
+        }
+      }
+      assertThat(difference / (width * height * 4), "Premultiplied RGBA MAD at gap=$gap")
+        .isLessThan(3f / 255f)
+    }
+  }
+
   @Test
   fun approachingMember_preservesRenderedOutputAcrossFusedAndMultipassPipelines() {
     val original = renderBackdrop().toPixelMap()

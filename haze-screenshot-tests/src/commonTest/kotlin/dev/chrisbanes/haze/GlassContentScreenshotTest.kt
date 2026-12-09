@@ -9,6 +9,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.dp
 import assertk.assertThat
 import assertk.assertions.isGreaterThan
@@ -40,10 +41,14 @@ class GlassContentScreenshotTest : ScreenshotTest() {
     style = GlassStyle.clear
     waitForIdle()
     val clear = captureRootPixels().snapshot()
-    // Linux and macOS Skia differ slightly in refracted text and rim colors (2.55% unmatched).
+    // Linux and macOS Skia have differed by 2.55% in refracted text and rim pixels.
     captureRoot("clear", unmatchedPixelThreshold = 0.03f)
 
-    assertThat(regular.changedPixelRatio(clear)).isGreaterThan(0.01f)
+    val text = IntRect(clear.width / 4, clear.height * 12 / 100, clear.width * 3 / 4, clear.height * 32 / 100)
+    assertThat(clear.crop(text).meanAbsoluteDifference(regular.crop(text)), "Clear and Regular text region")
+      .isGreaterThan(0.1f)
+    assertThat(clear.highFrequencyEnergy(text), "Text detail visible through Clear")
+      .isGreaterThan(0.0005f)
   }
 
   @Test
@@ -258,7 +263,7 @@ class GlassContentScreenshotTest : ScreenshotTest() {
       }
     }
 
-    captureRoot("simple", unmatchedPixelThreshold = 0.01f)
+    captureRoot("simple")
 
     visualEffect.chromaticAberrationMode = ChromaticAberrationMode.Full
     waitForIdle()

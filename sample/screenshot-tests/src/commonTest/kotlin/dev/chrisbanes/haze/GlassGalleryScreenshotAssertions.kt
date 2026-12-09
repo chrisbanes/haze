@@ -83,28 +83,26 @@ internal fun ScreenshotUiTest.captureGlassPlaygroundBeats() {
     }
   }
 
-  // Layered runtime shaders amplify Skia's platform-specific pixel variance.
-  val unmatchedPixelThreshold = 0.013f
   waitForIdle()
-  captureRoot("opening", unmatchedPixelThreshold)
+  captureRoot("opening")
   progress = 0.2f
   waitForIdle()
-  captureRoot("typography", unmatchedPixelThreshold)
+  captureRoot("typography")
   progress = 0.5f
   waitForIdle()
-  captureRoot("depth", unmatchedPixelThreshold)
+  captureRoot("depth")
   progress = 0.8f
   waitForIdle()
-  captureRoot("clear", unmatchedPixelThreshold)
+  captureRoot("clear")
   val press = PressInteraction.Press(Offset(90f, 56f))
   check(clearInteractionSource.tryEmit(press))
   waitForIdle()
-  captureRoot("pressed", unmatchedPixelThreshold)
+  captureRoot("pressed")
   check(clearInteractionSource.tryEmit(PressInteraction.Release(press)))
   waitForIdle()
   displacedLens = Offset(120f, 72f)
   waitForIdle()
-  captureRoot("dragged", unmatchedPixelThreshold)
+  captureRoot("dragged")
 }
 
 internal fun ScreenshotUiTest.captureGlassPlaygroundStyles() {

@@ -39,8 +39,7 @@ apple_unaffected() {
       # Leaf apps and Android/JVM-only modules that no Apple target depends on.
       sample/android/* | sample/desktop/* | sample/web/* | internal/benchmark/*) ;;
       haze-screenshot-tests/src/* | sample/screenshot-tests/src/*) ;;
-      # Roborazzi goldens. haze-glass also runs Roborazzi on Apple targets, so only its Android
-      # and desktop goldens are exempt; the screenshot-test modules build only Android and JVM.
+      # Android and Desktop Roborazzi goldens. Screenshot-test modules build only Android and JVM.
       haze-glass/screenshots/android/* | haze-glass/screenshots/desktop/*) ;;
       haze-screenshot-tests/screenshots/* | sample/screenshot-tests/screenshots/*) ;;
       *) exit 1 ;;

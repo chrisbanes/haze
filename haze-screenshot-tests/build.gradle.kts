@@ -225,6 +225,18 @@ val verifyScreenshotMatrixNativeBackdropProof = tasks.register<Exec>("verifyScre
     layout.buildDirectory.file("test-results/testAndroidHostTest/TEST-dev.chrisbanes.haze.BackdropAndroidRegressionTest.xml").get().asFile,
   )
 }
+val verifyGlassFallbackAndroid = tasks.register<Exec>("verifyGlassFallbackAndroid") {
+  group = "verification"
+  dependsOn(matrixPreflight, "testAndroidHostTest")
+  commandLine(
+    "python3",
+    rootProject.file("scripts/verify_screenshot_matrix.py"),
+    "glass-fallback-android",
+    layout.buildDirectory.file(
+      "test-results/testAndroidHostTest/TEST-dev.chrisbanes.haze.glass.GlassFallbackScreenshotTest.xml",
+    ).get().asFile,
+  )
+}
 val verifyScreenshotMatrixAndroid = tasks.register("verifyScreenshotMatrixAndroid") {
   group = "verification"
   description = "Verifies fallback and native Backdrop Robolectric screenshot coverage."
@@ -233,6 +245,7 @@ val verifyScreenshotMatrixAndroid = tasks.register("verifyScreenshotMatrixAndroi
     verifyScreenshotMatrixAndroidNative,
     verifyScreenshotMatrixNativeBackdropProof,
     verifyColorFilterAlignmentAndroid,
+    verifyGlassFallbackAndroid,
   )
 }
 tasks.register("verifyScreenshotMatrixPr") {
