@@ -34,16 +34,14 @@ internal fun ScreenshotUiTest.captureGlassContainer() {
     }
   }
 
-  // Layered runtime shaders amplify Skia's platform-specific pixel variance.
-  val unmatchedPixelThreshold = 0.013f
   waitForIdle()
-  captureRoot("merged", unmatchedPixelThreshold)
+  captureRoot("merged")
 
   // Move the second circle far outside the merge distance, so the circles draw as separate
   // surfaces.
   dragOffsets = listOf(Offset.Zero, Offset(400f, 0f))
   waitForIdle()
-  captureRoot("separated", unmatchedPixelThreshold)
+  captureRoot("separated")
 
   // The extra pill grows out of the base pill once the container has drawn its first frame.
   // Robolectric draws only when capturing, so draw once to start the grow and let it finish.
@@ -51,5 +49,5 @@ internal fun ScreenshotUiTest.captureGlassContainer() {
   waitForIdle()
   captureRootPixels()
   waitForIdle()
-  captureRoot("memberShown", unmatchedPixelThreshold)
+  captureRoot("memberShown")
 }

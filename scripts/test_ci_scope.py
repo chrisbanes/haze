@@ -46,7 +46,7 @@ class CiScopeTest(unittest.TestCase):
             "haze/src/jvmTest/kotlin/HazeTest.kt": "new",
             "sample/android/src/main/baseline-prof.txt": "new",
             "internal/benchmark/src/main/kotlin/Benchmark.kt": "new",
-            "haze-glass/screenshots/android/glass.png": "new",
+            "haze-screenshot-tests/screenshots/android/glass.webp": "new",
             "docs/guide.md": "new",
         })
         self.assertEqual(self.scope(), {"run_build": "true", "run_apple": "false"})
@@ -59,9 +59,9 @@ class CiScopeTest(unittest.TestCase):
         self.commit({"haze/src/skikoMain/kotlin/Haze.skiko.kt": "new"})
         self.assertEqual(self.scope()["run_apple"], "true")
 
-    def test_glass_apple_golden_runs_apple(self):
-        self.commit({"haze-glass/screenshots/ios/glass.png": "new"})
-        self.assertEqual(self.scope()["run_apple"], "true")
+    def test_library_desktop_golden_skips_apple(self):
+        self.commit({"haze-screenshot-tests/screenshots/desktop/glass.webp": "new"})
+        self.assertEqual(self.scope(), {"run_build": "true", "run_apple": "false"})
 
     def test_mixed_change_runs_apple(self):
         self.commit({

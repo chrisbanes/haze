@@ -294,7 +294,7 @@ class GlassBuiltInStyleScreenshotTest : ScreenshotTest() {
       assertThat(clearRetention.values.max() - clearRetention.values.min(), "Clear size variation")
         .isLessThan(0.1f)
     }
-    captureRoot("clear", unmatchedPixelThreshold = 0.01f)
+    captureRoot("clear")
     style = GlassStyle.regular
     waitForIdle()
     captureRoot("regular")

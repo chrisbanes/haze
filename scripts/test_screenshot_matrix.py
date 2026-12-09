@@ -49,3 +49,10 @@ class ScreenshotMatrixReportTest(unittest.TestCase):
         for sdk in ["[28]", "[32]", ""]:
             self.assertIn(f"capture{sdk}[{selector}]", android)
         self.assertFalse(any("cupertino" in case for case in expected_cases("android-native")))
+
+    def test_declares_glass_fallback_cases_for_both_sdks(self):
+        self.assertEqual(expected_cases("glass-fallback-android"), {
+            "singleLight[30]", "singleDark[30]", "singleLight", "singleDark",
+            "progressiveLight[30]", "progressiveDark[30]", "progressiveLight", "progressiveDark",
+            "mergedLight[30]", "mergedDark[30]", "mergedLight", "mergedDark",
+        })

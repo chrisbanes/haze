@@ -22,6 +22,8 @@ COLOR_FILTER_ALIGNMENT = {
     "identityFilter_preservesExpandedSourcesAtAllScales",
 }
 
+GLASS_FALLBACK_SCENES = ("single", "progressive", "merged")
+
 
 def verify_report(path: Path, expected: set[str]) -> None:
     cases = ET.parse(path).getroot().findall("testcase")
@@ -41,6 +43,12 @@ def expected_cases(platform: str) -> set[str]:
         return COLOR_FILTER_ALIGNMENT
     if platform == "native-backdrop-proof":
         return NATIVE_BACKDROP_PROOF
+    if platform == "glass-fallback-android":
+        # SDK 32 is last in GlassFallbackScreenshotTest's @Config and has no suffix.
+        return {
+            f"{scene}{appearance}{sdk}"
+            for scene, appearance, sdk in itertools.product(GLASS_FALLBACK_SCENES, ("Light", "Dark"), ("[30]", ""))
+        }
 
     inputs = ["backdrop-native"] if platform == "android-native" else ["sources", "backdrop-fallback"]
     selectors = ["-".join(parts) for parts in itertools.product(SCENES, inputs, MODES)]
@@ -56,7 +64,15 @@ def expected_cases(platform: str) -> set[str]:
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("platform", choices=["desktop", "android", "android-native", "native-backdrop-proof", "color-filter-alignment-desktop", "color-filter-alignment-android"])
+    parser.add_argument("platform", choices=[
+        "desktop",
+        "android",
+        "android-native",
+        "native-backdrop-proof",
+        "color-filter-alignment-desktop",
+        "color-filter-alignment-android",
+        "glass-fallback-android",
+    ])
     parser.add_argument("report", type=Path)
     args = parser.parse_args()
     # This is the acceptance set, deliberately independent of the runner's enumeration.

@@ -29,21 +29,19 @@ internal fun ScreenshotUiTest.captureGlassContainerShowcase(
     }
   }
 
-  // Layered runtime shaders amplify Skia's platform-specific pixel variance.
-  val unmatchedPixelThreshold = 0.013f
   waitForIdle()
-  captureRoot("rest", unmatchedPixelThreshold)
+  captureRoot("rest")
 
   state.seek(4f / 14)
   waitForIdle()
-  captureRoot("expanded", unmatchedPixelThreshold)
+  captureRoot("expanded")
 
   state.seek(0.5f)
   waitForIdle()
-  captureRoot("split", unmatchedPixelThreshold)
+  captureRoot("split")
 
   // The demo controls must stay clear of the palette.
   state.updateRecordingMode(false)
   waitForIdle()
-  captureRoot("controls", unmatchedPixelThreshold)
+  captureRoot("controls")
 }

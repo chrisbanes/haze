@@ -1,8 +1,6 @@
 // Copyright 2026, Christopher Banes and the Haze project contributors
 // SPDX-License-Identifier: Apache-2.0
 
-@file:OptIn(dev.chrisbanes.haze.ExperimentalHazeApi::class, dev.chrisbanes.haze.InternalHazeApi::class)
-
 package dev.chrisbanes.haze.glass
 
 import android.content.res.Configuration
@@ -22,14 +20,14 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import assertk.assertThat
-import assertk.assertions.isTrue
-import dev.chrisbanes.haze.HazeEffectFactory
+import assertk.assertions.isBetween
 import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.HazeProgressive
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.test.ScreenshotTest
 import dev.chrisbanes.haze.test.runScreenshotTest
+import kotlin.math.abs
 import org.junit.Test
 import org.robolectric.annotation.Config
 
@@ -49,7 +47,7 @@ class GlassFallbackScreenshotTest : ScreenshotTest() {
 
   private fun scene(dark: Boolean, kind: Int) = runScreenshotTest(size = Size(420f, 280f)) {
     val state = HazeState()
-    val effects = List(2) { GlassRuntimeEffect() }
+    val input = HazeInput.Sources(state)
     setContent {
       val density = LocalDensity.current
       fun Modifier.pxSize(w: Int, h: Int) = with(density) { size(w.toDp(), h.toDp()) }
@@ -76,25 +74,27 @@ class GlassFallbackScreenshotTest : ScreenshotTest() {
           }
           if (kind == 2) {
             Box(Modifier.pxSize(420, 280).hazeGlassContainer(20.dp)) {
-              Box(Modifier.offset { IntOffset(55, 70) }.pxSize(170, 140).hazeGlass(factory = HazeEffectFactory { effects[0] }, input = HazeInput.Sources(state), style = regular, performanceMode = null, expandLayerBounds = true, interactionSource = null))
-              Box(Modifier.offset { IntOffset(190, 70) }.pxSize(170, 140).hazeGlass(factory = HazeEffectFactory { effects[1] }, input = HazeInput.Sources(state), style = regular.then { fallbackColor(Color(0x6620c080)) }, performanceMode = null, expandLayerBounds = true, interactionSource = null))
+              Box(Modifier.offset { IntOffset(55, 70) }.pxSize(170, 140).hazeGlass(input, regular))
+              Box(
+                Modifier.offset { IntOffset(190, 70) }.pxSize(170, 140)
+                  .hazeGlass(input, regular.then { fallbackColor(Color(0x6620c080)) }),
+              )
             }
           } else {
-            Box(Modifier.offset { IntOffset(35, 70) }.pxSize(160, 140).hazeGlass(factory = HazeEffectFactory { effects[0] }, input = HazeInput.Sources(state), style = regular, performanceMode = null, expandLayerBounds = true, interactionSource = null))
-            Box(Modifier.offset { IntOffset(225, 70) }.pxSize(160, 140).hazeGlass(factory = HazeEffectFactory { effects[1] }, input = HazeInput.Sources(state), style = clear, performanceMode = null, expandLayerBounds = true, interactionSource = null))
+            Box(Modifier.offset { IntOffset(35, 70) }.pxSize(160, 140).hazeGlass(input, regular))
+            Box(Modifier.offset { IntOffset(225, 70) }.pxSize(160, 140).hazeGlass(input, clear))
           }
         }
       }
     }
     captureRoot()
     if (Build.VERSION.SDK_INT == 32) {
-      val delegate = if (kind == 2) {
-        val owner = checkNotNull(effects.first().memberBindingForTest?.node?.container)
-        owner.renderer.runtimeSurfaces.single().delegate
-      } else {
-        effects.first().delegate
-      }
-      assertThat((delegate as FallbackGlassDelegate).filteredInputDrawnForTest).isTrue()
+      // The orange and navy stripes should still be visible but softened under the regular Glass.
+      val pixels = captureRootPixels()
+      val uncoveredContrast = abs(pixels[90, 20].red - pixels[110, 20].red)
+      val glassContrast = abs(pixels[90, 200].red - pixels[110, 200].red)
+      assertThat(glassContrast / uncoveredContrast, "Stripe contrast through filtered Glass")
+        .isBetween(0.1f, 0.35f)
     }
   }
 }

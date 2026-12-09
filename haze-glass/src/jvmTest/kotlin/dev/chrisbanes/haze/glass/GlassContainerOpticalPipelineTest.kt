@@ -19,16 +19,91 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import assertk.assertThat
+import assertk.assertions.isEqualTo
 import assertk.assertions.isGreaterThan
 import assertk.assertions.isLessThan
 import dev.chrisbanes.haze.createRuntimeShaderRenderEffect
+import dev.chrisbanes.haze.test.ContextTest
 import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.test.Test
 import org.jetbrains.skia.RuntimeEffect
 
 /** Exercises the actual optical, coverage, and sharp-detail stages used by glass containers. */
-class GlassContainerOpticalPipelineTest {
+class GlassContainerOpticalPipelineTest : ContextTest() {
+  @Test
+  fun fusedGlass_matchesSplitOpticalAndDetailStages() {
+    for (gap in listOf(40.1f, 10f)) {
+      assertStageParity(renderParams(gap), "gap=$gap")
+    }
+  }
+
+  @Test
+  fun fusedGlass_matchesSplitAtContinuousCorners() {
+    val params = renderParams(gap = 40.1f) { shape(ContinuousRoundedCornerShape(14.dp)) }
+    assertThat(glassCornerShader(params.cornerRadii, params.coordinates.materialSize, null))
+      .isEqualTo(GlassCornerShader.Continuous)
+    assertStageParity(params, "continuous corners")
+  }
+
+  @Test
+  fun fusedGlass_matchesSplitWithChromaticAberration() {
+    val params = renderParams(gap = 10f) { chromaticAberrationStrength(0.8f) }
+    assertStageParity(params, "chromatic aberration")
+  }
+
+  @Test
+  fun fusedGlass_matchesSplitWithInteractiveOptics() {
+    val params = renderParams(gap = 40.1f) {
+      ambientResponse(0f)
+      edgeSoftness(0.dp)
+    }
+    val interaction = GlassInteractionUniforms(
+      position = materialOrigin + Offset(28f, 8f),
+      radiusPx = 28f,
+      lightingIntensity = 0f,
+      refractionMultiplier = 1.5f,
+      whitePointDelta = -0.65f,
+    )
+    assertStageParity(params, "interactive optics", interaction)
+  }
+
+  private fun assertStageParity(
+    params: GlassRenderParams,
+    label: String,
+    interaction: GlassInteractionUniforms? = null,
+  ) {
+    val merged = params.mergedField != null
+    val fused = renderStages(params, fused = true, merged, inputScale = 1f, interaction).toPixelMap()
+    val split = renderStages(params, fused = false, merged, inputScale = 1f, interaction).toPixelMap()
+    val left = params.coordinates.materialOrigin.x.toInt()
+    val top = params.coordinates.materialOrigin.y.toInt()
+    val width = params.coordinates.materialSize.width.toInt()
+    val height = params.coordinates.materialSize.height.toInt()
+    var difference = 0f
+    var edgeDifference = 0f
+    var edgePixels = 0
+    for (y in 0 until height) {
+      for (x in 0 until width) {
+        val first = fused[left + x, top + y]
+        val second = split[left + x, top + y]
+        val delta = abs(first.red * first.alpha - second.red * second.alpha) +
+          abs(first.green * first.alpha - second.green * second.alpha) +
+          abs(first.blue * first.alpha - second.blue * second.alpha) +
+          abs(first.alpha - second.alpha)
+        difference += delta
+        if (x < 6 || x >= width - 6 || y < 6 || y >= height - 6) {
+          edgeDifference += delta
+          edgePixels++
+        }
+      }
+    }
+    assertThat(difference / (width * height * 4), "Premultiplied RGBA MAD for $label")
+      .isLessThan(3f / 255f)
+    assertThat(edgeDifference / (edgePixels * 4), "Edge-band MAD for $label")
+      .isLessThan(3f / 255f)
+  }
+
   @Test
   fun approachingMember_preservesRenderedOutputAcrossFusedAndMultipassPipelines() {
     val original = renderBackdrop().toPixelMap()
@@ -182,7 +257,13 @@ class GlassContainerOpticalPipelineTest {
     with(Canvas(image)) { drawPattern(Rect(Offset.Zero, sampleSize)) }
   }
 
-  private fun render(fused: Boolean, gap: Float): ImageBitmap {
+  private fun render(fused: Boolean, gap: Float): ImageBitmap =
+    renderStages(renderParams(gap), fused, merged = gap < 40f, inputScale = 1f)
+
+  private fun renderParams(
+    gap: Float,
+    configure: GlassStyleScope.() -> Unit = {},
+  ): GlassRenderParams {
     val merged = gap < 40f
     val layoutSize = Size(120f, 40f)
     val materialSize = if (merged) Size(layoutSize.width * 2f + gap, layoutSize.height) else layoutSize
@@ -214,6 +295,7 @@ class GlassContainerOpticalPipelineTest {
         )
         ambientResponse(1f)
         tint(Color.Transparent)
+        configure()
       }
     }
     val params = buildGlassRenderParams(
@@ -223,24 +305,50 @@ class GlassContainerOpticalPipelineTest {
     checkNotNull(params.activeRefractionDetailEffectKey(params.refractionDetailIntensity)) {
       "The pipeline scenario must exercise the refraction detail stage"
     }
-    return renderStages(params, fused = fused, merged = merged, inputScale = 1f)
+    return params
   }
 
   /** Draws the production optical, coverage and sharp-detail stages over the pattern. */
-  private fun renderStages(params: GlassRenderParams, fused: Boolean, merged: Boolean, inputScale: Float): ImageBitmap {
+  private fun renderStages(
+    params: GlassRenderParams,
+    fused: Boolean,
+    merged: Boolean,
+    inputScale: Float,
+    interaction: GlassInteractionUniforms? = null,
+  ): ImageBitmap {
     val detail = params.activeRefractionDetailEffectKey(params.refractionDetailIntensity)
-    val mainShader = if (fused) {
-      GlassShaders.buildFused(sharpDetail = detail != null, merged = merged)
+    val cornerShader = glassCornerShader(params.cornerRadii, params.coordinates.materialSize, params.mergedField)
+    val interactive = interaction != null
+    val optical = params.opticalEffectKey()
+    val scratch = MergedFieldUniformScratch()
+    val filter = if (fused) {
+      createFusedGlassRenderEffect(
+        interactionOptics = interactive,
+        sharpDetail = detail != null,
+        merged = merged,
+        cornerShader = cornerShader,
+      ).updateUniforms {
+        setFusedUniforms(optical, detail, interaction, circularOptics = false, scratch = scratch)
+      }
     } else {
-      GlassShaders.buildOptical(merged = merged)
-    }
-    val filter = createRuntimeShaderRenderEffect(
-      RuntimeEffect.makeForShader(mainShader),
-      arrayOf("content"),
-      arrayOf(null),
-    ) {
-      setOpticalUniforms(params.opticalEffectKey())
-      if (fused && detail != null) setRefractionDetailUniforms(detail)
+      createRuntimeShaderRenderEffect(
+        RuntimeEffect.makeForShader(
+          GlassShaders.buildOptical(
+            interactive = interactive,
+            merged = merged,
+            continuous = cornerShader.isContinuous,
+            overlapping = cornerShader.isOverlapping,
+          ),
+        ),
+        arrayOf("content"),
+        arrayOf(null),
+      ) {
+        if (interaction != null) {
+          setInteractiveOpticalUniforms(optical, interaction, scratch)
+        } else {
+          setOpticalUniforms(optical, scratch)
+        }
+      }
     }
 
     val width = (SAMPLE_WIDTH * inputScale).toInt()
@@ -258,27 +366,31 @@ class GlassContainerOpticalPipelineTest {
         }
         drawLayer(Paint().apply { skiaPaint.imageFilter = filter })
         if (detail == null) return@also
-        if (!fused) {
-          val coverage = createRuntimeShaderRenderEffect(
-            RuntimeEffect.makeForShader(GlassShaders.buildRefractionDetail(coverageOnly = true, merged = merged)),
+        fun detailFilter(coverageOnly: Boolean) =
+          createRuntimeShaderRenderEffect(
+            RuntimeEffect.makeForShader(
+              GlassShaders.buildRefractionDetail(
+                interactive = interactive,
+                coverageOnly = coverageOnly,
+                merged = merged,
+                continuous = cornerShader.isContinuous,
+                overlapping = cornerShader.isOverlapping,
+              ),
+            ),
             arrayOf("content"),
             arrayOf(null),
-          ) { setRefractionDetailUniforms(detail) }
+          ) { setRefractionDetailStageUniforms(detail, interaction, scratch) }
+        if (!fused) {
           drawLayer(
             Paint().apply {
-              skiaPaint.imageFilter = coverage
+              skiaPaint.imageFilter = detailFilter(coverageOnly = true)
               blendMode = BlendMode.DstOut
             },
           )
         }
-        val sharp = createRuntimeShaderRenderEffect(
-          RuntimeEffect.makeForShader(GlassShaders.buildRefractionDetail(merged = merged)),
-          arrayOf("content"),
-          arrayOf(null),
-        ) { setRefractionDetailUniforms(detail) }
         drawLayer(
           Paint().apply {
-            skiaPaint.imageFilter = sharp
+            skiaPaint.imageFilter = detailFilter(coverageOnly = false)
             blendMode = BlendMode.Plus
           },
         )
