@@ -12,6 +12,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.Color
@@ -119,6 +120,40 @@ class HazeBackdropFallbackTest {
     val renderer = TestBackdropRenderer()
     captureBackdropClip(outsetPx = 0f, expandLayerBounds = false, nativeRenderer = renderer)
     assertThat(renderer.lastBounds).isEqualTo(androidx.compose.ui.geometry.Rect(0f, 0f, 100f, 100f))
+  }
+
+  @Test
+  fun backdropLayer_resizeUpdatesBoundsPassedToRenderer() = runComposeUiTest {
+    val height = mutableStateOf(50.dp)
+    val nativeRenderer = TestBackdropRenderer()
+    val effectRenderer = HealthyBackdropRenderer()
+    val previousFlag = HazeFeatureFlags.isPlatformBackdropEnabled
+    HazeFeatureFlags.isPlatformBackdropEnabled = true
+    try {
+      setContent {
+        Box(Modifier.size(100.dp)) {
+          Box(
+            Modifier.size(width = 100.dp, height = height.value)
+              .then(
+                FaultInjectedEffectElement(
+                  input = HazeInput.Backdrop(),
+                  lifecycle = LocalLifecycleOwner.current.lifecycle,
+                  createRenderer = { nativeRenderer },
+                  renderer = effectRenderer,
+                ),
+              ),
+          )
+        }
+      }
+      waitForIdle()
+      assertThat(nativeRenderer.lastBounds).isEqualTo(Rect(0f, 0f, 100f, 50f))
+
+      runOnIdle { height.value = 80.dp }
+      waitForIdle()
+      assertThat(nativeRenderer.lastBounds).isEqualTo(Rect(0f, 0f, 100f, 80f))
+    } finally {
+      HazeFeatureFlags.isPlatformBackdropEnabled = previousFlag
+    }
   }
 
   @Test
