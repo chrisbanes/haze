@@ -10,7 +10,6 @@ import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -45,6 +44,7 @@ import dev.chrisbanes.haze.sample.GlassContainerShowcaseSample
 import dev.chrisbanes.haze.sample.GlassContainerShowcaseSampleContent
 import dev.chrisbanes.haze.sample.GlassContainerShowcaseState
 import dev.chrisbanes.haze.sample.SamplesTheme
+import dev.chrisbanes.haze.test.NoMotion
 import kotlin.math.abs
 import kotlin.test.Test
 
@@ -261,10 +261,6 @@ class GlassContainerShowcaseInteractionTest {
     assertThat(abs(positions.last() - positions.first()), "Must exercise the collapse").isGreaterThan(80f)
     assertThat(movements.last(), "Final visible movement in pixels").isLessThanOrEqualTo(2f)
   }
-}
-
-private object NoMotion : MotionDurationScale {
-  override val scaleFactor = 0f
 }
 
 // Make the indication's full drawing bounds visible without pointer timing or ripple fades.

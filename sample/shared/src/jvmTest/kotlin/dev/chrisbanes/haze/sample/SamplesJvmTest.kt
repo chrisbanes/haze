@@ -13,7 +13,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toPixelMap
@@ -36,6 +35,7 @@ import assertk.assertions.contains
 import assertk.assertions.isEqualTo
 import assertk.assertions.isGreaterThan
 import assertk.assertions.isNotEqualTo
+import dev.chrisbanes.haze.test.NoMotion
 import kotlin.test.Test
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -148,8 +148,4 @@ class SamplesJvmTest {
       listOf(SampleEffect.Blur, SampleEffect.Glass),
     )
   }
-}
-
-private object NoMotion : MotionDurationScale {
-  override val scaleFactor = 0f
 }

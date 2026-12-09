@@ -17,7 +17,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -326,12 +325,8 @@ class FallbackGlassBlurAndroidHostTest : ScreenshotTest() {
     }
     val oldLayer = checkNotNull(delegate.filteredInputLayerForTest)
     assertThat(oldLayer.isReleased).isFalse()
-    val retainedInput = delegate.javaClass.getDeclaredField("filteredInput").run {
-      isAccessible = true
-      get(delegate) as FallbackGlassInput
-    }
     val records = delegate.filteredInputRecordCountForTest
-    assertThat(retainedInput.prepareForCapture(IntSize(3000, 3000), groupSize = null)).isFalse()
+    assertThat(delegate.prepareFilteredInputForCaptureForTest(IntSize(3000, 3000), groupSize = null)).isFalse()
     assertThat(oldLayer.isReleased).isTrue()
     assertThat(delegate.filteredInputLayerForTest).isNull()
     assertThat(delegate.filteredInputRecordCountForTest).isEqualTo(records)
@@ -349,12 +344,10 @@ class FallbackGlassBlurAndroidHostTest : ScreenshotTest() {
 
     progressive.value = HazeProgressive.verticalGradient(startIntensity = 0.5f, endIntensity = 0.5f)
     captureRootPixels()
-    val retainedLayers = listOf("source", "filtered").map { name ->
-      retainedInput.javaClass.getDeclaredField(name).run {
-        isAccessible = true
-        checkNotNull(get(retainedInput) as GraphicsLayer?)
-      }
-    }
+    val retainedLayers = listOf(
+      checkNotNull(delegate.filteredInputSourceLayerForTest),
+      checkNotNull(delegate.filteredInputLayerForTest),
+    )
     assertThat(retainedLayers).hasSize(2)
     retainedLayers.forEach { assertThat(it.isReleased).isFalse() }
 

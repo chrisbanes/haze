@@ -1212,7 +1212,10 @@ class RuntimeShaderGlassDelegateIntegrationTest : ContextTest() {
 
   @Test
   fun activeInteractionWithoutPatch_retainsBaseOutput() = runComposeUiTest {
-    val effect = runtimeInteractiveEffect()
+    val effect = runtimeInteractiveEffect().apply {
+      // A positive radius keeps the interaction active, but rounds to empty bounds at a whole pixel.
+      style = style.then { interactionLightRadiusFraction(1e-9f) }
+    }
     setContent { RuntimeGlassTestContent(effect, tag = "glass") }
     waitForIdle()
 
@@ -1220,17 +1223,22 @@ class RuntimeShaderGlassDelegateIntegrationTest : ContextTest() {
     mainClock.advanceTimeBy(500)
     waitForIdle()
 
-    val delegate = runtime(effect).delegate as RuntimeShaderGlassDelegate
-    RuntimeShaderGlassDelegate::class.java.getDeclaredField("preparedInteractionPatch").apply {
-      isAccessible = true
-      set(delegate, null)
-    }
-    delegate.layers.interactionOptical = null
-    delegate.layers.interactionRefractionDetail = null
-    delegate.layers.interactionLighting = null
+    runOnIdle {
+      val runtime = runtime(effect)
+      val delegate = runtime.delegate as RuntimeShaderGlassDelegate
+      val uniforms = checkNotNull(runtime.preparedRender).interactionUniforms
+      assertThat(uniforms.hasOptics).isTrue()
+      assertThat(uniforms.hasLighting).isTrue()
+      assertThat(delegate.preparedInteractionPatchForTest).isNull()
 
-    assertThat(runtime(effect).currentInteractionSignals.pressed).isTrue()
-    assertThat(delegate.canDrawRetainedOutput()).isTrue()
+      val graphics = checkNotNull(runtime.attachedContextForTest).requireGraphicsContext()
+      delegate.layers.releaseInteractionOptical(graphics)
+      delegate.layers.releaseInteractionRefractionDetail(graphics)
+      delegate.layers.releaseInteractionLighting(graphics)
+
+      assertThat(runtime.currentInteractionSignals.pressed).isTrue()
+      assertThat(delegate.canDrawRetainedOutput()).isTrue()
+    }
   }
 
   @Test

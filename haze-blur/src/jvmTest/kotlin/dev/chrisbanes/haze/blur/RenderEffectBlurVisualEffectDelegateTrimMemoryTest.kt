@@ -56,12 +56,14 @@ class RenderEffectBlurVisualEffectDelegateTrimMemoryTest {
     val delegate = RenderEffectBlurVisualEffectDelegate(
       HazeBlurFactory.createRenderer() as BlurVisualEffect,
     )
-    delegate.setPrivateField("retainedOutputAvailable", true)
+    val drawContext = RecordingDrawContext()
+    drawContext.render { with(delegate) { draw(drawContext) } }
+    assertThat(delegate.retainedOutputAvailableForTest).isTrue()
     val context = RecordingLifecycleScope()
 
     delegate.onTrimMemory(context, TrimMemoryLevel.BACKGROUND)
 
-    assertThat(delegate.getPrivateField<Boolean>("retainedOutputAvailable")).isTrue()
+    assertThat(delegate.retainedOutputAvailableForTest).isTrue()
     assertThat(context.invalidateDrawCalls).isEqualTo(0)
   }
 
@@ -70,14 +72,15 @@ class RenderEffectBlurVisualEffectDelegateTrimMemoryTest {
     val delegate = RenderEffectBlurVisualEffectDelegate(
       HazeBlurFactory.createRenderer() as BlurVisualEffect,
     )
-    delegate.setPrivateField("retainedOutputAvailable", true)
-    delegate.setPrivateField("lastScaledLayerSize", Size(10f, 10f))
+    val drawContext = RecordingDrawContext()
+    drawContext.render { with(delegate) { draw(drawContext) } }
+    assertThat(delegate.retainedOutputAvailableForTest).isTrue()
     val context = RecordingLifecycleScope()
 
     delegate.onTrimMemory(context, TrimMemoryLevel.MODERATE)
 
-    assertThat(delegate.getPrivateField<Boolean>("retainedOutputAvailable")).isFalse()
-    assertThat(delegate.getPrivateField<Size?>("lastScaledLayerSize")).isEqualTo(null)
+    assertThat(delegate.retainedOutputAvailableForTest).isFalse()
+    assertThat(delegate.lastScaledLayerSizeForTest).isEqualTo(null)
     assertThat(context.invalidateDrawCalls).isEqualTo(1)
   }
 
@@ -228,15 +231,16 @@ class RenderEffectBlurVisualEffectDelegateTrimMemoryTest {
     val delegate = RenderEffectBlurVisualEffectDelegate(
       HazeBlurFactory.createRenderer() as BlurVisualEffect,
     )
-    delegate.setPrivateField("retainedOutputAvailable", true)
-    delegate.setPrivateField("lastScaledLayerSize", Size(10f, 10f))
+    val drawContext = RecordingDrawContext()
+    drawContext.render { with(delegate) { draw(drawContext) } }
+    assertThat(delegate.retainedOutputAvailableForTest).isTrue()
 
     delegate.clearRetainedOutput()
 
-    assertThat(delegate.getPrivateField<Boolean>("retainedOutputAvailable")).isFalse()
-    assertThat(delegate.getPrivateField<Size?>("lastScaledLayerSize")).isEqualTo(null)
+    assertThat(delegate.retainedOutputAvailableForTest).isFalse()
+    assertThat(delegate.lastScaledLayerSizeForTest).isEqualTo(null)
     assertThat(delegate.scaledContentLayer).isEqualTo(null)
-    assertThat(delegate.getPrivateField<Any?>("graphicsContext")).isEqualTo(null)
+    assertThat(delegate.graphicsContextForTest).isEqualTo(null)
   }
 
   @Test
@@ -423,19 +427,5 @@ class RenderEffectBlurVisualEffectDelegateTrimMemoryTest {
       .isGreaterThan(0.03f)
     assertThat(reversed.first - reversed.second)
       .isGreaterThan(0.03f)
-  }
-}
-
-private fun Any.setPrivateField(name: String, value: Any?) {
-  javaClass.getDeclaredField(name).apply {
-    isAccessible = true
-    set(this@setPrivateField, value)
-  }
-}
-
-private inline fun <reified T> Any.getPrivateField(name: String): T {
-  return javaClass.getDeclaredField(name).run {
-    isAccessible = true
-    get(this@getPrivateField) as T
   }
 }

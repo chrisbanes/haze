@@ -75,6 +75,7 @@ import assertk.assertions.isNotNull
 import assertk.assertions.isNull
 import assertk.assertions.isSameInstanceAs
 import assertk.assertions.isTrue
+import dev.chrisbanes.haze.test.createTestWindow
 import java.awt.Frame
 import kotlin.test.Test
 import org.jetbrains.skia.FilterTileMode

@@ -65,6 +65,7 @@ import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.RuntimeShaderRenderEffectException
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.test.ContextTest
+import dev.chrisbanes.haze.test.NoMotion
 import kotlin.math.abs
 import kotlin.test.Test
 import kotlinx.coroutines.runBlocking
@@ -1531,10 +1532,6 @@ class GlassContainerTransitionTest : ContextTest() {
     mainClock.autoAdvance = false
     fixture.aNode
     return fixture
-  }
-
-  private object NoMotion : MotionDurationScale {
-    override val scaleFactor: Float = 0f
   }
 
   private class SwitchableMotion : MotionDurationScale {

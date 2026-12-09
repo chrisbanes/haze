@@ -4,7 +4,6 @@
 package dev.chrisbanes.haze.sample
 
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.test.ComposeUiTestConfig
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
@@ -16,6 +15,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.navigation.compose.rememberNavController
 import dev.chrisbanes.haze.test.ContextTest
+import dev.chrisbanes.haze.test.NoMotion
 import kotlin.test.Test
 
 @OptIn(ExperimentalTestApi::class)
@@ -56,9 +56,5 @@ class GlassContainerSampleTest : ContextTest() {
     onNodeWithTag("glass_container_toggle").performScrollTo().performClick()
     waitForIdle()
     onAllNodesWithTag("glass_container_extra_member").assertCountEquals(0)
-  }
-
-  private object NoMotion : MotionDurationScale {
-    override val scaleFactor: Float = 0f
   }
 }

@@ -347,10 +347,7 @@ class FallbackGlassRefreshInstrumentationTest {
             val mergedDelegate = runtime.delegate as FallbackGlassDelegate
             assertThat(mergedDelegate.filteredInputRecordCountForTest).isGreaterThan(0)
             assertThat(mergedDelegate.filteredInputEffectForTest).isNotNull()
-            val snapshot = runtime.javaClass.getDeclaredField("surfaceSnapshot").run {
-              isAccessible = true
-              get(runtime) as GlassSurfaceSnapshot
-            }
+            val snapshot = checkNotNull(runtime.surfaceSnapshotForTest)
             assertThat(snapshot.key.optics).isEqualTo(firstEffect.optics)
             val left = pixels.at(60, 65)
             val overlap = pixels.at(140, 65)

@@ -17,10 +17,8 @@ import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.GraphicsContext
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.SkiaGraphicsContext
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.platform.registerSkikoComposeImplementation
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import dev.chrisbanes.haze.HazeEffectInputSnapshot
@@ -29,6 +27,7 @@ import dev.chrisbanes.haze.HazeEffectRuntimeDrawScope
 import dev.chrisbanes.haze.HazeSampling
 import dev.chrisbanes.haze.InternalHazeApi
 import dev.chrisbanes.haze.PlatformContext
+import dev.chrisbanes.haze.test.testGraphicsContext
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlinx.coroutines.CoroutineScope
@@ -78,7 +77,7 @@ internal class RecordingDrawContext(
   private val drawScope: CanvasDrawScope = CanvasDrawScope(),
   private val recordedSize: Size = Size(10f, 10f),
 ) : HazeEffectRuntimeDrawScope, DrawScope by drawScope {
-  private val graphicsContext = RecordingGraphicsContext()
+  private val graphicsContext = testGraphicsContext()
 
   /** The density of the next [render], mutable so a test can change it between draws. */
   var renderDensity: Density = Density(1f)
@@ -114,13 +113,13 @@ internal class RecordingDrawContext(
   }
 
   /** How many layers the draws created through [requireGraphicsContext]. */
-  val createdLayers: Int get() = graphicsContext.createdLayers
+  val createdLayers: Int get() = graphicsContext.createdLayers.size
 
   /** How many layers were released through [requireGraphicsContext]. */
-  val releasedLayers: Int get() = graphicsContext.releasedLayers
+  val releasedLayers: Int get() = graphicsContext.releasedLayers.size
 
   fun releaseLatestLayer() {
-    graphicsContext.releaseLatestLayer()
+    graphicsContext.createdLayers.lastOrNull()?.let(graphicsContext::releaseGraphicsLayer)
   }
 
   override fun requirePlatformContext(): PlatformContext = PlatformContext.INSTANCE
@@ -138,32 +137,3 @@ internal class RecordingDrawContext(
 
 internal data object CaptureSnapshot : HazeEffectInputSnapshot
 internal data object DifferentCaptureSnapshot : HazeEffectInputSnapshot
-
-@OptIn(InternalComposeUiApi::class)
-internal class RecordingGraphicsContext : GraphicsContext {
-  init {
-    registerSkikoComposeImplementation()
-  }
-
-  private val delegate = SkiaGraphicsContext()
-  private var latestLayer: androidx.compose.ui.graphics.layer.GraphicsLayer? = null
-
-  var createdLayers = 0
-    private set
-  var releasedLayers = 0
-    private set
-
-  override fun createGraphicsLayer() = delegate.createGraphicsLayer().also {
-    latestLayer = it
-    createdLayers++
-  }
-
-  override fun releaseGraphicsLayer(layer: androidx.compose.ui.graphics.layer.GraphicsLayer) {
-    releasedLayers++
-    delegate.releaseGraphicsLayer(layer)
-  }
-
-  fun releaseLatestLayer() {
-    latestLayer?.let(::releaseGraphicsLayer)
-  }
-}

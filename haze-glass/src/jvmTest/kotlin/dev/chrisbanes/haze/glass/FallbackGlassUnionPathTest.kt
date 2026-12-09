@@ -219,7 +219,7 @@ class FallbackGlassUnionPathTest : ContextTest() {
     val layers = mutableListOf<Rect>()
     val firstOnly = drawLights(paths, listOf(light(), null), layers)
     assertThat(layers).containsExactly(Rect(20f, 20f, 190f, 100f))
-    assertThat(paths.exclusiveBuilt()).isFalse()
+    assertThat(paths.exclusiveBuiltForTest).isFalse()
     // (105, 30) is in the overlap and (75, 60) only in member 0, both 30 px from the centre.
     assertThat(firstOnly[105, 30].alpha).isGreaterThan(0.1f)
     assertThat(firstOnly[105, 30]).isEqualTo(firstOnly[75, 60])
@@ -248,7 +248,7 @@ class FallbackGlassUnionPathTest : ContextTest() {
     val layers = mutableListOf<Rect>()
     val pixels = drawLights(paths, listOf(light(), light()), layers, visible = null)
     assertThat(layers).isEmpty()
-    assertThat(paths.exclusiveBuilt()).isTrue()
+    assertThat(paths.exclusiveBuiltForTest).isTrue()
     assertThat(pixels[105, 30]).isEqualTo(pixels[75, 60])
   }
 

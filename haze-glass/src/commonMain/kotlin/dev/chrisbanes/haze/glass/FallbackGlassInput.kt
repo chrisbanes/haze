@@ -46,6 +46,7 @@ private data class FallbackGlassToneKey(val contrast: Float, val whitePoint: Flo
 /** Owns the fallback's capture and filtered outputs. */
 internal class FallbackGlassInput {
   private var source: GraphicsLayer? = null
+  internal val sourceLayerForTest get() = source
   internal var filtered: GraphicsLayer? = null
     private set
   private var owner: GraphicsContext? = null

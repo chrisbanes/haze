@@ -51,10 +51,6 @@ fun ScreenshotTest.runScreenshotTestWithoutMotion(
   block: ScreenshotUiTest.() -> Unit,
 ) = runScreenshotTestIn(size, NoMotion, block)
 
-private object NoMotion : MotionDurationScale {
-  override val scaleFactor = 0f
-}
-
 @OptIn(ExperimentalTestApi::class, ExperimentalRoborazziApi::class, InternalRoborazziApi::class)
 private fun runScreenshotTestIn(
   size: Size,

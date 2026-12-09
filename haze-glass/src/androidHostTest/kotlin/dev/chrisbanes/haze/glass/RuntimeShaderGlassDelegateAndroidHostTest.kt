@@ -39,7 +39,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.PixelMap
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
-import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.AndroidComposeUiTest
@@ -1897,18 +1896,6 @@ class RuntimeShaderGlassDelegateAndroidHostTest : ContextTest() {
     waitForIdle()
     drawFrame()
   }
-
-  private fun RuntimeShaderGlassDelegate.interactionShaderHandle(fieldName: String): Any =
-    checkNotNull(interactionField(fieldName))
-
-  private fun RuntimeShaderGlassDelegate.interactionField(fieldName: String): Any? {
-    val field = RuntimeShaderGlassDelegate::class.java.getDeclaredField(fieldName)
-    field.isAccessible = true
-    return field.get(this)
-  }
-
-  private fun RuntimeShaderGlassDelegate.recordedInteractionLayer(fieldName: String): GraphicsLayer? =
-    interactionField(fieldName) as? GraphicsLayer
 }
 
 private class FixedGlassRuntimeFactory(

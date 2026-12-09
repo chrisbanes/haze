@@ -27,9 +27,8 @@ import assertk.assertions.isEqualTo
 import assertk.assertions.isNotNull
 import assertk.assertions.isSameInstanceAs
 import dev.chrisbanes.haze.test.ContextTest
+import dev.chrisbanes.haze.test.createTestWindow
 import java.awt.Frame
-import java.awt.HeadlessException
-import java.awt.Window
 import kotlin.test.Test
 
 @OptIn(ExperimentalTestApi::class, InternalHazeApi::class, ExperimentalComposeUiApi::class)
@@ -155,22 +154,6 @@ class HazeMultiWindowTest : ContextTest() {
     } finally {
       (window as? Frame)?.dispose()
     }
-  }
-}
-
-internal fun createTestWindow(title: String): Window {
-  return try {
-    Frame(title)
-  } catch (_: HeadlessException) {
-    // In headless CI environments (e.g. Linux GitHub Actions runners without an X11/Wayland display),
-    // Frame/Window constructors throw HeadlessException. Allocate a headless-safe Window instance
-    // to verify reference identity and strategy resolution without requiring native display peers.
-    val unsafeField = Class.forName("sun.misc.Unsafe").getDeclaredField("theUnsafe").apply {
-      isAccessible = true
-    }
-    val unsafe = unsafeField.get(null)
-    val allocateMethod = unsafe.javaClass.getMethod("allocateInstance", Class::class.java)
-    allocateMethod.invoke(unsafe, Window::class.java) as Window
   }
 }
 
