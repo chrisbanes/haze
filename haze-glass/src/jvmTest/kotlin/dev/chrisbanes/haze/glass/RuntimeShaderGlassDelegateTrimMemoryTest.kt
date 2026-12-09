@@ -397,19 +397,16 @@ class RuntimeShaderGlassDelegateTrimMemoryTest : ContextTest() {
   }
 
   @Test
-  fun backdropEffect_runtimeShaderFailure_marksIncompatibleAndReselectsFallback() {
+  fun backdropEffect_runtimeShaderFailure_propagatesAndReselectsFallback() {
     val effect = GlassRuntimeEffect()
     val context = RecordingVisualEffectContext(size = Size(100f, 100f), layerSize = Size(100f, 100f))
     effect.attach(context)
     effect.prepareDrawForTest(context)
     effect.delegate = FailingGlassDelegate(usesRuntimeShader = true)
-    val invalidationsBefore = context.invalidateDrawCalls
-
-    val backdrop = with(effect) { with(context) { backdropEffect(effect.configuration()) } }
-
-    assertThat(backdrop).isNull()
+    assertFailure {
+      with(effect) { with(context) { backdropEffect(effect.configuration()) } }
+    }.isInstanceOf<RuntimeShaderRenderEffectException>()
     assertThat(effect.runtimeShaderIncompatible).isTrue()
-    assertThat(context.invalidateDrawCalls).isEqualTo(invalidationsBefore + 1)
 
     effect.prepareDrawForTest(context)
 
