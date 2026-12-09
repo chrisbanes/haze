@@ -80,6 +80,7 @@ kotlin {
         implementation(libs.compose.foundation)
         implementation(libs.compose.material3)
         implementation(libs.skiko.awt)
+        // Bundle macOS and Linux natives without selecting an OS or architecture in the build.
         runtimeOnly(libs.skiko.awt.runtime.all)
       }
     }
