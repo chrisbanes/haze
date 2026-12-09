@@ -6,8 +6,10 @@ package dev.chrisbanes.haze.sample
 import androidx.compose.ui.unit.dp
 import assertk.assertThat
 import assertk.assertions.isEqualTo
+import assertk.assertions.isFalse
 import assertk.assertions.isNotEqualTo
 import assertk.assertions.isNull
+import assertk.assertions.isTrue
 import dev.chrisbanes.haze.HazePerformanceMode
 import kotlin.test.Test
 
@@ -69,8 +71,8 @@ class BlurProfilingScenarioTest {
     )
     for (scenario in scenarios) {
       assertThat(scenario.performanceMode).isEqualTo(HazePerformanceMode.Quality)
-      assertThat(scenario.usesBackdrop).isEqualTo(false)
-      assertThat(scenario.updatesSource).isEqualTo(false)
+      assertThat(scenario.usesBackdrop).isFalse()
+      assertThat(scenario.updatesSource).isFalse()
       val start = List(scenario.noiseTintNodes) { blurNoiseTintParameters(scenario, 0f, it) }
       assertThat(start.toSet().size).isEqualTo(scenario.noiseTintNodes)
       for (node in start.indices) for (progress in listOf(0.5f, 1f)) {
@@ -101,7 +103,7 @@ class BlurProfilingScenarioTest {
     assertThat(scenarios.map { it.sourceScrollEffects }).isEqualTo(listOf(1, 9))
     for (scenario in scenarios) {
       assertThat(scenario.performanceMode, name = scenario.id).isEqualTo(HazePerformanceMode.Balanced)
-      assertThat(scenario.updatesSource, name = scenario.id).isEqualTo(false)
+      assertThat(scenario.updatesSource, name = scenario.id).isFalse()
       assertThat(scenario.noiseTintProperty, name = scenario.id).isNull()
     }
     assertThat(profilingSourceScrollOffset(0.25f)).isNotEqualTo(profilingSourceScrollOffset(0.5f))
@@ -111,12 +113,12 @@ class BlurProfilingScenarioTest {
 
   @Test
   fun qualityPairs_changeOnlyTheirInputBackend() {
-    assertThat(BlurProfilingScenario.StableQuality.usesBackdrop).isEqualTo(false)
-    assertThat(BlurProfilingScenario.BackdropStableQuality.usesBackdrop).isEqualTo(true)
+    assertThat(BlurProfilingScenario.StableQuality.usesBackdrop).isFalse()
+    assertThat(BlurProfilingScenario.BackdropStableQuality.usesBackdrop).isTrue()
     assertThat(BlurProfilingScenario.StableQuality.updatesSource)
       .isEqualTo(BlurProfilingScenario.BackdropStableQuality.updatesSource)
-    assertThat(BlurProfilingScenario.SourceUpdateQuality.usesBackdrop).isEqualTo(false)
-    assertThat(BlurProfilingScenario.BackdropSourceUpdateQuality.usesBackdrop).isEqualTo(true)
+    assertThat(BlurProfilingScenario.SourceUpdateQuality.usesBackdrop).isFalse()
+    assertThat(BlurProfilingScenario.BackdropSourceUpdateQuality.usesBackdrop).isTrue()
     assertThat(BlurProfilingScenario.SourceUpdateQuality.updatesSource)
       .isEqualTo(BlurProfilingScenario.BackdropSourceUpdateQuality.updatesSource)
   }

@@ -851,23 +851,23 @@ Thanks to [Arda K.](https://github.com/ardakazanci) for
 
 ### Breaking Changes
 
-- **Removed APIs:** Delete all v1 migration aliases, including `HazeStyle`, `HazeTint`, `LocalHazeStyle`, and the `HazeTint(...)` factory function in #963
-- **Changed:** `HazeBlurStyle` is now an immutable class rather than a data class. The constructor and `copy()` parameter for `colorEffects` is nullable (`null` = unspecified, `emptyList()` = explicitly empty); the public property remains non-null and returns an empty list when unspecified in #963
+- **Removed APIs:** Delete all v1 migration aliases, including `HazeStyle`, `HazeTint`, `LocalHazeStyle`, and the `HazeTint(...)` factory function in [#963](https://github.com/chrisbanes/haze/pull/963)
+- **Changed:** `HazeBlurStyle` is now an immutable class rather than a data class. The constructor and `copy()` parameter for `colorEffects` is nullable (`null` = unspecified, `emptyList()` = explicitly empty); the public property remains non-null and returns an empty list when unspecified in [#963](https://github.com/chrisbanes/haze/pull/963)
 
 ### Changed
 
-- Update Jetpack Compose to 1.11.2 in #938
-- Update Compose Multiplatform to 1.11.1 in #956
-- Upgrade AGP to 9.2.1 in #955
+- Update Jetpack Compose to 1.11.2 in [#938](https://github.com/chrisbanes/haze/pull/938) by [@renovate](https://github.com/apps/renovate)
+- Update Compose Multiplatform to 1.11.1 in [#956](https://github.com/chrisbanes/haze/pull/956) by [@renovate](https://github.com/apps/renovate)
+- Upgrade AGP to 9.2.1 in [#955](https://github.com/chrisbanes/haze/pull/955)
 
 ### Fixed
 
-- Fix NPE race between `RenderScriptContext.applyBlur()` and `release()` in #962
-- Fix RenderScript blur temporary graphics layer leak on cancellation in #952
-- Fix dynamic area updates in `HazeEffectNode` in #950
-- Include resolved `CornerRadii` in fallback path cache invalidation in #954
-- Guard `VisualEffect` attach/detach until `HazeEffectNode` is attached in #953
-- Exclude `VisualEffect.Empty` from single-owner registration in #949
+- Fix NPE race between `RenderScriptContext.applyBlur()` and `release()` in [#962](https://github.com/chrisbanes/haze/pull/962)
+- Fix RenderScript blur temporary graphics layer leak on cancellation in [#952](https://github.com/chrisbanes/haze/pull/952)
+- Fix dynamic area updates in `HazeEffectNode` in [#950](https://github.com/chrisbanes/haze/pull/950)
+- Include resolved `CornerRadii` in fallback path cache invalidation in [#954](https://github.com/chrisbanes/haze/pull/954)
+- Guard `VisualEffect` attach/detach until `HazeEffectNode` is attached in [#953](https://github.com/chrisbanes/haze/pull/953)
+- Exclude `VisualEffect.Empty` from single-owner registration in [#949](https://github.com/chrisbanes/haze/pull/949)
 
 ## 2.0.0-alpha02 <small>2026-05-08</small> { id="2.0.0-alpha02" }
 
@@ -889,17 +889,17 @@ Changes since 2.0.0-alpha01.
 - kotlinx-coroutines 1.11.0
 
 ### Changed
-* Refine `VisualEffect` lifecycle API, enforce single-owner semantics in #916
-* Migrate to Compose v2 test APIs in #924
-* Update Gradle to v9.5.1 in #931
-* Update Compose Multiplatform to 1.11.0 in #933
+* Refine `VisualEffect` lifecycle API, enforce single-owner semantics in [#916](https://github.com/chrisbanes/haze/pull/916)
+* Migrate to Compose v2 test APIs in [#924](https://github.com/chrisbanes/haze/pull/924)
+* Update Gradle to v9.5.1 in [#931](https://github.com/chrisbanes/haze/pull/931) by [@renovate](https://github.com/apps/renovate)
+* Update Compose Multiplatform to 1.11.0 in [#933](https://github.com/chrisbanes/haze/pull/933) by [@renovate](https://github.com/apps/renovate)
 
 ### Added
-* Add recomposition testing (count + loop detection + instrumentation) in #919
+* Add recomposition testing (count + loop detection + instrumentation) in [#919](https://github.com/chrisbanes/haze/pull/919)
 
 ### Fixed
-* Fix `IllegalStateException` from `currentValueOf` on unattached node in #921
-* Fix dark line artifact at progressive blur region edges in #929
+* Fix `IllegalStateException` from `currentValueOf` on unattached node in [#921](https://github.com/chrisbanes/haze/pull/921)
+* Fix dark line artifact at progressive blur region edges in [#929](https://github.com/chrisbanes/haze/pull/929)
 
 **Full Changelog**: https://github.com/chrisbanes/haze/compare/2.0.0-alpha01...2.0.0-alpha02
 
@@ -1002,7 +1002,7 @@ For detailed migration instructions, see the [Migration Guide](https://chrisbane
 ## 1.7.1 <small>2025-11-24</small> { id="1.7.1" }
 
 ### Changed
-* Use LruCache rather than SieveCache in #827
+* Use LruCache rather than SieveCache in [#827](https://github.com/chrisbanes/haze/pull/827)
 
 **Full Changelog**: https://github.com/chrisbanes/haze/compare/1.7.0...1.7.1
 
@@ -1021,89 +1021,89 @@ For detailed migration instructions, see the [Migration Guide](https://chrisbane
   - Jetpack Compose 1.9.4
 
 ### Changed
-* Dependency updates in #752
-* Add workaround for Kotlin Yarn errors in #764
-* Bump compile and min SDK versions in #773
-* Optimize areas and area offsets in #779
-* Compose 1.9.x and Kotlin 2.2.20 in #791
-* Reduce screenshot test thresholds in #806
-* Only enable pre-draw listeners when necessary in #809
-* Add a common pre-draw listener in #811
-* Invalidate on position change in #812
-* Update Android version references in platforms.md by @XIVIX134 in #814
+* Dependency updates in [#752](https://github.com/chrisbanes/haze/pull/752)
+* Add workaround for Kotlin Yarn errors in [#764](https://github.com/chrisbanes/haze/pull/764)
+* Bump compile and min SDK versions in [#773](https://github.com/chrisbanes/haze/pull/773)
+* Optimize areas and area offsets in [#779](https://github.com/chrisbanes/haze/pull/779)
+* Compose 1.9.x and Kotlin 2.2.20 in [#791](https://github.com/chrisbanes/haze/pull/791)
+* Reduce screenshot test thresholds in [#806](https://github.com/chrisbanes/haze/pull/806)
+* Only enable pre-draw listeners when necessary in [#809](https://github.com/chrisbanes/haze/pull/809)
+* Add a common pre-draw listener in [#811](https://github.com/chrisbanes/haze/pull/811)
+* Invalidate on position change in [#812](https://github.com/chrisbanes/haze/pull/812)
+* Update Android version references in platforms.md by [@XIVIX134](https://github.com/XIVIX134) in [#814](https://github.com/chrisbanes/haze/pull/814)
 
 ### Added
-* Add LeakCanary to sample in #769
-* [Android] Optimize noise texture in #778
-* Enable Kotlin explicit API in #790
-* Introduce expandLayerBounds flag in #807
-* Add forceInvalidateOnPreDraw flag in #810
+* Add LeakCanary to sample in [#769](https://github.com/chrisbanes/haze/pull/769)
+* [Android] Optimize noise texture in [#778](https://github.com/chrisbanes/haze/pull/778)
+* Enable Kotlin explicit API in [#790](https://github.com/chrisbanes/haze/pull/790)
+* Introduce expandLayerBounds flag in [#807](https://github.com/chrisbanes/haze/pull/807)
+* Add forceInvalidateOnPreDraw flag in [#810](https://github.com/chrisbanes/haze/pull/810)
 
 ### New Contributors
-* @XIVIX134 made their first contribution in #814
+* [@XIVIX134](https://github.com/XIVIX134) made their first contribution in [#814](https://github.com/chrisbanes/haze/pull/814)
 
 **Full Changelog**: https://github.com/chrisbanes/haze/compare/1.6.10...1.7.0
 
 ## 1.6.10 <small>2025-08-13</small> { id="1.6.10" }
 
 ### Added
-* Add clipToAreasBounds flag in #744
+* Add clipToAreasBounds flag in [#744](https://github.com/chrisbanes/haze/pull/744)
 
 **Full Changelog**: https://github.com/chrisbanes/haze/compare/1.6.9...1.6.10
 
 ## 1.6.9 <small>2025-07-18</small> { id="1.6.9" }
 
 ### Fixed
-* Fix transparent edges... again in #728
+* Fix transparent edges... again in [#728](https://github.com/chrisbanes/haze/pull/728)
 
 **Full Changelog**: https://github.com/chrisbanes/haze/compare/1.6.8...1.6.9
 
 ## 1.6.8 <small>2025-07-14</small> { id="1.6.8" }
 
 ### Changed
-* Reduce unnecessary draw invalidations in #725
+* Reduce unnecessary draw invalidations in [#725](https://github.com/chrisbanes/haze/pull/725)
 
 ### Fixed
-* Check if node is attached from updateEffect in #724
+* Check if node is attached from updateEffect in [#724](https://github.com/chrisbanes/haze/pull/724)
 
 **Full Changelog**: https://github.com/chrisbanes/haze/compare/1.6.7...1.6.8
 
 ## 1.6.7 <small>2025-07-06</small> { id="1.6.7" }
 
 ### Fixed
-* Workaround Compose draw exception on Android 9 in #707
-* Fix bounded edge treatment not working in #710
-* Fix Haze'd dialogs not blurring background content in #714
+* Workaround Compose draw exception on Android 9 in [#707](https://github.com/chrisbanes/haze/pull/707)
+* Fix bounded edge treatment not working in [#710](https://github.com/chrisbanes/haze/pull/710)
+* Fix Haze'd dialogs not blurring background content in [#714](https://github.com/chrisbanes/haze/pull/714)
 
 **Full Changelog**: https://github.com/chrisbanes/haze/compare/1.6.6...1.6.7
 
 ## 1.6.6 <small>2025-06-28</small> { id="1.6.6" }
 
 ### Changed
-* Remove dependency on kotlinx-datetime in #704
+* Remove dependency on kotlinx-datetime in [#704](https://github.com/chrisbanes/haze/pull/704)
 
 **Full Changelog**: https://github.com/chrisbanes/haze/compare/1.6.5...1.6.6
 
 ## 1.6.5 <small>2025-06-27</small> { id="1.6.5" }
 
 ### Changed
-* Add Dokka docs module in #687
-* Hide internal functions in #691
+* Add Dokka docs module in [#687](https://github.com/chrisbanes/haze/pull/687)
+* Hide internal functions in [#691](https://github.com/chrisbanes/haze/pull/691)
 
 ### Fixed
-* [RenderScript] Don't crash when blurRadius == 0 in #686
-* Fix docs publish action in #690
+* [RenderScript] Don't crash when blurRadius == 0 in [#686](https://github.com/chrisbanes/haze/pull/686)
+* Fix docs publish action in [#690](https://github.com/chrisbanes/haze/pull/690)
 
 **Full Changelog**: https://github.com/chrisbanes/haze/compare/1.6.4...1.6.5
 
 ## 1.6.4 <small>2025-06-06</small> { id="1.6.4" }
 
 ### Changed
-* Refactor screenshot testing setup in #673
-* Enable Dokka v2 in #676
+* Refactor screenshot testing setup in [#673](https://github.com/chrisbanes/haze/pull/673)
+* Enable Dokka v2 in [#676](https://github.com/chrisbanes/haze/pull/676)
 
 ### Fixed
-* Fix overlapping content with layer transformations in #674
+* Fix overlapping content with layer transformations in [#674](https://github.com/chrisbanes/haze/pull/674)
 
 **Full Changelog**: https://github.com/chrisbanes/haze/compare/1.6.3...1.6.4
 
@@ -1114,36 +1114,36 @@ For detailed migration instructions, see the [Migration Guide](https://chrisbane
 🆕 MacOS CMP targets - Thanks to @YuKongA for adding 'native' MacOS targets. These are completely experimental (and untested), as per MacOS targets for CMP.
 
 ### Added
-* Add macos targets by @YuKongA in #660
+* Add macos targets by [@YuKongA](https://github.com/YuKongA) in [#660](https://github.com/chrisbanes/haze/pull/660)
 
 ### Fixed
-* Skip drawing if not attached in #666
-* Skip layout calls if not attached in #668
+* Skip drawing if not attached in [#666](https://github.com/chrisbanes/haze/pull/666)
+* Skip layout calls if not attached in [#668](https://github.com/chrisbanes/haze/pull/668)
 
 ### New Contributors
-* @YuKongA made their first contribution in #660
+* [@YuKongA](https://github.com/YuKongA) made their first contribution in [#660](https://github.com/chrisbanes/haze/pull/660)
 
 **Full Changelog**: https://github.com/chrisbanes/haze/compare/1.6.2...1.6.3
 
 ## 1.6.2 <small>2025-05-20</small> { id="1.6.2" }
 
 ### Fixed
-* Stop clipping the drawn layer size in #654
-* Call drawContent safely in #655
+* Stop clipping the drawn layer size in [#654](https://github.com/chrisbanes/haze/pull/654)
+* Call drawContent safely in [#655](https://github.com/chrisbanes/haze/pull/655)
 
 **Full Changelog**: https://github.com/chrisbanes/haze/compare/1.6.1...1.6.2
 
 ## 1.6.1 <small>2025-05-19</small> { id="1.6.1" }
 
 ### Changed
-* Clarify fallbackTint kdoc in #647
+* Clarify fallbackTint kdoc in [#647](https://github.com/chrisbanes/haze/pull/647)
 
 ### Fixed
-* Update outdated Dialog doc by @Skaldebane in #639
-* Handle RenderScript not initializing in #645
+* Update outdated Dialog doc by [@Skaldebane](https://github.com/skaldebane) in [#639](https://github.com/chrisbanes/haze/pull/639)
+* Handle RenderScript not initializing in [#645](https://github.com/chrisbanes/haze/pull/645)
 
 ### New Contributors
-* @Skaldebane made their first contribution in #639
+* [@Skaldebane](https://github.com/skaldebane) made their first contribution in [#639](https://github.com/chrisbanes/haze/pull/639)
 
 **Full Changelog**: https://github.com/chrisbanes/haze/compare/1.6.0...1.6.1
 
@@ -1164,70 +1164,70 @@ Haze always been a library which enables background blurring. There are times wh
 With the addition of foreground blurring, the need to be able to customise how content is blurred at the edges is useful. This release contains a new `blurredEdgeTreatment` on the effect scope, which works the same way as `Modifier.blur`.
 
 ### Added
-* Add RenderScript backed blur implementation in #590
-* Add `HazeState.blurEnabled` in #602
-* Update docs for 1.6.0 in #603
-* Add new platform docs in #605
-* Add trace functions in #615
-* Add support for content blurring in #616
-* Add blurredEdgeTreatment property in #625
+* Add RenderScript backed blur implementation in [#590](https://github.com/chrisbanes/haze/pull/590)
+* Add `HazeState.blurEnabled` in [#602](https://github.com/chrisbanes/haze/pull/602)
+* Update docs for 1.6.0 in [#603](https://github.com/chrisbanes/haze/pull/603)
+* Add new platform docs in [#605](https://github.com/chrisbanes/haze/pull/605)
+* Add trace functions in [#615](https://github.com/chrisbanes/haze/pull/615)
+* Add support for content blurring in [#616](https://github.com/chrisbanes/haze/pull/616)
+* Add blurredEdgeTreatment property in [#625](https://github.com/chrisbanes/haze/pull/625)
 
 ### Changed
-* Remove the final withSaveLayer call in #601
-* Tidy up HazeProgressive drawing in #604
-* Scale the noise texture appropriately in #613
-* Tweaks to Progressive support for RenderScript in #621
-* Compose Multiplatform 1.8.0 in #634
+* Remove the final withSaveLayer call in [#601](https://github.com/chrisbanes/haze/pull/601)
+* Tidy up HazeProgressive drawing in [#604](https://github.com/chrisbanes/haze/pull/604)
+* Scale the noise texture appropriately in [#613](https://github.com/chrisbanes/haze/pull/613)
+* Tweaks to Progressive support for RenderScript in [#621](https://github.com/chrisbanes/haze/pull/621)
+* Compose Multiplatform 1.8.0 in [#634](https://github.com/chrisbanes/haze/pull/634)
 
 ### Fixed
-* Fix masking for content blurring in #619
-* Fix input scaled content being 1px smaller in #622
-* Noise fixes for Android in #626
-* Fix clamping blur effect on edges in #629
-* [RenderScript] Fix tint and noise size being incorrect in #632
+* Fix masking for content blurring in [#619](https://github.com/chrisbanes/haze/pull/619)
+* Fix input scaled content being 1px smaller in [#622](https://github.com/chrisbanes/haze/pull/622)
+* Noise fixes for Android in [#626](https://github.com/chrisbanes/haze/pull/626)
+* Fix clamping blur effect on edges in [#629](https://github.com/chrisbanes/haze/pull/629)
+* [RenderScript] Fix tint and noise size being incorrect in [#632](https://github.com/chrisbanes/haze/pull/632)
 
 **Full Changelog**: https://github.com/chrisbanes/haze/compare/1.5.4...1.6.0
 
 ## 1.6.0-rc02 <small>2025-05-06</small> { id="1.6.0-rc02" }
 
 ### Changed
-* Compose Multiplatform 1.8.0 in #634
+* Compose Multiplatform 1.8.0 in [#634](https://github.com/chrisbanes/haze/pull/634)
 
 **Full Changelog**: https://github.com/chrisbanes/haze/compare/1.6.0-rc01...1.6.0-rc02
 
 ## 1.6.0-rc01 <small>2025-05-05</small> { id="1.6.0-rc01" }
 
 ### Fixed
-* [RenderScript] Fix tint and noise size being incorrect in #632
+* [RenderScript] Fix tint and noise size being incorrect in [#632](https://github.com/chrisbanes/haze/pull/632)
 
 **Full Changelog**: https://github.com/chrisbanes/haze/compare/1.6.0-beta03...1.6.0-rc01
 
 ## 1.6.0-beta03 <small>2025-05-04</small> { id="1.6.0-beta03" }
 
 ### Added
-* Add blurredEdgeTreatment property in #625
+* Add blurredEdgeTreatment property in [#625](https://github.com/chrisbanes/haze/pull/625)
 
 ### Changed
-* Noise fixes for Android in #626
+* Noise fixes for Android in [#626](https://github.com/chrisbanes/haze/pull/626)
 
 ### Fixed
-* Fix clamping blur effect on edges in #629
+* Fix clamping blur effect on edges in [#629](https://github.com/chrisbanes/haze/pull/629)
 
 **Full Changelog**: https://github.com/chrisbanes/haze/compare/1.6.0-beta02...1.6.0-beta03
 
 ## 1.6.0-beta02 <small>2025-04-29</small> { id="1.6.0-beta02" }
 
 ### Added
-* Add trace functions in #615
-* Add support for content blurring in #616
+* Add trace functions in [#615](https://github.com/chrisbanes/haze/pull/615)
+* Add support for content blurring in [#616](https://github.com/chrisbanes/haze/pull/616)
 
 ### Changed
-* Scale the noise texture appropriately in #613
-* Tweaks to Progressive support for RenderScript in #621
+* Scale the noise texture appropriately in [#613](https://github.com/chrisbanes/haze/pull/613)
+* Tweaks to Progressive support for RenderScript in [#621](https://github.com/chrisbanes/haze/pull/621)
 
 ### Fixed
-* Fix masking for content blurring in #619
-* Fix input scaled content being 1px smaller in #622
+* Fix masking for content blurring in [#619](https://github.com/chrisbanes/haze/pull/619)
+* Fix input scaled content being 1px smaller in [#622](https://github.com/chrisbanes/haze/pull/622)
 
 **Full Changelog**: https://github.com/chrisbanes/haze/compare/1.6.0-beta01...1.6.0-beta02
 
@@ -1246,62 +1246,62 @@ Big thanks to @desugar-64 for the help on this.
 We have now identified a fix for the issues which meant that blurring was disabled on Android 12, and it is now enabled by default.
 
 ### Added
-* Add RenderScript backed blur implementation in #590
-* Add `HazeState.blurEnabled` in #602
-* Update docs for 1.6.0 in #603
-* Add new platform docs in #605
+* Add RenderScript backed blur implementation in [#590](https://github.com/chrisbanes/haze/pull/590)
+* Add `HazeState.blurEnabled` in [#602](https://github.com/chrisbanes/haze/pull/602)
+* Update docs for 1.6.0 in [#603](https://github.com/chrisbanes/haze/pull/603)
+* Add new platform docs in [#605](https://github.com/chrisbanes/haze/pull/605)
 
 ### Changed
-* Remove the final withSaveLayer call in #601
-* Tidy up HazeProgressive drawing in #604
+* Remove the final withSaveLayer call in [#601](https://github.com/chrisbanes/haze/pull/601)
+* Tidy up HazeProgressive drawing in [#604](https://github.com/chrisbanes/haze/pull/604)
 
 **Full Changelog**: https://github.com/chrisbanes/haze/compare/1.5.4...1.6.0-beta01
 
 ## 1.5.4 <small>2025-04-17</small> { id="1.5.4" }
 
 ### Changed
-* Re-use BlurEffect instances in #600
+* Re-use BlurEffect instances in [#600](https://github.com/chrisbanes/haze/pull/600)
 
 **Full Changelog**: https://github.com/chrisbanes/haze/compare/1.5.3...1.5.4
 
 ## 1.5.3 <small>2025-04-13</small> { id="1.5.3" }
 
 ### Changed
-* Reduce scope of consumer R8 rules in #579
-* Extract BlurEffect interface in #589
-* Use `Sample` as routes directly by @Goooler in #593
+* Reduce scope of consumer R8 rules in [#579](https://github.com/chrisbanes/haze/pull/579)
+* Extract BlurEffect interface in [#589](https://github.com/chrisbanes/haze/pull/589)
+* Use `Sample` as routes directly by [@Goooler](https://github.com/Goooler) in [#593](https://github.com/chrisbanes/haze/pull/593)
 
 ### Fixed
-* Fix links on docs site in #581
-* Fix haze effects inside of of pagers by @Monkopedia in #594
+* Fix links on docs site in [#581](https://github.com/chrisbanes/haze/pull/581)
+* Fix haze effects inside of of pagers by [@Monkopedia](https://github.com/Monkopedia) in [#594](https://github.com/chrisbanes/haze/pull/594)
 
 ### New Contributors
-* @Goooler made their first contribution in #593
-* @Monkopedia made their first contribution in #594
+* [@Goooler](https://github.com/Goooler) made their first contribution in [#593](https://github.com/chrisbanes/haze/pull/593)
+* [@Monkopedia](https://github.com/Monkopedia) made their first contribution in [#594](https://github.com/chrisbanes/haze/pull/594)
 
 **Full Changelog**: https://github.com/chrisbanes/haze/compare/1.5.2...1.5.3
 
 ## 1.5.2 <small>2025-03-23</small> { id="1.5.2" }
 
 ### Changed
-* Migrate samples to AndroidX Navigation in #563
-* Disable context-receivers compiler flag in #564
-* Update baseline profile in #568
+* Migrate samples to AndroidX Navigation in [#563](https://github.com/chrisbanes/haze/pull/563)
+* Disable context-receivers compiler flag in [#564](https://github.com/chrisbanes/haze/pull/564)
+* Update baseline profile in [#568](https://github.com/chrisbanes/haze/pull/568)
 
 ### Fixed
-* Fix flicker when using AndroidX Navigation in #566
-* Fix wrong blur rect after rotating in #567
+* Fix flicker when using AndroidX Navigation in [#566](https://github.com/chrisbanes/haze/pull/566)
+* Fix wrong blur rect after rotating in [#567](https://github.com/chrisbanes/haze/pull/567)
 
 **Full Changelog**: https://github.com/chrisbanes/haze/compare/1.5.1...1.5.2
 
 ## 1.5.1 <small>2025-03-19</small> { id="1.5.1" }
 
 ### Fixed
-* Fix compilation failure of iOS sample by @keta1 in #553
-* [Skiko] Fix noise effect not being masked for progressive effect in #555
+* Fix compilation failure of iOS sample by [@keta1](https://github.com/keta1) in [#553](https://github.com/chrisbanes/haze/pull/553)
+* [Skiko] Fix noise effect not being masked for progressive effect in [#555](https://github.com/chrisbanes/haze/pull/555)
 
 ### New Contributors
-* @keta1 made their first contribution in #553
+* [@keta1](https://github.com/keta1) made their first contribution in [#553](https://github.com/chrisbanes/haze/pull/553)
 
 **Full Changelog**: https://github.com/chrisbanes/haze/compare/1.5.0...1.5.1
 
@@ -1309,90 +1309,90 @@ We have now identified a fix for the issues which meant that blurring was disabl
 
 ### Highlights
 
-- Optimised blurring shader for progressive effects. Thanks to @Kyant0 in #537
+- Optimised blurring shader for progressive effects. Thanks to [@Kyant0](https://github.com/Kyant0) in [#537](https://github.com/chrisbanes/haze/pull/537)
 - HazeProgressive.Brush. You can now supply completely custom masks (via a shader) for progressive effects.
 - Added `HazeLogger`. You can now turn on Haze's internal logging. Handy for debugging and reporting issues.
 - Various bug fixes. Thanks to everyone who reported issues.
 
 ### Added
-* Add iOS sample in #532
-* Add HazeLogger in #534
-* Add HazeProgressive.Brush in #542
-* Add HazeProgressive.forShader in #546
+* Add iOS sample in [#532](https://github.com/chrisbanes/haze/pull/532)
+* Add HazeLogger in [#534](https://github.com/chrisbanes/haze/pull/534)
+* Add HazeProgressive.Brush in [#542](https://github.com/chrisbanes/haze/pull/542)
+* Add HazeProgressive.forShader in [#546](https://github.com/chrisbanes/haze/pull/546)
 
 ### Changed
-* Optimize Gaussian blur shader by @Kyant0 in #537
+* Optimize Gaussian blur shader by [@Kyant0](https://github.com/Kyant0) in [#537](https://github.com/chrisbanes/haze/pull/537)
 
 ### Fixed
-* Fix progressive effect being drawn incorrectly  in #538
-* Don't create GraphicsLayer if dimension is zero in #540
-* Fix support for nested Haze hierarchies in #545
-* Fix baseline profile generation in #550
+* Fix progressive effect being drawn incorrectly  in [#538](https://github.com/chrisbanes/haze/pull/538)
+* Don't create GraphicsLayer if dimension is zero in [#540](https://github.com/chrisbanes/haze/pull/540)
+* Fix support for nested Haze hierarchies in [#545](https://github.com/chrisbanes/haze/pull/545)
+* Fix baseline profile generation in [#550](https://github.com/chrisbanes/haze/pull/550)
 
 ### New Contributors
-* @Kyant0 made their first contribution in #537
+* [@Kyant0](https://github.com/Kyant0) made their first contribution in [#537](https://github.com/chrisbanes/haze/pull/537)
 
 **Full Changelog**: https://github.com/chrisbanes/haze/compare/1.4.0...1.5.0
 
 ## 1.4.0 <small>2025-02-28</small> { id="1.4.0" }
 
 ### Added
-* Add HazeDialog composable in #513
+* Add HazeDialog composable in [#513](https://github.com/chrisbanes/haze/pull/513)
 
 ### Changed
-* Bump Android Compile SDK to 35 in #512
-* Re-introduce expanded layer size in #522
-* Use high-precision types in blurring shader in #530
+* Bump Android Compile SDK to 35 in [#512](https://github.com/chrisbanes/haze/pull/512)
+* Re-introduce expanded layer size in [#522](https://github.com/chrisbanes/haze/pull/522)
+* Use high-precision types in blurring shader in [#530](https://github.com/chrisbanes/haze/pull/530)
 
 ### Fixed
-* Fix default style to include blurring in #527
-* Fix progressive effect on certain OEMs in #528
+* Fix default style to include blurring in [#527](https://github.com/chrisbanes/haze/pull/527)
+* Fix progressive effect on certain OEMs in [#528](https://github.com/chrisbanes/haze/pull/528)
 
 **Full Changelog**: https://github.com/chrisbanes/haze/compare/1.3.1...1.4.0
 
 ## 1.3.1 <small>2025-02-09</small> { id="1.3.1" }
 
 ### Changed
-* Move Lifecycle usage to androidMain in #500
-* Only use positionOnScreen on Android in #503
+* Move Lifecycle usage to androidMain in [#500](https://github.com/chrisbanes/haze/pull/500)
+* Only use positionOnScreen on Android in [#503](https://github.com/chrisbanes/haze/pull/503)
 
 ### Fixed
-* Release GraphicsLayer when stopped in #499
+* Release GraphicsLayer when stopped in [#499](https://github.com/chrisbanes/haze/pull/499)
 
 **Full Changelog**: https://github.com/chrisbanes/haze/compare/1.3.0...1.3.1
 
 ## 1.3.0 <small>2025-01-27</small> { id="1.3.0" }
 
 ### Added
-* Add Brush support to HazeTint in #481
-* Add Bottom Sheet sample in #485
-* Add support for radial progressive effects in #491
-* Adds section on using Haze in deep UI hierarchies. by @StylingAndroid in #494
+* Add Brush support to HazeTint in [#481](https://github.com/chrisbanes/haze/pull/481)
+* Add Bottom Sheet sample in [#485](https://github.com/chrisbanes/haze/pull/485)
+* Add support for radial progressive effects in [#491](https://github.com/chrisbanes/haze/pull/491)
+* Adds section on using Haze in deep UI hierarchies. by [@StylingAndroid](https://github.com/StylingAndroid) in [#494](https://github.com/chrisbanes/haze/pull/494)
 
 ### Changed
-* Move all samples to `shared` in #484
+* Move all samples to `shared` in [#484](https://github.com/chrisbanes/haze/pull/484)
 
 ### Fixed
-* Fix alpha property changes not invalidating in #490
+* Fix alpha property changes not invalidating in [#490](https://github.com/chrisbanes/haze/pull/490)
 
 ### New Contributors
-* @StylingAndroid made their first contribution in #494
+* [@StylingAndroid](https://github.com/StylingAndroid) made their first contribution in [#494](https://github.com/chrisbanes/haze/pull/494)
 
 **Full Changelog**: https://github.com/chrisbanes/haze/compare/1.2.2...1.3.0
 
 ## 1.2.2 <small>2025-01-16</small> { id="1.2.2" }
 
 ### Fixed
-* Add workaround for positionOnScreen throwing in #472
-* [Skia] Fix hazeSource content changes not updating hazeEffects in #476
+* Add workaround for positionOnScreen throwing in [#472](https://github.com/chrisbanes/haze/pull/472)
+* [Skia] Fix hazeSource content changes not updating hazeEffects in [#476](https://github.com/chrisbanes/haze/pull/476)
 
 **Full Changelog**: https://github.com/chrisbanes/haze/compare/1.2.1...1.2.2
 
 ## 1.2.1 <small>2025-01-13</small> { id="1.2.1" }
 
 ### Fixed
-* Fix Haze not drawing any effects in previews in #470
-* Fix issues with missing effects in LazyLayouts in #469
+* Fix Haze not drawing any effects in previews in [#470](https://github.com/chrisbanes/haze/pull/470)
+* Fix issues with missing effects in LazyLayouts in [#469](https://github.com/chrisbanes/haze/pull/469)
 
 **Full Changelog**: https://github.com/chrisbanes/haze/compare/1.2.0...1.2.1
 
@@ -1419,19 +1419,19 @@ Haze now supports different `hazeEffect` areas which overlap. See [here](https:/
 A small quality of life change, but the documentation website is now versioned: https://chrisbanes.github.io/haze/
 
 ### Changed
-* Stop using synchronized lazy in #446
-* Add support for multiple Haze nodes attached to a HazeState in #441
-* Rename modifiers for clarity in #452
-* [Sample] Hook up back button on Android in #459
-* Remove expanded layer size in #461
-* Small tidy ups ready for release in #463
+* Stop using synchronized lazy in [#446](https://github.com/chrisbanes/haze/pull/446)
+* Add support for multiple Haze nodes attached to a HazeState in [#441](https://github.com/chrisbanes/haze/pull/441)
+* Rename modifiers for clarity in [#452](https://github.com/chrisbanes/haze/pull/452)
+* [Sample] Hook up back button on Android in [#459](https://github.com/chrisbanes/haze/pull/459)
+* Remove expanded layer size in [#461](https://github.com/chrisbanes/haze/pull/461)
+* Small tidy ups ready for release in [#463](https://github.com/chrisbanes/haze/pull/463)
 
 **Full Changelog**: https://github.com/chrisbanes/haze/compare/1.1.1...1.2.0
 
 ## 1.1.1 <small>2024-12-04</small> { id="1.1.1" }
 
 ### Changed
-* Use onPlaced for screenshot tests in #433
+* Use onPlaced for screenshot tests in [#433](https://github.com/chrisbanes/haze/pull/433)
 
 **Full Changelog**: https://github.com/chrisbanes/haze/compare/1.1.0...1.1.1
 
@@ -1442,14 +1442,14 @@ A small quality of life change, but the documentation website is now versioned: 
 🆕 Input Scale - A new feature in this release is being able to set the [input scale](https://chrisbanes.github.io/haze/latest/usage/#input-scale), allowing you to downscale content for _potential_ performance gains.
 
 ### Added
-* Add inputScale in #416
-* Improve HazeInputScale API in #423
-* Add automatic HazeInputScale in #427
+* Add inputScale in [#416](https://github.com/chrisbanes/haze/pull/416)
+* Improve HazeInputScale API in [#423](https://github.com/chrisbanes/haze/pull/423)
+* Add automatic HazeInputScale in [#427](https://github.com/chrisbanes/haze/pull/427)
 
 ### Changed
-* Reduce variance in benchmarks in #418
-* More benchmark consistency work in #424
-* Remove noise scaling on Android in #428
+* Reduce variance in benchmarks in [#418](https://github.com/chrisbanes/haze/pull/418)
+* More benchmark consistency work in [#424](https://github.com/chrisbanes/haze/pull/424)
+* Remove noise scaling on Android in [#428](https://github.com/chrisbanes/haze/pull/428)
 
 **Full Changelog**: https://github.com/chrisbanes/haze/compare/1.0.2...1.1.0
 
@@ -1460,20 +1460,20 @@ A small quality of life change, but the documentation website is now versioned: 
 🆕 Ability to control where the blurring effect is used - You can now control where the blur effect is used. Specifically for Android, there's more information [here](https://chrisbanes.github.io/haze/faq/#what-versions-of-android-does-haze-work-on).
 
 ### Added
-* Add blurEnabled on HazeChildScope property in #408
+* Add blurEnabled on HazeChildScope property in [#408](https://github.com/chrisbanes/haze/pull/408)
 
 **Full Changelog**: https://github.com/chrisbanes/haze/compare/1.0.1...1.0.2
 
 ## 1.0.1 <small>2024-11-11</small> { id="1.0.1" }
 
 ### Added
-* Add `preferPerformance` flag on HazeProgressive in #401
+* Add `preferPerformance` flag on HazeProgressive in [#401](https://github.com/chrisbanes/haze/pull/401)
 
 ### Changed
-* Cache RenderEffects in #402
+* Cache RenderEffects in [#402](https://github.com/chrisbanes/haze/pull/402)
 
 ### Fixed
-* Implement fallback for HazeProgressive in #400
+* Implement fallback for HazeProgressive in [#400](https://github.com/chrisbanes/haze/pull/400)
 
 **Full Changelog**: https://github.com/chrisbanes/haze/compare/1.0.0...1.0.1
 
@@ -1484,26 +1484,26 @@ This is the first stable 1.0.0 release! 🎉
 For a full list of changes since 0.7.3, see the [migration guide](https://chrisbanes.github.io/haze/migrating-1.0/).
 
 ### New Contributors
-* @Sanlorng made their first contribution in #306
+* [@Sanlorng](https://github.com/Sanlorng) made their first contribution in [#306](https://github.com/chrisbanes/haze/pull/306)
 
 **Full Changelog**: https://github.com/chrisbanes/haze/compare/0.7.3...1.0.0
 
 ## 0.9.0-rc03 <small>2024-11-02</small> { id="0.9.0-rc03" }
 
 ### Changed
-* Remove LayoutAwareModifierNode and onPlaced again in #383
+* Remove LayoutAwareModifierNode and onPlaced again in [#383](https://github.com/chrisbanes/haze/pull/383)
 
 ### Fixed
-* Fix crashes caused by blurRadius of 0px in #382
+* Fix crashes caused by blurRadius of 0px in [#382](https://github.com/chrisbanes/haze/pull/382)
 
 **Full Changelog**: https://github.com/chrisbanes/haze/compare/0.9.0-rc02...0.9.0-rc03
 
 ## 0.9.0-rc02 <small>2024-10-26</small> { id="0.9.0-rc02" }
 
 ### Changed
-* Doc updates for Haze v0.9 in #369
-* Upgrade to Robolectric 4.14-beta-1 in #370
-* Start using LayoutAwareModifierNode and onPlaced again in #372
+* Doc updates for Haze v0.9 in [#369](https://github.com/chrisbanes/haze/pull/369)
+* Upgrade to Robolectric 4.14-beta-1 in [#370](https://github.com/chrisbanes/haze/pull/370)
+* Start using LayoutAwareModifierNode and onPlaced again in [#372](https://github.com/chrisbanes/haze/pull/372)
 
 **Full Changelog**: https://github.com/chrisbanes/haze/compare/0.9.0-rc01...0.9.0-rc02
 
@@ -1514,17 +1514,17 @@ For a full list of changes since 0.7.3, see the [migration guide](https://chrisb
 Performance improvements for progressive blur - On platforms which support runtime shaders (everything other than Android SDK < 33), progressive is ~1.9x faster than before, through the usage of a new (custom) runtime shader.
 
 ### Added
-* Add runtime shader for progressive blur in #368
+* Add runtime shader for progressive blur in [#368](https://github.com/chrisbanes/haze/pull/368)
 
 ### Changed
-* Small micro optimizations in #364
+* Small micro optimizations in [#364](https://github.com/chrisbanes/haze/pull/364)
 
 **Full Changelog**: https://github.com/chrisbanes/haze/compare/0.9.0-beta04.1...0.9.0-rc01
 
 ## 0.9.0-beta04.1 <small>2024-10-16</small> { id="0.9.0-beta04.1" }
 
 ### Fixed
-* Fix defaults for blurRadius and noiseFactor in #361
+* Fix defaults for blurRadius and noiseFactor in [#361](https://github.com/chrisbanes/haze/pull/361)
 
 **Full Changelog**: https://github.com/chrisbanes/haze/compare/0.9.0-beta04...0.9.0-beta04.1
 
@@ -1548,21 +1548,21 @@ We now have access to progressive blurring with an API very similar to the `Brus
 The styling APIs have changed again (sorry about that), but I'm feeling much better about the new API. We now have a the LocalHazeStyle composition local (for global styling), `style` parameter on hazeChild for node-specific, and then the individual properties on hazeChild `block`.
 
 ### Added
-* Progressive blur in #346
-* Add ExoPlayer sample in #356
+* Progressive blur in [#346](https://github.com/chrisbanes/haze/pull/346)
+* Add ExoPlayer sample in [#356](https://github.com/chrisbanes/haze/pull/356)
 
 ### Changed
-* More benchmark tests (and perf improvements) in #349
-* Throw error on descendant layouts in #357
-* Style improvements for 0.9.x in #360
+* More benchmark tests (and perf improvements) in [#349](https://github.com/chrisbanes/haze/pull/349)
+* Throw error on descendant layouts in [#357](https://github.com/chrisbanes/haze/pull/357)
+* Style improvements for 0.9.x in [#360](https://github.com/chrisbanes/haze/pull/360)
 
 **Full Changelog**: https://github.com/chrisbanes/haze/compare/0.9.0-beta03...0.9.0-beta04
 
 ## 0.9.0-beta03 <small>2024-10-04</small> { id="0.9.0-beta03" }
 
 ### Changed
-* Only use a GraphicsLayer on Android on hw-accel canvases in #341
-* Remove the unused defaultStyle vars in #342
+* Only use a GraphicsLayer on Android on hw-accel canvases in [#341](https://github.com/chrisbanes/haze/pull/341)
+* Remove the unused defaultStyle vars in [#342](https://github.com/chrisbanes/haze/pull/342)
 
 **Full Changelog**: https://github.com/chrisbanes/haze/compare/0.9.0-beta02...0.9.0-beta03
 
@@ -1574,11 +1574,11 @@ The styling APIs have changed again (sorry about that), but I'm feeling much bet
 - Lots of API tweaks!
 
 ### Added
-* Add alpha param to hazeChild in #313
+* Add alpha param to hazeChild in [#313](https://github.com/chrisbanes/haze/pull/313)
 
 ### Changed
-* Tidy up API for v0.9.0 in #330
-* Disable invalidation tick in #331
+* Tidy up API for v0.9.0 in [#330](https://github.com/chrisbanes/haze/pull/330)
+* Disable invalidation tick in [#331](https://github.com/chrisbanes/haze/pull/331)
 
 **Full Changelog**: https://github.com/chrisbanes/haze/compare/0.9.0-beta01...0.9.0-beta02
 
@@ -1592,50 +1592,50 @@ The styling APIs have changed again (sorry about that), but I'm feeling much bet
 - (New) FluentMaterials class, which mimics Windows blurring styles. Thanks @Sanlorng!
 
 ### Added
-* Add FluentMaterials by @Sanlorng in #306
-* Add lambda version of HazeChild in #309
+* Add FluentMaterials by [@Sanlorng](https://github.com/Sanlorng) in [#306](https://github.com/chrisbanes/haze/pull/306)
+* Add lambda version of HazeChild in [#309](https://github.com/chrisbanes/haze/pull/309)
 
 ### New Contributors
-* @Sanlorng made their first contribution in #306
+* [@Sanlorng](https://github.com/Sanlorng) made their first contribution in [#306](https://github.com/chrisbanes/haze/pull/306)
 
 **Full Changelog**: https://github.com/chrisbanes/haze/compare/0.9.0-alpha08...0.9.0-beta01
 
 ## 0.9.0-alpha08 <small>2024-08-21</small> { id="0.9.0-alpha08" }
 
 ### Added
-* Add Brush suppport for tints in #298
+* Add Brush suppport for tints in [#298](https://github.com/chrisbanes/haze/pull/298)
 
 **Full Changelog**: https://github.com/chrisbanes/haze/compare/0.9.0-alpha07...0.9.0-alpha08
 
 ## 0.9.0-alpha07 <small>2024-08-15</small> { id="0.9.0-alpha07" }
 
 ### Fixed
-* Add workaround for invalidations not happening on Skia backed platforms in #296
+* Add workaround for invalidations not happening on Skia backed platforms in [#296](https://github.com/chrisbanes/haze/pull/296)
 
 **Full Changelog**: https://github.com/chrisbanes/haze/compare/0.9.0-alpha06...0.9.0-alpha07
 
 ## 0.9.0-alpha06 <small>2024-08-07</small> { id="0.9.0-alpha06" }
 
 ### Fixed
-* Fix clipping size in #288
+* Fix clipping size in [#288](https://github.com/chrisbanes/haze/pull/288)
 
 **Full Changelog**: https://github.com/chrisbanes/haze/compare/0.9.0-alpha05...0.9.0-alpha06
 
 ## 0.9.0-alpha05 <small>2024-08-01</small> { id="0.9.0-alpha05" }
 
 ### Changed
-* Remove shape clipping in #287
+* Remove shape clipping in [#287](https://github.com/chrisbanes/haze/pull/287)
 
 **Full Changelog**: https://github.com/chrisbanes/haze/compare/0.9.0-alpha04...0.9.0-alpha05
 
 ## 0.9.0-alpha04 <small>2024-07-23</small> { id="0.9.0-alpha04" }
 
 ### Changed
-* Implement better edges in #275
-* Invalidate the render effect on size changes in #278
+* Implement better edges in [#275](https://github.com/chrisbanes/haze/pull/275)
+* Invalidate the render effect on size changes in [#278](https://github.com/chrisbanes/haze/pull/278)
 
 ### Fixed
-* Fix clipping for rectangles in #279
+* Fix clipping for rectangles in [#279](https://github.com/chrisbanes/haze/pull/279)
 
 **Full Changelog**: https://github.com/chrisbanes/haze/compare/0.9.0-alpha03...0.9.0-alpha04
 
@@ -1646,24 +1646,24 @@ The styling APIs have changed again (sorry about that), but I'm feeling much bet
 🆕 Masks - You can now supply a `Brush` to `hazeChild` which will act as a mask. The mask allows things like gradient blurs, by supplying a `Brush.verticalGradient` or similar.
 
 ### Added
-* Add ability to provide mask for blurred areas in #267
+* Add ability to provide mask for blurred areas in [#267](https://github.com/chrisbanes/haze/pull/267)
 
 ### Changed
-* Revert usage of Poko in #268
-* Turn off auto invalidation in #271
-* Revert "Update plugin mavenpublish to v0.29.0" in #273
+* Revert usage of Poko in [#268](https://github.com/chrisbanes/haze/pull/268)
+* Turn off auto invalidation in [#271](https://github.com/chrisbanes/haze/pull/271)
+* Revert "Update plugin mavenpublish to v0.29.0" in [#273](https://github.com/chrisbanes/haze/pull/273)
 
 ### Fixed
-* Throw error when background color is not specified in #265
-* Fix samples crashing in #270
-* Fix content node being placed at incorrect position in #272
+* Throw error when background color is not specified in [#265](https://github.com/chrisbanes/haze/pull/265)
+* Fix samples crashing in [#270](https://github.com/chrisbanes/haze/pull/270)
+* Fix content node being placed at incorrect position in [#272](https://github.com/chrisbanes/haze/pull/272)
 
 **Full Changelog**: https://github.com/chrisbanes/haze/compare/0.9.0-alpha02...0.9.0-alpha03
 
 ## 0.9.0-alpha02 <small>2024-07-17</small> { id="0.9.0-alpha02" }
 
 ### Fixed
-* Fix NPE from missing content layer in #263
+* Fix NPE from missing content layer in [#263](https://github.com/chrisbanes/haze/pull/263)
 
 **Full Changelog**: https://github.com/chrisbanes/haze/compare/0.9.0-alpha01...0.9.0-alpha02
 
@@ -1672,110 +1672,110 @@ The styling APIs have changed again (sorry about that), but I'm feeling much bet
 For more information, see https://chrisbanes.github.io/haze/migrating-0.9/
 
 ### Changed
-* [next] Initial upgrade to Compose Multiplatform 1.7.0-alpha in #250
-* New rendering mode in #259
-* Add some docs for 0.9 in #261
+* [next] Initial upgrade to Compose Multiplatform 1.7.0-alpha in [#250](https://github.com/chrisbanes/haze/pull/250)
+* New rendering mode in [#259](https://github.com/chrisbanes/haze/pull/259)
+* Add some docs for 0.9 in [#261](https://github.com/chrisbanes/haze/pull/261)
 
 **Full Changelog**: https://github.com/chrisbanes/haze/compare/0.7.3...0.9.0-alpha01
 
 ## 0.7.3 <small>2024-07-08</small> { id="0.7.3" }
 
 ### Changed
-* Integrate GlobalPositionAwareModifierNode into Haze modifiers in #246
-* Add ListOverImage sample in #248
+* Integrate GlobalPositionAwareModifierNode into Haze modifiers in [#246](https://github.com/chrisbanes/haze/pull/246)
+* Add ListOverImage sample in [#248](https://github.com/chrisbanes/haze/pull/248)
 
 **Full Changelog**: https://github.com/chrisbanes/haze/compare/0.7.2...0.7.3
 
 ## 0.7.2 <small>2024-06-17</small> { id="0.7.2" }
 
 ### Changed
-* Web updates (JS/Canvas) by @nevrozza in #228
+* Web updates (JS/Canvas) by [@nevrozza](https://github.com/nevrozza) in [#228](https://github.com/chrisbanes/haze/pull/228)
 
 ### Fixed
-* Fix sample code in usage docs by @lhoyong in #211
-* Fix typo in naming of "lorem ipsum" placeholder value by @twyatt in #215
-* Fix CI and docs build in #237
+* Fix sample code in usage docs by [@lhoyong](https://github.com/lhoyong) in [#211](https://github.com/chrisbanes/haze/pull/211)
+* Fix typo in naming of "lorem ipsum" placeholder value by [@twyatt](https://github.com/twyatt) in [#215](https://github.com/chrisbanes/haze/pull/215)
+* Fix CI and docs build in [#237](https://github.com/chrisbanes/haze/pull/237)
 
 ### New Contributors
-* @lhoyong made their first contribution in #211
-* @twyatt made their first contribution in #215
-* @nevrozza made their first contribution in #228
+* [@lhoyong](https://github.com/lhoyong) made their first contribution in [#211](https://github.com/chrisbanes/haze/pull/211)
+* [@twyatt](https://github.com/twyatt) made their first contribution in [#215](https://github.com/chrisbanes/haze/pull/215)
+* [@nevrozza](https://github.com/nevrozza) made their first contribution in [#228](https://github.com/chrisbanes/haze/pull/228)
 
 **Full Changelog**: https://github.com/chrisbanes/haze/compare/0.7.1...0.7.2
 
 ## 0.7.1 <small>2024-05-01</small> { id="0.7.1" }
 
 ### Changed
-* Remove usage of LFS in #198
-* Kotlin 1.9.23 + CMP 1.6.2 in #199
-* Don't include test sources in API files in #204
+* Remove usage of LFS in [#198](https://github.com/chrisbanes/haze/pull/198)
+* Kotlin 1.9.23 + CMP 1.6.2 in [#199](https://github.com/chrisbanes/haze/pull/199)
+* Don't include test sources in API files in [#204](https://github.com/chrisbanes/haze/pull/204)
 
 ### Added
-* Add scroll behavior to Scaffold sample in #197
+* Add scroll behavior to Scaffold sample in [#197](https://github.com/chrisbanes/haze/pull/197)
 
 ### Fixed
-* Fix glitch with clipping content out in #205
-* Reset state when LazyLayout reuses node in #203
-* [Android] Fix dialog being offset for non edge-to-edge windows in #206
-* Fix content clip path at edges in #207
+* Fix glitch with clipping content out in [#205](https://github.com/chrisbanes/haze/pull/205)
+* Reset state when LazyLayout reuses node in [#203](https://github.com/chrisbanes/haze/pull/203)
+* [Android] Fix dialog being offset for non edge-to-edge windows in [#206](https://github.com/chrisbanes/haze/pull/206)
+* Fix content clip path at edges in [#207](https://github.com/chrisbanes/haze/pull/207)
 
 **Full Changelog**: https://github.com/chrisbanes/haze/compare/0.7.0...0.7.1
 
 ## 0.7.0 <small>2024-04-12</small> { id="0.7.0" }
 
 ### Changed
-* Enable Robolectric hardware rendering in #147
-* Tidy up settings.gradle.kts in #181
-* Remove deprecated library and APIs in #182
+* Enable Robolectric hardware rendering in [#147](https://github.com/chrisbanes/haze/pull/147)
+* Tidy up settings.gradle.kts in [#181](https://github.com/chrisbanes/haze/pull/181)
+* Remove deprecated library and APIs in [#182](https://github.com/chrisbanes/haze/pull/182)
 
 ### Fixed
-* Fix HazeChild being conditionally added in #174
+* Fix HazeChild being conditionally added in [#174](https://github.com/chrisbanes/haze/pull/174)
 
 **Full Changelog**: https://github.com/chrisbanes/haze/compare/0.6.2...0.7.0
 
 ## 0.6.2 <small>2024-03-10</small> { id="0.6.2" }
 
 ### Fixed
-* Fix corner radius not applying to the correct corners by @mikepenz in #162
+* Fix corner radius not applying to the correct corners by [@mikepenz](https://github.com/mikepenz) in [#162](https://github.com/chrisbanes/haze/pull/162)
 
 ### Added
-* [Test] Add test-case to verify rounded corners by @mikepenz in #163
+* [Test] Add test-case to verify rounded corners by [@mikepenz](https://github.com/mikepenz) in [#163](https://github.com/chrisbanes/haze/pull/163)
 
 ### New Contributors
-* @mikepenz made their first contribution in #162
+* [@mikepenz](https://github.com/mikepenz) made their first contribution in [#162](https://github.com/chrisbanes/haze/pull/162)
 
 **Full Changelog**: https://github.com/chrisbanes/haze/compare/0.6.1...0.6.2
 
 ## 0.6.1 <small>2024-03-09</small> { id="0.6.1" }
 
 ### Changed
-* Migrate samples to use Coil in #154
+* Migrate samples to use Coil in [#154](https://github.com/chrisbanes/haze/pull/154)
 
 ### Added
-* Add Kotlin WebAssembly support in #153
+* Add Kotlin WebAssembly support in [#153](https://github.com/chrisbanes/haze/pull/153)
 
 ### Fixed
-* [Android] Fix empty bounds handling in #160
+* [Android] Fix empty bounds handling in [#160](https://github.com/chrisbanes/haze/pull/160)
 
 **Full Changelog**: https://github.com/chrisbanes/haze/compare/0.6.0...0.6.1
 
 ## 0.6.0 <small>2024-03-06</small> { id="0.6.0" }
 
 ### Highlights
-- [iOS and Desktop] Fix edges not being blurred uniformly (#142). Big thanks to @Dynaruid for contributing this!
-- [Android] Fix artifacts on rounded edges (#132)
+- [iOS and Desktop] Fix edges not being blurred uniformly ([#142](https://github.com/chrisbanes/haze/pull/142)). Big thanks to [@Dynaruid](https://github.com/Dynaruid) for contributing this!
+- [Android] Fix artifacts on rounded edges ([#132](https://github.com/chrisbanes/haze/issues/132))
 
 ### Changed
-* Use Poppins in screenshot testing in #144
+* Use Poppins in screenshot testing in [#144](https://github.com/chrisbanes/haze/pull/144)
 
 ### Fixed
-* Fixed where the edges appeared as if they were not properly blurred by @Dynaruid in #142
-* Fix Android clip/rounding issue in #133
-* Correct default value for Noise in Usage.md by @dev-weiqi in #149
+* Fixed where the edges appeared as if they were not properly blurred by [@Dynaruid](https://github.com/Dynaruid) in [#142](https://github.com/chrisbanes/haze/pull/142)
+* Fix Android clip/rounding issue in [#133](https://github.com/chrisbanes/haze/pull/133)
+* Correct default value for Noise in Usage.md by [@dev-weiqi](https://github.com/dev-weiqi) in [#149](https://github.com/chrisbanes/haze/pull/149)
 
 ### New Contributors
-* @Dynaruid made their first contribution in #142
-* @dev-weiqi made their first contribution in #149
+* [@Dynaruid](https://github.com/Dynaruid) made their first contribution in [#142](https://github.com/chrisbanes/haze/pull/142)
+* [@dev-weiqi](https://github.com/dev-weiqi) made their first contribution in [#149](https://github.com/chrisbanes/haze/pull/149)
 
 **Full Changelog**: https://github.com/chrisbanes/haze/compare/0.5.4...0.6.0
 
@@ -1794,7 +1794,7 @@ For more information, see https://chrisbanes.github.io/haze/migrating-0.9/
 ## 0.5.1 <small>2024-02-07</small> { id="0.5.1" }
 
 ### Fixed
-* Fix Android noise texture changing luminance in #126
+* Fix Android noise texture changing luminance in [#126](https://github.com/chrisbanes/haze/pull/126)
 
 **Full Changelog**: https://github.com/chrisbanes/haze/compare/0.5.0...0.5.1
 
@@ -1810,23 +1810,23 @@ For more information, see https://chrisbanes.github.io/haze/migrating-0.9/
 - 📜 (Android) New baseline profiles bundled in library. Thanks to @simonlebras for this.
 
 ### Changed
-* Merge :haze and :haze-jetpack-compose in #106
-* Lots of small fixes in #113
-* Optimize Android implementations in #115
+* Merge :haze and :haze-jetpack-compose in [#106](https://github.com/chrisbanes/haze/pull/106)
+* Lots of small fixes in [#113](https://github.com/chrisbanes/haze/pull/113)
+* Optimize Android implementations in [#115](https://github.com/chrisbanes/haze/pull/115)
 
 ### Added
-* Baseline profile by @simonlebras in #93
-* Baseline Profile tweaks in #95
-* Add HazeStyle class in #110
-* Add Haze Materials in #111
-* Add macrobenchmark tests in #116
+* Baseline profile by [@simonlebras](https://github.com/simonlebras) in [#93](https://github.com/chrisbanes/haze/pull/93)
+* Baseline Profile tweaks in [#95](https://github.com/chrisbanes/haze/pull/95)
+* Add HazeStyle class in [#110](https://github.com/chrisbanes/haze/pull/110)
+* Add Haze Materials in [#111](https://github.com/chrisbanes/haze/pull/111)
+* Add macrobenchmark tests in [#116](https://github.com/chrisbanes/haze/pull/116)
 
 ### Fixed
-* Fix Small Typo in Docs by @jorgedotcom in #100
+* Fix Small Typo in Docs by [@jorgedotcom](https://github.com/jorgedotcom) in [#100](https://github.com/chrisbanes/haze/pull/100)
 
 ### New Contributors
-* @simonlebras made their first contribution in #93
-* @jorgedotcom made their first contribution in #100
+* [@simonlebras](https://github.com/simonlebras) made their first contribution in [#93](https://github.com/chrisbanes/haze/pull/93)
+* [@jorgedotcom](https://github.com/jorgedotcom) made their first contribution in [#100](https://github.com/chrisbanes/haze/pull/100)
 
 **Full Changelog**: https://github.com/chrisbanes/haze/compare/0.4.5...0.5.0
 
@@ -1837,34 +1837,34 @@ For more information, see https://chrisbanes.github.io/haze/migrating-0.9/
 * Haze children from different Android windows (i.e. Dialogs) now work
 
 ### Fixed
-* Calculate areas in screen coordinates in #88
-* Merge Android implementations in #91
+* Calculate areas in screen coordinates in [#88](https://github.com/chrisbanes/haze/pull/88)
+* Merge Android implementations in [#91](https://github.com/chrisbanes/haze/pull/91)
 
 **Full Changelog**: https://github.com/chrisbanes/haze/compare/0.4.4...0.4.5
 
 ## 0.4.4 <small>2024-01-08</small> { id="0.4.4" }
 
 ### Fixed
-* Fix hazeChild tint not updating on Android base in #83
+* Fix hazeChild tint not updating on Android base in [#83](https://github.com/chrisbanes/haze/pull/83)
 
 ### Added
-* Add screenshot tests to verify `hazeChild` tint changes in #85
+* Add screenshot tests to verify `hazeChild` tint changes in [#85](https://github.com/chrisbanes/haze/pull/85)
 
 **Full Changelog**: https://github.com/chrisbanes/haze/compare/0.4.3...0.4.4
 
 ## 0.4.3 <small>2024-01-05</small> { id="0.4.3" }
 
 ### Fixed
-* Avoid using `RenderNode` blur implementation on API 31 for now. See #77
+* Avoid using `RenderNode` blur implementation on API 31 for now. See [#77](https://github.com/chrisbanes/haze/issues/77)
 * Transparent tints now work everywhere.
 
 ### Added
 * Allow setting a tint on each `hazeChild`
 
 ### Changed
-* Fix transparent tints causing crash on Android in #74
-* Skip RenderNode impl on API 31 in #79
-* Allow override tint on `hazeChild` in #81
+* Fix transparent tints causing crash on Android in [#74](https://github.com/chrisbanes/haze/pull/74)
+* Skip RenderNode impl on API 31 in [#79](https://github.com/chrisbanes/haze/pull/79)
+* Allow override tint on `hazeChild` in [#81](https://github.com/chrisbanes/haze/pull/81)
 
 **Full Changelog**: https://github.com/chrisbanes/haze/compare/0.4.2...0.4.3
 
@@ -1875,22 +1875,22 @@ For more information, see https://chrisbanes.github.io/haze/migrating-0.9/
 * `haze` and `hazeChild` causing previews to crash.
 
 ### Changed
-* Drop Android minimum sdk version to 21 in #61
-* No-op on Android impl when LocalInspectionMode is true in #72
+* Drop Android minimum sdk version to 21 in [#61](https://github.com/chrisbanes/haze/pull/61)
+* No-op on Android impl when LocalInspectionMode is true in [#72](https://github.com/chrisbanes/haze/pull/72)
 
 ### Added
-* Add screenshot testing with Roborazzi in #70
+* Add screenshot testing with Roborazzi in [#70](https://github.com/chrisbanes/haze/pull/70)
 
 **Full Changelog**: https://github.com/chrisbanes/haze/compare/0.4.1...0.4.2
 
 ## 0.4.1 <small>2023-12-12</small> { id="0.4.1" }
 
 ### Fixed
-* Apply Jetpack Compose Shape to HazeChild.kt on init by @almozavr in #55
-* Port #55 to :haze in #56
+* Apply Jetpack Compose Shape to HazeChild.kt on init by [@almozavr](https://github.com/almozavr) in [#55](https://github.com/chrisbanes/haze/pull/55)
+* Port [#55](https://github.com/chrisbanes/haze/pull/55) to :haze in [#56](https://github.com/chrisbanes/haze/pull/56) by [@almozavr](https://github.com/almozavr)
 
 ### New Contributors
-* @almozavr made their first contribution in #55
+* [@almozavr](https://github.com/almozavr) made their first contribution in [#55](https://github.com/chrisbanes/haze/pull/55)
 
 **Full Changelog**: https://github.com/chrisbanes/haze/compare/0.4.0...0.4.1
 
@@ -1931,13 +1931,13 @@ Box {
 ```
 
 ### Changed
-* Update to Kotlin 1.9.20 in #27
-* API refactor in #36
-* Small API tidy-ups in #53
-* More API tweaks in #54
+* Update to Kotlin 1.9.20 in [#27](https://github.com/chrisbanes/haze/pull/27)
+* API refactor in [#36](https://github.com/chrisbanes/haze/pull/36)
+* Small API tidy-ups in [#53](https://github.com/chrisbanes/haze/pull/53)
+* More API tweaks in [#54](https://github.com/chrisbanes/haze/pull/54)
 
 ### Fixed
-* Fix position issue by @MohamedRejeb in #52
+* Fix position issue by [@MohamedRejeb](https://github.com/MohamedRejeb) in [#52](https://github.com/chrisbanes/haze/pull/52)
 
 **Full Changelog**: https://github.com/chrisbanes/haze/compare/0.3.1...0.4.0
 
@@ -1946,7 +1946,7 @@ Box {
 Small hotfix. We now build Android and JVM targets outputting Java 11 bytecode.
 
 ### Fixed
-* Fix JVM targets in #28
+* Fix JVM targets in [#28](https://github.com/chrisbanes/haze/pull/28)
 
 **Full Changelog**: https://github.com/chrisbanes/haze/compare/0.3.0...0.3.1
 
@@ -1954,33 +1954,33 @@ Small hotfix. We now build Android and JVM targets outputting Java 11 bytecode.
 
 ### Added
 * 🆕 Round Rect support - We now have support for rounded rectangles, thanks to @MohamedRejeb.
-* Add RoundRect support by @MohamedRejeb in #16
+* Add RoundRect support by [@MohamedRejeb](https://github.com/MohamedRejeb) in [#16](https://github.com/chrisbanes/haze/pull/16)
 
 ### Changed
-* Apply noise texture using HARD_LIGHT in #21
-* Use Metalava to track public API in #23
-* Provide more customization in the API in #22
+* Apply noise texture using HARD_LIGHT in [#21](https://github.com/chrisbanes/haze/pull/21)
+* Use Metalava to track public API in [#23](https://github.com/chrisbanes/haze/pull/23)
+* Provide more customization in the API in [#22](https://github.com/chrisbanes/haze/pull/22)
 
 ### New Contributors
-* @MohamedRejeb made their first contribution in #16
+* [@MohamedRejeb](https://github.com/MohamedRejeb) made their first contribution in [#16](https://github.com/chrisbanes/haze/pull/16)
 
 **Full Changelog**: https://github.com/chrisbanes/haze/compare/v0.2.0...0.3.0
 
 ## 0.2.0 <small>2023-11-01</small> { id="0.2.0" }
 
 ### Changed
-* Update Android sample to use haze-jetpack-compose in #9
-* Use NodeElement instead of composed by @qdsfdhvh in #13
-* Migrate Android implementations to Modifier.Node in #15
+* Update Android sample to use haze-jetpack-compose in [#9](https://github.com/chrisbanes/haze/pull/9)
+* Use NodeElement instead of composed by [@qdsfdhvh](https://github.com/qdsfdhvh) in [#13](https://github.com/chrisbanes/haze/pull/13)
+* Migrate Android implementations to Modifier.Node in [#15](https://github.com/chrisbanes/haze/pull/15)
 
 ### Added
-* Add noise to Android implementation in #12
+* Add noise to Android implementation in [#12](https://github.com/chrisbanes/haze/pull/12)
 
 ### Fixed
-* Fix Skiko backed Haze not displaying multiple Rects in #17
+* Fix Skiko backed Haze not displaying multiple Rects in [#17](https://github.com/chrisbanes/haze/pull/17)
 
 ### New Contributors
-* @qdsfdhvh made their first contribution in #13
+* [@qdsfdhvh](https://github.com/qdsfdhvh) made their first contribution in [#13](https://github.com/chrisbanes/haze/pull/13)
 
 **Full Changelog**: https://github.com/chrisbanes/haze/compare/v0.1.0...v0.2.0
 

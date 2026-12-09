@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import assertk.assertThat
 import assertk.assertions.isEqualTo
 import assertk.assertions.isGreaterThan
+import assertk.assertions.isTrue
 import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.sample.components.GlassBottomTabs
 import dev.chrisbanes.haze.sample.components.GlassButton
@@ -136,7 +137,7 @@ class GlassMusicComponentsTest : ContextTest() {
       moveTo(Offset(width * 0.9f, height / 2f))
       up()
     }
-    runOnIdle { assertThat(checked).isEqualTo(true) }
+    runOnIdle { assertThat(checked).isTrue() }
   }
 
   @Test
@@ -157,7 +158,7 @@ class GlassMusicComponentsTest : ContextTest() {
     }
     runOnIdle {
       assertThat(sliderValue).isGreaterThan(0.7f)
-      assertThat(checked).isEqualTo(true)
+      assertThat(checked).isTrue()
     }
   }
 
@@ -190,7 +191,7 @@ class GlassMusicComponentsTest : ContextTest() {
     onNodeWithContentDescription("Toggle music").performClick()
     runOnIdle {
       assertThat(clicks).isEqualTo(1)
-      assertThat(checked).isEqualTo(true)
+      assertThat(checked).isTrue()
     }
   }
 

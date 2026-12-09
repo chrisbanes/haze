@@ -12,6 +12,7 @@ import assertk.assertFailure
 import assertk.assertThat
 import assertk.assertions.isEqualTo
 import assertk.assertions.isInstanceOf
+import assertk.assertions.isNull
 import assertk.assertions.messageContains
 import kotlin.test.Test
 
@@ -287,7 +288,7 @@ class GlassImageMetricsTest {
     )
 
     assertThat(transparent.alphaCoverage(IntRect(0, 0, 4, 1))).isEqualTo(0f)
-    assertThat(transparent.horizontalAlphaSpan(y = 0)).isEqualTo(null)
+    assertThat(transparent.horizontalAlphaSpan(y = 0)).isNull()
   }
 
   @Test

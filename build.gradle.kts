@@ -32,10 +32,15 @@ val checkPublicApiDocumentation = tasks.register("checkPublicApiDocumentation") 
   description = "Checks that public API documentation generates without warnings."
 }
 
-tasks.named("check") {
-  dependsOn(checkPublicApiDocumentation)
+val checkRepositoryConventions = tasks.register("checkRepositoryConventions") {
+  group = "verification"
+  description = "Checks repository source and changelog conventions."
   // gradle/build-logic is an included build, so `check` doesn't reach its tests by name.
   dependsOn(gradle.includedBuild("build-logic").task(":convention:test"))
+}
+
+tasks.named("check") {
+  dependsOn(checkPublicApiDocumentation, checkRepositoryConventions)
 }
 
 // gradle/build-logic is an included build, so `check` and `spotlessCheck` don't reach its tasks by name.

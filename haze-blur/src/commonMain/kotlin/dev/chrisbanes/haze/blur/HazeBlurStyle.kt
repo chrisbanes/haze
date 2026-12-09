@@ -44,6 +44,8 @@ public val LocalHazeBlurStyle: ProvidableCompositionLocal<HazeBlurStyle> =
  * hoist them. Built-in material presets compare by value. A Style never owns renderer or
  * platform resources. Lists passed to [HazeBlurStyleScope.colorEffects] are snapshotted each time
  * the block runs.
+ *
+ * Future minor releases may add subtypes. Keep an `else` branch when you match exhaustively with `when`.
  */
 @Immutable
 public sealed interface HazeBlurStyle {
@@ -141,6 +143,8 @@ internal fun HazeBlurStyle.replay(scope: HazeBlurStyleScope) {
  * Property functions validate values when the Style's block runs. Invalid values throw
  * [IllegalArgumentException], except that [blurRadius], [noiseFactor] and [alpha] are clamped into
  * their valid ranges, so animation overshoot never throws.
+ *
+ * Future minor releases may add subtypes. Keep an `else` branch when you match exhaustively with `when`.
  */
 public sealed interface HazeBlurStyleScope {
   /** Enables or disables the blur pass. */
@@ -288,6 +292,8 @@ internal fun resolveHazeBlurStyle(
  * - [BlendMode.DstIn] is exact for any tint.
  * - [BlendMode.Clear], [BlendMode.SrcOut] and [BlendMode.DstAtop] are unsupported there, and draw
  *   at full coverage, ignoring the mask, progressive effect and alpha.
+ *
+ * Future minor releases may add subtypes. Keep an `else` branch when you match exhaustively with `when`.
  */
 @Stable
 public sealed interface HazeColorEffect {

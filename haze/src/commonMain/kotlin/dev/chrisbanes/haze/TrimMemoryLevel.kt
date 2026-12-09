@@ -6,6 +6,8 @@ package dev.chrisbanes.haze
 /**
  * Relative severity of a request to release cached rendering resources.
  *
+ * Future minor releases may add entries. Keep an `else` branch when you match exhaustively with `when`.
+ *
  * @property severity Comparable severity used to order increasingly urgent requests.
  */
 public enum class TrimMemoryLevel(public val severity: Int) {

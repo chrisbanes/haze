@@ -5,6 +5,8 @@ package dev.chrisbanes.haze.sample
 
 import assertk.assertThat
 import assertk.assertions.isEqualTo
+import assertk.assertions.isFalse
+import assertk.assertions.isTrue
 import kotlin.test.Test
 
 class GlassMusicPlayerStateTest {
@@ -28,7 +30,7 @@ class GlassMusicPlayerStateTest {
     state.updateShuffleEnabled(true)
     state.updateShuffleEnabled(false)
     state.next()
-    assertThat(state.shuffleEnabled).isEqualTo(false)
+    assertThat(state.shuffleEnabled).isFalse()
     assertThat(state.currentTrackIndex).isEqualTo(0)
   }
 
@@ -42,7 +44,7 @@ class GlassMusicPlayerStateTest {
     state.endSeeking()
 
     assertThat(state.positionMillis).isEqualTo(state.currentTrack.durationMillis)
-    assertThat(state.isPlaying).isEqualTo(true)
+    assertThat(state.isPlaying).isTrue()
   }
 
   @Test

@@ -21,6 +21,10 @@ class PreflightPlanTest(unittest.TestCase):
         self.assertEqual(python_dirs, [])
         self.assertIn("Docs-only", notes[0])
 
+    def test_changelog_only_runs_repository_checks(self):
+        tasks, _, _ = self.plan("CHANGELOG.md", "docs/performance.md")
+        self.assertEqual(tasks, [":checkRepositoryConventions"])
+
     def test_glass_change_runs_dependent_screenshot_suites(self):
         tasks, _, _ = self.plan("haze-glass/src/commonMain/kotlin/dev/chrisbanes/haze/glass/GlassOptics.kt")
         self.assertIn(":haze-glass:check", tasks)
@@ -43,7 +47,7 @@ class PreflightPlanTest(unittest.TestCase):
         tasks, _, _ = self.plan("haze-screenshot-tests/src/jvmTest/kotlin/Foo.kt")
         self.assertEqual(
             tasks,
-            [":haze-screenshot-tests:spotlessCheck", ":haze-screenshot-tests:verifyScreenshotMatrixPr"],
+            [":checkRepositoryConventions", ":haze-screenshot-tests:spotlessCheck", ":haze-screenshot-tests:verifyScreenshotMatrixPr"],
         )
 
     def test_layoutlib_smoke_runs_for_haze_sources_and_smoke_changes(self):
@@ -54,7 +58,7 @@ class PreflightPlanTest(unittest.TestCase):
 
     def test_benchmark_change_does_not_cascade_through_baseline_profiles(self):
         tasks, _, _ = self.plan("internal/benchmark/src/main/kotlin/Foo.kt")
-        self.assertEqual(tasks, [":internal:benchmark:check"])
+        self.assertEqual(tasks, [":checkRepositoryConventions", ":internal:benchmark:check"])
 
     def test_build_logic_and_unknown_paths_fail_closed(self):
         for path in (

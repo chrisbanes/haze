@@ -429,7 +429,7 @@ class BlurCustomShaderHardwareInstrumentationTest {
       Log.i("Haze1730", "crossing live fault=$fault injected=$injected restored=$restored")
       assertThat(restored, "$fault live restored").isEqualTo(observed.getValue("normal"))
       val result = intervals.getValue(fault)
-      assertThat(result.first < 13.975 || result.second > 14.025, "$fault must fail crossing containment").isEqualTo(true)
+      assertThat(result.first < 13.975 || result.second > 14.025, "$fault must fail crossing containment").isTrue()
     }
   }
 

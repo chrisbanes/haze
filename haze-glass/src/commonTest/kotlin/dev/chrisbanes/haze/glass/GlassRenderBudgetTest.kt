@@ -204,7 +204,7 @@ class GlassRenderBudgetTest {
       listOf(GlassRetainedLayer(GlassRetainedLayerKind.Source, IntSize(4097, 1))),
     )
 
-    assertThat(plan.fitsGlassRenderBudget()).isEqualTo(false)
+    assertThat(plan.fitsGlassRenderBudget()).isFalse()
   }
 
   @Test
@@ -217,7 +217,7 @@ class GlassRenderBudgetTest {
     )
 
     assertThat(plan.retainedPixelCountOrNull()).isEqualTo(16_777_217L)
-    assertThat(plan.fitsGlassRenderBudget()).isEqualTo(false)
+    assertThat(plan.fitsGlassRenderBudget()).isFalse()
   }
 
   @Test

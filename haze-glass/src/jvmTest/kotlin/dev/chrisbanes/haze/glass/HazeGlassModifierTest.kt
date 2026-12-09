@@ -1046,7 +1046,7 @@ class HazeGlassModifierTest : ContextTest() {
 
     val effect = factory.effects.single()
     val renderer = effect.delegate.delegate
-    assertThat(effect.delegate.observesPointerEvents).isEqualTo(false)
+    assertThat(effect.delegate.observesPointerEvents).isFalse()
     assertThat(effect.delegate.interactionLightRadiusFraction).isEqualTo(0.8f)
     assertThat(effect.delegate.interactionPositionAnimationSpec).isEqualTo(initialPositionSpec)
 
@@ -1059,7 +1059,7 @@ class HazeGlassModifierTest : ContextTest() {
 
     assertThat(factory.effects.single()).isSameInstanceAs(effect)
     assertThat(effect.delegate.delegate).isSameInstanceAs(renderer)
-    assertThat(effect.delegate.observesPointerEvents).isEqualTo(true)
+    assertThat(effect.delegate.observesPointerEvents).isTrue()
     assertThat(effect.delegate.interactionLightRadiusFraction).isEqualTo(1.2f)
     assertThat(effect.delegate.interactionPositionAnimationSpec)
       .isEqualTo(replacementPositionSpec)
@@ -1069,7 +1069,7 @@ class HazeGlassModifierTest : ContextTest() {
 
     assertThat(factory.effects.single()).isSameInstanceAs(effect)
     assertThat(effect.delegate.delegate).isSameInstanceAs(renderer)
-    assertThat(effect.delegate.observesPointerEvents).isEqualTo(false)
+    assertThat(effect.delegate.observesPointerEvents).isFalse()
     assertThat(effect.delegate.interactionLightRadiusFraction)
       .isEqualTo(GlassDefaults.interactionLightRadiusFraction)
     assertThat(effect.delegate.interactionPositionAnimationSpec)

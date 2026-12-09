@@ -44,6 +44,7 @@ import androidx.test.filters.SdkSuppress
 import assertk.assertThat
 import assertk.assertions.isCloseTo
 import assertk.assertions.isEqualTo
+import assertk.assertions.isFalse
 import assertk.assertions.isGreaterThan
 import assertk.assertions.isLessThan
 import assertk.assertions.isNull
@@ -92,7 +93,7 @@ class SolidColorBlurRenderEffectInstrumentationTest {
         val params = parameters(mask = solid.asBrush())
         assertThat(params.progressive).isNull()
         assertThat(params.mask).isEqualTo(solid.asBrush())
-        assertThat(params.retainInputWhenMasked).isEqualTo(false)
+        assertThat(params.retainInputWhenMasked).isFalse()
         val reference = captureEffect(parameters(mask = shader.asBrush()))
         assertMaskedInput(reference, alpha, "minimum-platform ShaderBrush fallback $alpha")
         val actual = captureEffect(params)
@@ -195,7 +196,7 @@ class SolidColorBlurRenderEffectInstrumentationTest {
         for (effect in dstEffects) {
           val params = parameters(mask = caller.asBrush(), effects = listOf(effect))
           assertThat(params.progressive).isNull()
-          assertThat(params.retainInputWhenMasked).isEqualTo(false)
+          assertThat(params.retainInputWhenMasked).isFalse()
           later(destination, Request(params, useChecker = false)) { (expected, actual) ->
             compare(actual, expected, "Dst caller minimum-platform fallback $alpha")
             assertMaskedInput(actual, alpha, "Dst caller fallback composite")

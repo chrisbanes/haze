@@ -196,7 +196,7 @@ class RuntimeShaderGlassDelegateAndroidHostTest : ContextTest() {
         waitForIdle()
         val pixels = onNodeWithTag("optics").captureToImage().toPixelMap()
         val delegate = checkNotNull(effect.delegate as? RuntimeShaderGlassDelegate)
-        assertThat(delegate.fusedInputKey?.cornerShader?.isContinuous).isEqualTo(true)
+        assertThat(delegate.fusedInputKey?.cornerShader?.isContinuous).isNotNull().isTrue()
         assertThat(delegate.fusedInputKey?.circularOptics).isEqualTo(expectCircularOptics)
         assertThat(pixels[pixels.width / 2, pixels.height / 2].alpha).isGreaterThan(0.5f)
       }

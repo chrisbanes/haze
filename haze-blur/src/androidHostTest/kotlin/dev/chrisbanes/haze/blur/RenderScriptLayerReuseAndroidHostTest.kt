@@ -326,7 +326,7 @@ class RenderScriptLayerReuseAndroidHostTest : ScreenshotTest() {
       val step = h.redraw(this)
       repeat(2) { h.redraw(this) }
 
-      assertThat(h.delegate.currentJob?.isActive).isEqualTo(true)
+      assertThat(h.delegate.currentJob?.isActive).isNotNull().isTrue()
       assertThat(presented.filter { it.first != it.second }, "mis-scaled presentations").isEmpty()
       // The capture now covers about 23px; presented at the old scale, this pixel would stay white.
       assertThat(step[60, 50].red).isCloseTo(1f, 0.05f)

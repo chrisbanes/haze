@@ -108,7 +108,7 @@ class GlassRenderEffectKeysTest {
 
     assertThat(key.plan.effectiveRadiusPx)
       .isEqualTo(SemanticBlurKernel.MAX_PROGRESSIVE_RADIUS_PX)
-    assertThat(key.plan.usesNativeWideBlur).isEqualTo(false)
+    assertThat(key.plan.usesNativeWideBlur).isFalse()
   }
 
   @Test

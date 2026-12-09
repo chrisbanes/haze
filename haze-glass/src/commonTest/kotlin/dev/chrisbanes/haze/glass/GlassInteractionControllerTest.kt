@@ -340,14 +340,14 @@ class GlassInteractionControllerTest : ContextTest() {
 
     onNodeWithTag("glass").performTouchInput { down(Offset(20f, 30f)) }
     waitForIdle()
-    assertThat(runtime(effect).currentInteractionSignals.rawPressed).isEqualTo(true)
+    assertThat(runtime(effect).currentInteractionSignals.rawPressed).isTrue()
 
     size = 0.dp
     waitForIdle()
     onNodeWithTag("glass").performTouchInput { up() }
     waitForIdle()
 
-    assertThat(runtime(effect).currentInteractionSignals.rawPressed).isEqualTo(false)
+    assertThat(runtime(effect).currentInteractionSignals.rawPressed).isFalse()
     assertThat(renderState(effect).lightingIntensity).isEqualTo(0f)
   }
 

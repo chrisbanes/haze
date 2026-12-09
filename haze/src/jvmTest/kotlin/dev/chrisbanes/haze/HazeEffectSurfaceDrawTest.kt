@@ -2261,7 +2261,7 @@ class HazeEffectSurfaceDrawTest {
       assertThat(renderer.disagreements, "$label draws where hasDrawableInput differs from inputSnapshot").isEqualTo(0)
     }
     waitForIdle()
-    assertThat(renderer.draws.lastOrNull(), "$label appears").isEqualTo(true)
+    assertThat(renderer.draws.lastOrNull(), "$label appears").isNotNull().isTrue()
     assertAgreement()
 
     fun assertUnavailable(phase: String, makeUnavailable: () -> Unit) {

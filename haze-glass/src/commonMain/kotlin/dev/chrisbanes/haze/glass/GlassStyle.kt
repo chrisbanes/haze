@@ -63,6 +63,8 @@ public val LocalGlassStyle: ProvidableCompositionLocal<GlassStyle> =
  * renderers consume every supported authored channel. Limited renderers preserve supported
  * channels, approximate supported lighting, and omit unsupported base and interaction optics.
  * Selection is automatic; callers do not need a capability check or a second fallback Style.
+ *
+ * Future minor releases may add subtypes. Keep an `else` branch when you match exhaustively with `when`.
  */
 @Immutable
 public sealed interface GlassStyle {

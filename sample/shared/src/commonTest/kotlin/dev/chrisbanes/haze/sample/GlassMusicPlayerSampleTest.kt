@@ -19,7 +19,9 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.v2.runComposeUiTest
 import assertk.assertThat
 import assertk.assertions.isEqualTo
+import assertk.assertions.isFalse
 import assertk.assertions.isGreaterThan
+import assertk.assertions.isTrue
 import dev.chrisbanes.haze.test.ContextTest
 import kotlin.test.Test
 
@@ -70,7 +72,7 @@ class GlassMusicPlayerSampleTest : ContextTest() {
     tab = MusicPlayerTab.NowPlaying
     waitForIdle()
     onNodeWithText("Loud Places").assertExists()
-    runOnIdle { assertThat(playing).isEqualTo(true) }
+    runOnIdle { assertThat(playing).isTrue() }
   }
 
   @Test
@@ -128,7 +130,7 @@ class GlassMusicPlayerSampleTest : ContextTest() {
     }
     onNodeWithTag("music_play").performScrollTo().assertIsDisplayed().assertHasClickAction().performClick()
     waitForIdle()
-    runOnIdle { assertThat(isPlaying).isEqualTo(true) }
+    runOnIdle { assertThat(isPlaying).isTrue() }
     onNodeWithTag("music_shuffle").performScrollTo().assertIsDisplayed().performClick()
     waitForIdle()
     onNodeWithTag("music_progress").performScrollTo().assertIsDisplayed().performTouchInput {
@@ -141,10 +143,10 @@ class GlassMusicPlayerSampleTest : ContextTest() {
     waitForIdle()
     onNodeWithTag("music_mini_player").performClick()
     runOnIdle {
-      assertThat(isPlaying).isEqualTo(true)
+      assertThat(isPlaying).isTrue()
       assertThat(player.positionMillis).isGreaterThan(0L)
-      assertThat(player.isSeeking).isEqualTo(false)
-      assertThat(player.shuffleEnabled).isEqualTo(true)
+      assertThat(player.isSeeking).isFalse()
+      assertThat(player.shuffleEnabled).isTrue()
       assertThat(tab).isEqualTo(MusicPlayerTab.NowPlaying)
     }
   }

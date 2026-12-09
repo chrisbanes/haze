@@ -80,7 +80,7 @@ class RenderEffectBlurVisualEffectDelegateTrimMemoryTest {
     delegate.onTrimMemory(context, TrimMemoryLevel.MODERATE)
 
     assertThat(delegate.retainedOutputAvailableForTest).isFalse()
-    assertThat(delegate.lastScaledLayerSizeForTest).isEqualTo(null)
+    assertThat(delegate.lastScaledLayerSizeForTest).isNull()
     assertThat(context.invalidateDrawCalls).isEqualTo(1)
   }
 
@@ -238,9 +238,9 @@ class RenderEffectBlurVisualEffectDelegateTrimMemoryTest {
     delegate.clearRetainedOutput()
 
     assertThat(delegate.retainedOutputAvailableForTest).isFalse()
-    assertThat(delegate.lastScaledLayerSizeForTest).isEqualTo(null)
-    assertThat(delegate.scaledContentLayer).isEqualTo(null)
-    assertThat(delegate.graphicsContextForTest).isEqualTo(null)
+    assertThat(delegate.lastScaledLayerSizeForTest).isNull()
+    assertThat(delegate.scaledContentLayer).isNull()
+    assertThat(delegate.graphicsContextForTest).isNull()
   }
 
   @Test
