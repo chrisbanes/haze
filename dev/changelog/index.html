@@ -7792,6 +7792,9 @@ and this project adheres to <a href="https://semver.org/spec/v2.0.0.html">Semant
   gradients throw for NaN or negative-infinite coordinates and for zero, negative, or NaN radial
   radii. <code>Offset.Unspecified</code> is still valid for the radial center, and positive infinity still
   selects drawing-area bounds (<a href="https://github.com/chrisbanes/haze/issues/2021">#2021</a>).</li>
+<li>Blur releases its cached noise shader on a complete memory trim. Glass reuses unchanged grouped
+  surfaces, avoids duplicate shader uniform uploads, and reuses its fallback blur effect while
+  scrolling on Android 12L (<a href="https://github.com/chrisbanes/haze/issues/2022">#2022</a>).</li>
 </ul>
 <h3 id="fixed">Fixed<a class="headerlink" href="#fixed" title="Permanent link">¶</a></h3>
 <ul>
