@@ -33,6 +33,7 @@ class CustomFactoryContractTest {
       recordFactory = { record -> HazeEffectFactory { (customFactory.createRenderer() as Renderer).also(record) } },
       effect = { factory, opacity -> Modifier.hazeEffect(factory, HazeInput.Content, opacity) },
       trimLevels = TrimMemoryLevel.entries,
+      trimLevelsThatReleaseOutput = TrimMemoryLevel.entries.toSet(),
       trim = Renderer::onTrimMemory,
       hasRetainedOutput = Renderer::retained,
       expectEqual = { name, actual, expected -> assertThat(actual, name).isEqualTo(expected) },

@@ -47,6 +47,7 @@ class GlassFactoryContractTest {
         )
       },
       trimLevels = TrimMemoryLevel.entries,
+      trimLevelsThatReleaseOutput = setOf(TrimMemoryLevel.UI_HIDDEN, TrimMemoryLevel.MODERATE, TrimMemoryLevel.COMPLETE),
       trim = { renderer, level -> renderer.onTrimMemory(level) },
       hasRetainedOutput = { (it as HazeEffectRendererRetainedOutput).canDrawRetainedOutput() },
       expectEqual = { name, actual, expected -> assertThat(actual, name).isEqualTo(expected) },

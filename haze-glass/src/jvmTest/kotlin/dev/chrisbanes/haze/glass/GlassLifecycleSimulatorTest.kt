@@ -29,6 +29,7 @@ import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import assertk.assertThat
 import assertk.assertions.isEqualTo
+import assertk.assertions.isTrue
 import dev.chrisbanes.haze.HazeEffectFactory
 import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.HazeState
@@ -114,10 +115,10 @@ class GlassLifecycleSimulatorTest {
         Box(Modifier.size(72.dp)) {
           Box(Modifier.size(72.dp).hazeSource(haze).background(Color.Blue))
           Box(Modifier.size(72.dp).hazeGlassContainer(mergeDistance = 0.dp)) {
-            member(0, x = 8, group = "pair")
+            Member(0, x = 8, group = "pair")
             if (model.mount != Mount.Detached) {
               ReusableContentHost(model.mount == Mount.Active) {
-                member(1, x = model.x, group = if (model.grouped) "pair" else null)
+                Member(1, x = model.x, group = if (model.grouped) "pair" else null)
               }
             }
           }
@@ -126,7 +127,7 @@ class GlassLifecycleSimulatorTest {
     }
 
     @Composable
-    private fun member(index: Int, x: Int, group: String?) {
+    private fun Member(index: Int, x: Int, group: String?) {
       Box(
         Modifier.offset(x.dp, 12.dp).size(16.dp).hazeGlass(
           factory = factories[index],
@@ -165,7 +166,7 @@ class GlassLifecycleSimulatorTest {
       }.toMap()
       owner.lifecycle.handleLifecycleEvent(Lifecycle.Event.ON_STOP)
       verifyLifecycleInvariant("Glass lifecycle stop releases retained runtime source layers") {
-        assertThat(sourceLayers.values.all { it.isReleased }).isEqualTo(true)
+        assertThat(sourceLayers.values.all { it.isReleased }).isTrue()
       }
       owner.lifecycle.handleLifecycleEvent(Lifecycle.Event.ON_START)
       // A member can still have a cached local layer after the group takes over its draw.
@@ -176,7 +177,7 @@ class GlassLifecycleSimulatorTest {
       verifyLifecycleInvariant("Glass redraw rebuilds trimmed runtime source layers") {
         for ((runtime, previous) in trimmed) {
           val restored = (runtime.delegate as? RuntimeShaderGlassDelegate)?.layers?.source
-          assertThat(restored != null && restored !== previous && !restored.isReleased).isEqualTo(true)
+          assertThat(restored != null && restored !== previous && !restored.isReleased).isTrue()
         }
       }
     }

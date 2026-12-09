@@ -28,6 +28,7 @@ fun <Factory, Renderer : Any, TrimLevel> verifyHazeFactoryContract(
   recordFactory: ((Renderer) -> Unit) -> Factory,
   effect: (Factory, Float) -> Modifier,
   trimLevels: List<TrimLevel>,
+  trimLevelsThatReleaseOutput: Set<TrimLevel>,
   trim: (Renderer, TrimLevel) -> Unit,
   hasRetainedOutput: (Renderer) -> Boolean,
   expectEqual: (String, actual: Any?, expected: Any?) -> Unit,
@@ -68,12 +69,11 @@ fun <Factory, Renderer : Any, TrimLevel> verifyHazeFactoryContract(
     expectEqual("the enabled renderer produces retained output", hasRetainedOutput(enabledRenderer), true)
 
     for (level in trimLevels) {
-      for (renderer in renderers) {
-        trim(renderer, level)
-        val afterFirstTrim = hasRetainedOutput(renderer)
-        trim(renderer, level)
-        expectEqual("trimming twice at $level is idempotent", hasRetainedOutput(renderer), afterFirstTrim)
-      }
+      renderers.forEach { trim(it, level) }
+      expectEqual("retained output immediately after $level", hasRetainedOutput(enabledRenderer), level !in trimLevelsThatReleaseOutput)
+      val afterFirstTrim = renderers.map(hasRetainedOutput)
+      renderers.forEach { trim(it, level) }
+      expectEqual("trimming twice at $level is idempotent", renderers.map(hasRetainedOutput), afterFirstTrim)
       expectEqual("effect recovers on the next draw after $level", pixels(), swapped)
       expectEqual("the next draw restores retained output after $level", hasRetainedOutput(enabledRenderer), true)
     }

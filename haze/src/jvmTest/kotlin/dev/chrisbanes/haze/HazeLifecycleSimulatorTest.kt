@@ -34,8 +34,10 @@ import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import assertk.assertThat
+import assertk.assertions.isEmpty
 import assertk.assertions.isEqualTo
 import assertk.assertions.isNull
+import assertk.assertions.isTrue
 import dev.chrisbanes.haze.test.LifecycleInvariantFailure
 import dev.chrisbanes.haze.test.LifecycleTestScene
 import dev.chrisbanes.haze.test.LifecycleTraceFailure
@@ -99,7 +101,7 @@ class HazeLifecycleSimulatorTest {
         }
         settle(scene)
         verifyLifecycleInvariant("lifecycle trim restores renderer output") {
-          assertThat(trimmed.all { it.canDrawRetainedOutput() }).isEqualTo(true)
+          assertThat(trimmed.all { it.canDrawRetainedOutput() }).isTrue()
         }
         if (before.stickyFallback && model.stickyFallback && !model.reattached) {
           verifyLifecycleInvariant("sticky fallback avoids probing the native backend") {
@@ -239,12 +241,12 @@ class HazeLifecycleSimulatorTest {
       owner.lifecycle.handleLifecycleEvent(Lifecycle.Event.ON_STOP)
       verifyLifecycleInvariant("lifecycle stop trims each attached renderer and releases its output") {
         assertThat(renderers.map { it.trimCount }).isEqualTo(trimCounts.map { it + 1 })
-        assertThat(retained.all { (_, layer) -> layer.isReleased }).isEqualTo(true)
+        assertThat(retained.all { (_, layer) -> layer.isReleased }).isTrue()
       }
       verifyLifecycleInvariant("lifecycle trim preserves source demand and the selected backdrop backend") {
         assertThat(haze.hasSourceDemand).isEqualTo(model.demandsSource)
         if (model.input == Input.Backdrop) {
-          assertThat(attachedEffects.all { it.surfaceNativeEligible() == !model.stickyFallback }).isEqualTo(true)
+          assertThat(attachedEffects.all { it.surfaceNativeEligible() == !model.stickyFallback }).isTrue()
         }
       }
       owner.lifecycle.handleLifecycleEvent(Lifecycle.Event.ON_START)
@@ -285,7 +287,7 @@ class HazeLifecycleSimulatorTest {
       }
       if (expected.mount == Mount.Active && expected.input == Input.Backdrop) {
         verifyLifecycleInvariant("backdrop selection") {
-          assertThat(activeEffects.all { it.surfaceNativeEligible() == !expected.stickyFallback }).isEqualTo(true)
+          assertThat(activeEffects.all { it.surfaceNativeEligible() == !expected.stickyFallback }).isTrue()
         }
       }
     }
@@ -293,7 +295,7 @@ class HazeLifecycleSimulatorTest {
     fun verifyReleased() {
       verifyLifecycleInvariant("layers released at tree disposal") {
         assertThat(graphics.releasedLayers.toSet()).isEqualTo(graphics.createdLayers.toSet())
-        assertThat(observedContentLayers.filterNot { it.isReleased }).isEqualTo(emptyList())
+        assertThat(observedContentLayers.filterNot { it.isReleased }).isEmpty()
       }
     }
 

@@ -49,6 +49,7 @@ class BlurFactoryContractTest {
         )
       },
       trimLevels = TrimMemoryLevel.entries,
+      trimLevelsThatReleaseOutput = setOf(TrimMemoryLevel.MODERATE, TrimMemoryLevel.COMPLETE),
       trim = { renderer, level -> renderer.onTrimMemory(level) },
       hasRetainedOutput = { (it as HazeEffectRendererRetainedOutput).canDrawRetainedOutput() },
       expectEqual = { name, actual, expected -> assertThat(actual, name).isEqualTo(expected) },
