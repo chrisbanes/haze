@@ -54,6 +54,25 @@ Try these changes in order, measuring after each:
 A stable source can reuse captured and processed output. Scrolling or animated backgrounds need
 fresh input, so always test those interactions as well as stationary content.
 
+## Low-memory and low-end Android devices
+
+The first draw of a Blur or Glass effect can stall while Android's RenderThread compiles shaders.
+Since Haze 2.2.0, the hardware-accelerated Glass fallback on Android 12 and 12L can also blur
+captured content, adding work as you draw more Glass surfaces.
+
+In a 2 GB Android 12 (API 31) emulator, frozen frames occurred only when effects first drew
+after a cold start, and the fallback blur made those stalls longer with several Glass surfaces.
+The trace pointed to shader compilation and showed no signs of memory pressure. SwiftShader ran
+GPU work on the host CPU, so the timings apply only to that setup. The emulator ran without
+Android's low-RAM flag and could not measure GPU memory. First-draw timings and shader-cache
+persistence on physical low-RAM devices remain unverified, as does the behaviour on API 34.
+
+On the slowest devices you support, try `HazePerformanceMode.Performance` and fewer Glass
+surfaces. If memory is tight, limit the number of active [shared sources](#input-sharing).
+If the effects are still too costly, have your app skip the heavier ones based on its own
+device class or RAM threshold, or use Android's low-RAM classification from
+[`ActivityManager.isLowRamDevice()`](https://developer.android.com/reference/android/app/ActivityManager#isLowRamDevice()).
+
 <a id="input-sharing"></a>
 
 ## Share one source render between effects
