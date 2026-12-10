@@ -294,7 +294,8 @@ For a simple blur on Android, use Compose UI 1.13's native window blur. Set
 `DialogProperties.blurBehindRadius` to blur the screen behind the dialog, or
 `backgroundBlurRadius` to blur within the dialog's bounds. For background blur, keep the dialog
 content translucent where the blur should show through and set `windowShape` to match rounded
-corners. See [DialogProperties] for the available settings.
+corners. Native window blur avoids the [source recapture](#cross-window-source-recapture) described
+below. See [DialogProperties] for the available settings.
 
 ```kotlin
 Dialog(
@@ -306,8 +307,14 @@ Dialog(
 ```
 
 The blur radii take effect on Android 12 (API 31) and later while system cross-window blur is
-enabled. Set `scrimAlpha` to keep some dimming when blur is unavailable. These properties require
-Android source code and are unavailable on desktop, iOS, and web in Compose Multiplatform 1.13.0.
+enabled. Battery saver can disable it, and some devices lack GPU support. The dialog uses its
+theme's dim amount by default. `scrimAlpha` overrides that amount whether blur is enabled or
+disabled. Read `LocalWindowInfo.current.isCrossWindowBlurEnabled` and use a more opaque dialog
+surface or a stronger scrim when it returns `false`.
+
+These properties are Android-only in Compose Multiplatform 1.13.0. Use them from `androidMain` or
+expose your own platform abstraction to common code. The common, desktop, iOS, and web APIs omit
+them. On Android, `PopupProperties` also exposes `blurBehindRadius` and `scrimAlpha`.
 
 Use Haze for tint, noise, progressive blur, Glass, or a blur you can share across platforms.
 To sample content from the window behind a dialog, use `HazeInput.Sources`. Haze aligns the source
@@ -338,6 +345,8 @@ Box {
 A `HazeInput.Backdrop` in a dialog that is eligible for the native path filters only the dialog
 window's earlier pixels. Haze doesn't switch it to its `Sources` fallback, even though those sources
 are in another window.
+
+<a id="cross-window-source-recapture"></a>
 
 A blur that reads a source in another window recaptures its input after any snapshot state change
 in the app. A running animation therefore causes a recapture once per frame, even if the animation is
