@@ -11,6 +11,7 @@ ROOT = Path(__file__).resolve().parent.parent
 
 GRADLE_FLAGS = ["--no-scan", "-Phaze.disableAppleTargets", "-Pandroidx.baselineprofile.skipgeneration"]
 REPOSITORY_CHECK = ":checkRepositoryConventions"
+MATERIALS_BROWSER_TASKS = [":haze-materials:jsBrowserTest", ":haze-materials:wasmJsBrowserTest"]
 
 # CI's `linux_build (checks)` shard in .github/workflows/build.yml; test_preflight.py keeps them equal.
 CHECKS_TASKS = [
@@ -26,6 +27,8 @@ CHECKS_TASKS = [
     "-x", ":sample:screenshot-tests:check",
     "-x", ":sample:shared:check",
     "-x", ":sample:web:check",
+    # The browser job runs independently of the main checks shard.
+    *[arg for task in MATERIALS_BROWSER_TASKS for arg in ("-x", task)],
     "--max-workers=3",
 ]
 
@@ -40,6 +43,7 @@ FULL_RUNS = [
     ],
     [":haze-glass:jvmTest"],
     [":haze-screenshot-tests:verifyScreenshotMatrixJvm", ":sample:screenshot-tests:jvmTest"],
+    MATERIALS_BROWSER_TASKS,
     [":haze-screenshot-tests:verifyScreenshotMatrixAndroid"],
 ]
 
@@ -50,7 +54,7 @@ DESKTOP_WINDOW_NOTE = (
 )
 
 # Tasks for a module whose own files changed. Default: `check` (Spotless, Metalava, JVM and
-# Android host tests; JS tests are disabled and Apple targets are off).
+# Android host tests, plus the browser pilot in haze-materials; Apple targets are off).
 DIRECT_TASKS = {
     # CI runs the screenshot matrix gates instead of the module's raw test tasks.
     ":haze-screenshot-tests": ["spotlessCheck", "verifyScreenshotMatrixPr"],
@@ -194,6 +198,8 @@ def plan(paths, root=ROOT):
         tasks += [f"{project}:{t}" for t in DIRECT_TASKS.get(project, ["check"])]
     for project in sorted(affected):
         tasks += [f"{project}:{t}" for t in DEPENDENT_TASKS.get(project, ["allTests"])]
+    if ":haze-materials" in changed | affected:
+        tasks += MATERIALS_BROWSER_TASKS
     tasks = [t for t in tasks if not t.startswith(":sample:macos:")]
     if changed or "CHANGELOG.md" in paths:
         tasks.insert(0, REPOSITORY_CHECK)
@@ -202,10 +208,11 @@ def plan(paths, root=ROOT):
     return ([tasks] if tasks else []), python_dirs, notes
 
 
-def changed_paths():
-    def git(*args):
-        return subprocess.run(["git", *args], cwd=ROOT, check=True, capture_output=True, text=True).stdout
+def git(*args, cwd=ROOT):
+    return subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True, text=True).stdout
 
+
+def changed_paths():
     base = git("merge-base", "HEAD", "origin/main").strip()
     tracked = git("diff", "--name-only", "--no-renames", base).splitlines()
     untracked = git("ls-files", "--others", "--exclude-standard").splitlines()
@@ -213,12 +220,23 @@ def changed_paths():
 
 
 def main(argv):
+    if len(argv) == 3 and argv[0] == "--materials-browser":
+        paths = git("diff", "--name-only", "--no-renames", "-z", *argv[1:], "--", cwd=Path.cwd()).split("\0")[:-1]
+        runs, _, _ = plan(paths)
+        check_wiring = {".github/workflows/build.yml", "scripts/ci_scope.sh", "scripts/preflight.py", "scripts/preflight.sh"}
+        selected = bool(check_wiring.intersection(paths)) or any(
+            all(task in run for task in MATERIALS_BROWSER_TASKS) for run in runs
+        )
+        print(str(selected).lower())
+        return 0
+
     dry_run = "--dry-run" in argv
     print_commands = "--print-commands" in argv
     unknown = [a for a in argv if a not in ("--dry-run", "--print-commands")]
     if unknown:
         print(
-            f"usage: scripts/preflight.sh [--dry-run | --print-commands]\nunknown arguments: {' '.join(unknown)}",
+            "usage: scripts/preflight.sh [--dry-run | --print-commands | --materials-browser BEFORE AFTER]\n"
+            f"unknown arguments: {' '.join(unknown)}",
             file=sys.stderr,
         )
         return 2

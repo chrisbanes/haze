@@ -1,6 +1,6 @@
 #!/bin/sh
 
-# Prints the Build workflow's job scope as GITHUB_OUTPUT lines: run_build and run_apple.
+# Prints the Build workflow's job scope as GITHUB_OUTPUT lines.
 # Fails closed: anything it cannot decide runs.
 
 set -u
@@ -11,6 +11,7 @@ after=$3
 
 run_build=true
 run_apple=true
+run_materials_browser=false
 
 case $event in
   # Scheduled runs cover secondary Android versions without building or publishing everything.
@@ -51,5 +52,15 @@ if [ "$event" = pull_request ] && [ "$run_build" = true ] && apple_unaffected; t
   run_apple=false
 fi
 
+if [ "$run_build" = true ]; then
+  run_materials_browser=true
+  case $event in
+    push | pull_request)
+      run_materials_browser=$(sh "$(dirname "$0")/preflight.sh" --materials-browser "$before" "$after") || run_materials_browser=true
+      ;;
+  esac
+fi
+
 echo "run_build=$run_build"
 echo "run_apple=$run_apple"
+echo "run_materials_browser=$run_materials_browser"
