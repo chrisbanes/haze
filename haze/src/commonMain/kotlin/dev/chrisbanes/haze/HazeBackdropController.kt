@@ -15,9 +15,14 @@ internal interface HazeBackdropHost {
   val coroutineScope: CoroutineScope
 }
 
+internal interface HazeBackdropSources {
+  fun resolvedSourcesInput(useBackdropFallback: Boolean): HazeInput.Sources?
+  fun refreshBackdropFallbackSources(previousSources: HazeInput.Sources?)
+}
+
 internal class HazeBackdropController(
   private val host: HazeBackdropHost,
-  private val sourceSelection: HazeSourceSelectionController,
+  private val sources: HazeBackdropSources,
   private val createRenderer: () -> HazeBackdropRenderer?,
 ) {
   private val backendState = HazeBackdropBackendState()
@@ -65,7 +70,7 @@ internal class HazeBackdropController(
 
   fun activateFallback(failed: Boolean) {
     val input = host.explicitInput
-    val previousSources = sourceSelection.resolvedSourcesInput(usesFallback)
+    val previousSources = sources.resolvedSourcesInput(usesFallback)
     if (failed) {
       backendState.fail()
     } else {
@@ -73,14 +78,14 @@ internal class HazeBackdropController(
     }
     HazeLogger.d(TAG) {
       "Backdrop selected ${backendState.selection}; " +
-        if (sourceSelection.resolvedSourcesInput(usesFallback) == null) "drawing content unchanged" else "using source fallback"
+        if (sources.resolvedSourcesInput(usesFallback) == null) "drawing content unchanged" else "using source fallback"
     }
     releaseRenderer()
     host.coroutineScope.launch {
       yield()
       if (!host.isAttached || host.explicitInput !== input || !usesFallback) return@launch
       // Source and capture demand are snapshot state and must be updated outside the draw pass.
-      sourceSelection.refreshBackdropFallbackSources(previousSources)
+      sources.refreshBackdropFallbackSources(previousSources)
     }
   }
 

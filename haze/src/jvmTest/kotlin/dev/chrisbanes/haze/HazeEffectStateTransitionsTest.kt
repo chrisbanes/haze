@@ -5,13 +5,13 @@
 
 package dev.chrisbanes.haze
 
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Matrix
 import androidx.compose.ui.input.pointer.PointerEvent
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.node.TraversableNode
 import androidx.compose.ui.unit.IntSize
 import assertk.assertThat
 import assertk.assertions.containsExactly
@@ -121,7 +121,7 @@ class HazeEffectStateTransitionsTest {
 
     selection.withDeferredCaptureDemand {
       host.explicitInput = HazeInput.Sources(state)
-      host.areas = listOf(area)
+      selection.areas = listOf(area)
     }
     val intervening = mutableListOf<Boolean>()
     launch {
@@ -169,19 +169,18 @@ class HazeEffectStateTransitionsTest {
     assertThat(host.sourceStateUpdates).isEqualTo(0)
   }
 
-  private class SelectionHost(override val coroutineScope: CoroutineScope) : HazeBackdropHost, HazeSourceSelectionHost {
-    override val node = object : Modifier.Node() {}
-    override val traverseKey: Any = HazeTraversableNodeKeys.Effect
+  private class SelectionHost(override val coroutineScope: CoroutineScope) : HazeSourceSelectionHost {
     override var isAttached = true
     override var explicitInput: HazeInput? = null
-    override var areas: List<HazeArea> = emptyList()
     override val usesBackdropFallback: Boolean get() = backdrop?.usesFallback == true
     var backdrop: HazeBackdropController? = null
     var sourceStateUpdates = 0
       private set
 
     override fun clearRetainedOutput() = Unit
-    override fun applySourceState(state: HazeState?) {
+    override fun traverseSourceAncestors(block: (TraversableNode) -> Boolean) = Unit
+
+    override fun onSourceSelectionRefreshed(inputsChanged: Boolean) {
       sourceStateUpdates++
     }
     override fun onObservedSourceSelectionChanged() = Unit

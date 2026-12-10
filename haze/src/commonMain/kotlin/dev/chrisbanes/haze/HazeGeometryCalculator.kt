@@ -135,7 +135,7 @@ internal class HazeGeometryCalculator {
     if (positionStrategy == HazePositionStrategy.Screen && hasScreenToEffectTransform) {
       boundsScratch.set(rootBounds)
       screenToEffectTransform.map(boundsScratch)
-      effectRootBounds = effectRootBounds.withEdges(boundsScratch)
+      effectRootBounds = effectRootBounds.withEdges(boundsScratch.left, boundsScratch.top, boundsScratch.right, boundsScratch.bottom)
       return effectRootBounds
     }
 
@@ -204,14 +204,17 @@ internal class HazeGeometryCalculator {
       if (source.right >= root.right) source.right else Float.POSITIVE_INFINITY,
       if (source.bottom >= root.bottom) source.bottom else Float.POSITIVE_INFINITY,
     )
-    clippedLayerBounds = clippedLayerBounds.withEdges(boundsScratch)
-    return clippedLayerBounds
+    return cacheClippedLayerBounds()
   }
 
   fun clipBackdropLayerBounds(expanded: Rect, root: Rect): Rect {
     boundsScratch.set(expanded)
     boundsScratch.intersect(root.left, root.top, root.right, root.bottom)
-    clippedLayerBounds = clippedLayerBounds.withEdges(boundsScratch)
+    return cacheClippedLayerBounds()
+  }
+
+  private fun cacheClippedLayerBounds(): Rect {
+    clippedLayerBounds = clippedLayerBounds.withEdges(boundsScratch.left, boundsScratch.top, boundsScratch.right, boundsScratch.bottom)
     return clippedLayerBounds
   }
 
@@ -223,7 +226,11 @@ internal class HazeGeometryCalculator {
   fun visibleLayerBounds(size: Size, offset: Offset, root: Rect): Rect {
     boundsScratch.set(layerBounds(size, offset))
     boundsScratch.intersect(root.left, root.top, root.right, root.bottom)
-    visibleLayerBounds = if (boundsScratch.isEmpty) Rect.Zero else visibleLayerBounds.withEdges(boundsScratch)
+    visibleLayerBounds = if (boundsScratch.isEmpty) {
+      Rect.Zero
+    } else {
+      visibleLayerBounds.withEdges(boundsScratch.left, boundsScratch.top, boundsScratch.right, boundsScratch.bottom)
+    }
     return visibleLayerBounds
   }
 }
@@ -236,8 +243,6 @@ internal val HazeArea.observedLayoutCoordinates: LayoutCoordinates?
   }
 
 private fun MutableRect.set(rect: Rect) = set(rect.left, rect.top, rect.right, rect.bottom)
-
-private fun Rect.withEdges(rect: MutableRect): Rect = withEdges(rect.left, rect.top, rect.right, rect.bottom)
 
 private fun Rect.withOffsetAndSize(offset: Offset, size: Size): Rect =
   withEdges(offset.x, offset.y, offset.x + size.width, offset.y + size.height)

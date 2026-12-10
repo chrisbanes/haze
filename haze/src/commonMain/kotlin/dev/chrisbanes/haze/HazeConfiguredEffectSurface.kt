@@ -126,7 +126,6 @@ private class SurfaceInputSnapshot(
   }
 }
 
-@Suppress("UNCHECKED_CAST")
 private class ConfiguredSurface<Style>(
   private val anchor: HazeEffectSurface,
   private val renderer: HazeEffectRenderer<Style>,
@@ -179,8 +178,8 @@ private class ConfiguredSurface<Style>(
       get() = error("A configured surface's renderer cannot relocate a surface of its own")
     override val modifierSize: Size get() = bounds.size
   }
-  private val lifecycle get() = renderer as? HazeEffectRendererLifecycle<Style>
-  private val hooks get() = renderer as? HazeEffectRendererDrawHooks<Style>
+  private val lifecycle get() = HazeEffectRendererBinding.lifecycleCapability(renderer)
+  private val hooks get() = HazeEffectRendererBinding.drawHooksCapability(renderer)
   private val retained get() = renderer as? HazeEffectRendererRetainedOutput
 
   init {
@@ -413,12 +412,12 @@ private class ConfiguredSurface<Style>(
         val runtime = runtimeScope(this)
         // Measure the capture with the material's current transform, which may have changed since.
         if (awaitingNative) {
-          awaitingTransform = with(renderer as HazeEffectRendererBackdrop<Style>) { runtime.backdropMaterialTransform(style) }
+          awaitingTransform = with(HazeEffectRendererBinding.requireBackdropCapability(renderer)) { runtime.backdropMaterialTransform(style) }
         }
         preparedBackdrop = if (native && !awaitingNative) {
           nativePrepared = true
           try {
-            with(renderer as HazeEffectRendererBackdrop<Style>) { runtime.backdropEffect(style) }
+            with(HazeEffectRendererBinding.requireBackdropCapability(renderer)) { runtime.backdropEffect(style) }
               .also { hasNativeCapture = it != null }
           } catch (exception: Exception) {
             HazeLogger.d("HazeEffectSurface", exception) { "Configured native preparation failed" }
@@ -526,7 +525,7 @@ private class ConfiguredSurface<Style>(
 
   private fun recoverBackdrop(runtime: HazeEffectRuntimeDrawScope): HazeEffectBackdrop? = try {
     nativePrepared = true
-    with(renderer as HazeEffectRendererBackdrop<Style>) { runtime.backdropEffect(style) }
+    with(HazeEffectRendererBinding.requireBackdropCapability(renderer)) { runtime.backdropEffect(style) }
       .also { hasNativeCapture = it != null }
   } catch (exception: Exception) {
     HazeLogger.d("HazeEffectSurface", exception) { "Configured native preparation failed" }

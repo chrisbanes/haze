@@ -33,7 +33,7 @@ internal class HazeEffectRendererBinding<Style>(
 
   fun attach(scope: HazeEffectLifecycleScope) {
     val renderer = renderer ?: factory.createRenderer().also { instance = RendererInstance(it) }
-    val lifecycle = renderer.capability<HazeEffectRendererLifecycle<Style>>()
+    val lifecycle = lifecycleCapability(renderer)
     try {
       lifecycle?.attach(scope)
     } catch (throwable: Throwable) {
@@ -54,17 +54,17 @@ internal class HazeEffectRendererBinding<Style>(
   fun update(scope: HazeEffectLifecycleScopeImpl) {
     val renderer = renderer ?: return
     scope.recordUpdate {
-      renderer.capability<HazeEffectRendererLifecycle<Style>>()?.update(scope, style, sampling)
+      lifecycleCapability(renderer)?.update(scope, style, sampling)
     }
   }
 
   fun dispose() {
     val instance = instance ?: return
-    clearRenderer()
+    this.instance = null
     val renderer = instance.renderer
     if (instance.attached) {
       try {
-        renderer.capability<HazeEffectRendererLifecycle<Style>>()?.detach()
+        lifecycleCapability(renderer)?.detach()
       } finally {
         renderer.dispose()
       }
@@ -73,12 +73,8 @@ internal class HazeEffectRendererBinding<Style>(
     }
   }
 
-  fun clearRenderer() {
-    instance = null
-  }
-
   private val drawHooks: HazeEffectRendererDrawHooks<Style>?
-    get() = renderer?.capability<HazeEffectRendererDrawHooks<Style>>()
+    get() = drawHooksCapability(renderer)
 
   fun shouldPrepareDraw(): Boolean = drawHooks?.shouldPrepareDraw(style) ?: true
 
@@ -98,22 +94,45 @@ internal class HazeEffectRendererBinding<Style>(
     renderer?.run { scope().calculateLayerBounds(style) }
 
   val backdrop: HazeEffectRendererBackdrop<Style>?
-    get() = renderer?.capability<HazeEffectRendererBackdrop<Style>>()
+    get() = backdropCapability(renderer)
 
   inline fun backdropEffect(scope: () -> HazeEffectRuntimeDrawScope): HazeEffectBackdrop? =
     backdrop?.run { scope().backdropEffect(style) }
 
   inline fun backdropMaterialTransform(scope: () -> HazeEffectRuntimeDrawScope): HazeEffectContentTransform {
-    val backdrop = renderer.requireCapability<HazeEffectRendererBackdrop<Style>>()
+    val backdrop = requireBackdropCapability(renderer)
     return with(backdrop) { scope().backdropMaterialTransform(style) }
   }
 
-  // A renderer implements its optional capabilities with the same Style as its primary interface.
-  private inline fun <reified Capability> HazeEffectRenderer<Style>.capability(): Capability? =
-    this as? Capability
+  companion object {
+    fun <Style> lifecycleCapability(renderer: HazeEffectRenderer<Style>?): HazeEffectRendererLifecycle<Style>? {
+      // Renderer implementations supply lifecycle hooks with their renderer's Style.
+      @Suppress("UNCHECKED_CAST")
+      val lifecycle = renderer as? HazeEffectRendererLifecycle<Style>
+      return lifecycle
+    }
 
-  private inline fun <reified Capability : Any> HazeEffectRenderer<Style>?.requireCapability(): Capability =
-    (this as Capability?)!!
+    fun <Style> drawHooksCapability(renderer: HazeEffectRenderer<Style>?): HazeEffectRendererDrawHooks<Style>? {
+      // Renderer implementations supply draw hooks with their renderer's Style.
+      @Suppress("UNCHECKED_CAST")
+      val hooks = renderer as? HazeEffectRendererDrawHooks<Style>
+      return hooks
+    }
+
+    fun <Style> backdropCapability(renderer: HazeEffectRenderer<Style>?): HazeEffectRendererBackdrop<Style>? {
+      // Renderer implementations supply their backdrop capability with their renderer's Style.
+      @Suppress("UNCHECKED_CAST")
+      val backdrop = renderer as? HazeEffectRendererBackdrop<Style>
+      return backdrop
+    }
+
+    fun <Style> requireBackdropCapability(renderer: HazeEffectRenderer<Style>?): HazeEffectRendererBackdrop<Style> {
+      // Renderer implementations supply their backdrop capability with their renderer's Style.
+      @Suppress("UNCHECKED_CAST")
+      val backdrop = renderer as HazeEffectRendererBackdrop<Style>?
+      return backdrop!!
+    }
+  }
 
   private class RendererInstance<Style>(val renderer: HazeEffectRenderer<Style>) {
     var attached = false

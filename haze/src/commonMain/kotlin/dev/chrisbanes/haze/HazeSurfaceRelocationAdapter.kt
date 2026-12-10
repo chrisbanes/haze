@@ -172,7 +172,7 @@ internal class HazeSurfaceRelocationAdapter(
     val capture = if (native && captureTransform != null) {
       // HWUI snapshots the transformed node subset with roundOut(), then filters only that image.
       // Convert that pixel-rounded root footprint back to owner coordinates, including affine scale.
-      val inRoot = checkNotNull(node.lastKnownCoordinates).transformToRoot().map(material.scaledByContentTransform(interaction))
+      val inRoot = node.transformToRoot().map(material.scaledByContentTransform(interaction))
       val rounded = Rect(floor(inRoot.left), floor(inRoot.top), ceil(inRoot.right), ceil(inRoot.bottom))
       checkNotNull(owner).transformToRoot().also { it.invert() }.map(rounded)
     } else {
