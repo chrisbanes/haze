@@ -45,7 +45,7 @@ class HazePreDrawListenerChurnTest : ContextTest() {
           Box(Modifier.size(100.dp).hazeSource(hazeState, key = sourceKey))
         }
         CompositionLocalProvider(LocalAwtWindow provides effectWindow) {
-          // Attach the effect node without placing it so lastKnownCoordinates stays null.
+          // Attach the effect node without placing it so it has no layout coordinates.
           Layout(
             content = {
               Spacer(

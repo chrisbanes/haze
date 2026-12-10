@@ -8,24 +8,32 @@ package dev.chrisbanes.haze
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.snapshots.SnapshotStateObserver
 import androidx.compose.ui.node.TraversableNode
-import androidx.compose.ui.node.traverseAncestors
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.yield
 
-internal interface HazeSourceSelectionHost : TraversableNode {
-  val explicitInput: HazeInput?
-  val isAttached: Boolean
-  val coroutineScope: CoroutineScope
-  val areas: List<HazeArea>
+internal interface HazeSourceSelectionHost : HazeBackdropHost {
   val usesBackdropFallback: Boolean
   fun clearRetainedOutput()
-  fun applySourceState(state: HazeState?)
+  fun traverseSourceAncestors(block: (TraversableNode) -> Boolean)
+  fun onSourceSelectionRefreshed(inputsChanged: Boolean)
   fun onObservedSourceSelectionChanged()
   fun onBackdropFallbackSourcesChanged()
 }
 
-internal class HazeSourceSelectionController(private val host: HazeSourceSelectionHost) {
+internal class HazeSourceSelectionController(private val host: HazeSourceSelectionHost) : HazeBackdropSources {
+  var state: HazeState? = null
+    private set
+
+  var areas: List<HazeArea> = emptyList()
+    set(value) {
+      if (value != field) {
+        HazeLogger.d(TAG) { "backgroundAreas changed. Current $field. New: $value" }
+        field = value
+        host.onSourceSelectionRefreshed(inputsChanged = true)
+        if (!captureDemandDeferred) syncCaptureDemand()
+      }
+    }
+
   var retainOutputWhenSourceUnavailable = true
     private set
   var lastSeenStateAreas: List<HazeArea> = emptyList()
@@ -69,7 +77,9 @@ internal class HazeSourceSelectionController(private val host: HazeSourceSelecti
     sourceSelectionSnapshotObserver = null
   }
 
-  fun resolvedSourcesInput(useBackdropFallback: Boolean = host.usesBackdropFallback): HazeInput.Sources? = when (val input = host.explicitInput) {
+  fun resolvedSourcesInput(): HazeInput.Sources? = resolvedSourcesInput(host.usesBackdropFallback)
+
+  override fun resolvedSourcesInput(useBackdropFallback: Boolean): HazeInput.Sources? = when (val input = host.explicitInput) {
     is HazeInput.Sources -> input
     is HazeInput.Backdrop -> if (useBackdropFallback) {
       input.fallback
@@ -91,11 +101,19 @@ internal class HazeSourceSelectionController(private val host: HazeSourceSelecti
       stopSourceSelectionSnapshotObserver()
     }
     retainOutputWhenSourceUnavailable = current?.retention?.keepsLastFrame() ?: true
-    host.applySourceState(current?.state)
+    val newState = current?.state
+    val stateChanged = newState != state
+    if (stateChanged) {
+      HazeLogger.d(TAG) { "state changed. Current: $state. New: $newState" }
+      host.clearRetainedOutput()
+      state = newState
+    }
+    host.onSourceSelectionRefreshed(inputsChanged = stateChanged)
+    if (stateChanged) reconcileSourceDemand()
     if (!captureDemandDeferred) syncCaptureDemand()
   }
 
-  fun refreshBackdropFallbackSources(previousSources: HazeInput.Sources?) {
+  override fun refreshBackdropFallbackSources(previousSources: HazeInput.Sources?) {
     refreshResolvedSourcesInput(previousSources)
     if (resolvedSourcesInput() != null) host.onBackdropFallbackSourcesChanged()
   }
@@ -137,7 +155,7 @@ internal class HazeSourceSelectionController(private val host: HazeSourceSelecti
     var nearestAncestorZIndex: Float? = null
     val ancestorAreas = mutableListOf<HazeArea>()
     if (selection.baseSelection() == HazeSourceSelection.Behind) {
-      host.traverseAncestors(HazeTraversableNodeKeys.Source) { node ->
+      host.traverseSourceAncestors { node ->
         val sourceNode = node as? HazeSourceNode
         if (sourceNode?.state === state) {
           if (nearestAncestorZIndex == null) nearestAncestorZIndex = sourceNode.zIndex
@@ -213,7 +231,7 @@ internal class HazeSourceSelectionController(private val host: HazeSourceSelecti
   }
 
   private fun desiredCaptureDemandAreas(): List<HazeArea> =
-    if (resolvedSourcesInput() != null) host.areas else emptyList()
+    if (resolvedSourcesInput() != null) areas else emptyList()
 
   inline fun withDeferredCaptureDemand(block: () -> Unit) {
     if (captureDemandDeferred) {
