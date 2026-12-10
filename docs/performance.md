@@ -56,30 +56,31 @@ fresh input, so always test those interactions as well as stationary content.
 
 ## Low-end Android devices and first-draw stalls
 
-The first draw of a Blur or Glass effect can stall while Android's RenderThread compiles shaders.
-Since Haze 2.2.0, the hardware-accelerated Glass fallback on Android 12 and 12L can also blur
-captured content.
+In tests on a 2 GB Android 12 (API 31) emulator, frozen frames (over 700 ms) occurred only when
+Blur or Glass first drew after a cold start. A Glass trace showed the RenderThread compiling
+shaders during those frames. With no background-app load, `MemAvailable` stayed at 729–797 MiB
+and there were no low-memory kills or trim callbacks, so memory pressure didn't cause these stalls
+on the emulator.
 
-In the scenarios tested on a 2 GB Android 12 (API 31) emulator, frozen frames occurred only when
-effects first drew after a cold start. With nine Glass surfaces or a Glass container, those
-first frames took roughly 100–300 ms longer with fallback blur enabled. The comparison used the
-same build at HEAD, disabling `supportsFallbackGlassBlur()` to approximate 2.1.0 behavior.
-The trace showed shader compilation. With no background-app load, `MemAvailable` stayed at
-729–797 MiB, with no low-memory kills or trim callbacks.
+Since Haze 2.2.0, the hardware-accelerated Glass fallback on Android 12 and 12L can blur captured
+content. In one post-2.2.0 build, enabling fallback blur added roughly 100–300 ms to first-draw
+frames with nine Glass surfaces or a Glass container. Disabling it in the same build restored
+2.1.0's scrim-only fallback.
 
-SwiftShader ran GPU work on the host CPU, so the timings apply to that setup. The emulator ran
-without the low-RAM flag, could not measure GPU memory, and recompiled shaders on every cold
-launch because it did not persist the shader cache. With a persistent cache, the cost may fall
-mostly on the first launch after an install or update. Haze hasn't checked stall duration or
-cache persistence on physical low-RAM devices, or run this test on API 34.
+The emulator used SwiftShader, which runs GPU work on the host CPU, so the timings apply only
+to that setup. The low-RAM flag was unset and GPU memory couldn't be measured. Every cold launch
+recompiled shaders because the cache didn't persist. With a persistent cache, the cost may fall
+mostly on the first launch after an install or update. Haze hasn't checked stall duration or cache
+persistence on physical low-RAM devices, or run this test on API 34.
 
 - For slow scrolling or animation once the effect is visible, try `HazePerformanceMode.Performance`.
-  Haze hasn't measured whether it shortens first-draw stalls.
+  See [Choose a performance mode](#performance-mode). Haze hasn't measured whether it shortens
+  first-draw stalls.
 - If you've enabled `inputSharing` and memory is tight, limit the number of active
   [shared sources](#input-sharing). On a Pixel 8a, each active full-screen shared source added
   about 25–33 MiB of peak GPU memory.
-- For first-draw stalls, try fewer Glass surfaces. If stalls persist, have your app skip heavier
-  effects on devices it classifies as low-end, for example using a RAM threshold or
+- For first-draw stalls on Android 12 and 12L, try fewer Glass surfaces. If heavier effects still
+  stall, have your app skip them on devices it classifies as low-end using a RAM threshold or
   [`ActivityManager.isLowRamDevice()`](https://developer.android.com/reference/android/app/ActivityManager#isLowRamDevice()).
 
 <a id="input-sharing"></a>
