@@ -874,7 +874,7 @@ class HazeEffectSurfaceDrawTest {
     val owner = SurfaceOwnerNode()
     val member = SurfaceFactory(owner)
     var empty = false
-    var dirtyAfterSkippedDraw: Bitmask? = null
+    var dirtyAfterSkippedDraw: DirtyFields? = null
     owner.resolveSurfaces = {
       if (empty) {
         empty = false

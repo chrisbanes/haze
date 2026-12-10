@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
 @file:OptIn(ExperimentalHazeApi::class, InternalHazeApi::class)
-@file:Suppress("UNCHECKED_CAST")
 
 package dev.chrisbanes.haze
 
@@ -38,6 +37,7 @@ import androidx.compose.ui.unit.toIntSize
 import androidx.compose.ui.unit.toSize
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import kotlin.jvm.JvmInline
 import kotlinx.coroutines.DisposableHandle
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.yield
@@ -61,7 +61,7 @@ internal class HazeEffectNode(
 
   override val shouldAutoInvalidate: Boolean = false
 
-  internal var dirtyTracker = Bitmask(DirtyFields.Areas)
+  internal var dirtyTracker = DirtyFields.Areas
 
   internal var state: HazeState? = null
     set(value) {
@@ -114,12 +114,12 @@ internal class HazeEffectNode(
     update()
   }
 
+  // Independent reasons can invalidate the same pending draw.
   private var needsPreDrawInvalidation = false
   private var needsDirtyFieldsInvalidation = false
   private var needsVisualEffectInvalidation = false
   private var needsNextFrameVisualEffectInvalidation = false
-  private var needsNextFrameLayerBounds = false
-  private var layerBoundsRefreshPending = false
+  private var layerBoundsRefresh = LayerBoundsRefresh.None
   private var needsContentInvalidation = false
   private var hasRenderedTypedSourceOutput = false
   private var lastInputSnapshot: HazeEffectInputSnapshotImpl? = null
@@ -129,16 +129,12 @@ internal class HazeEffectNode(
   private val geometry = HazeGeometryCalculator()
   internal val lastKnownCoordinates: LayoutCoordinates? get() = geometry.coordinates
   internal val placedCoordinates: LayoutCoordinates?
-    get() = lastKnownCoordinates?.takeIf { isAttached && !isUnplaced && coordinatesConfirmed && it.isAttached }
+    get() = lastKnownCoordinates?.takeIf { isAttached && placement == Placement.Placed && it.isAttached }
   internal val surfaceRelocation = HazeSurfaceRelocationAdapter(this, backdrop)
   internal val surface = HazeEffectSurface(this)
 
-  // Set while a parent has stopped calling place(); the node stays attached with stale coordinates.
-  private var isUnplaced = false
-
-  // False while lastKnownCoordinates are only those adopted on attach. A reused lazy item that
-  // prefetch precomposes is attached but not placed, with the coordinates of its last placement.
-  private var coordinatesConfirmed = false
+  // Coordinates adopted on attach can belong to a lazy item's previous placement.
+  private var placement = Placement.AwaitingConfirmation
 
   // False means a read refresh is pending: the last configuration pass, or its geometry pass, did not finish.
   private var observedUpdateCompleted = false
@@ -256,106 +252,63 @@ internal class HazeEffectNode(
   /** Whether the content [HazeArea] exists; only [HazeInput.Content] needs one. */
   internal val hasContentDrawArea: Boolean get() = lazyContentDrawArea.isInitialized()
 
-  private var typedEffectFactory: Any? = null
-  private var typedEffectStyle: Any? = null
-  private var typedEffectSampling: HazeSampling = HazeSampling.Default
-  internal var typedEffectRenderer: HazeEffectRenderer<Any?>? = null
-    private set
-  private var typedRendererAttached: Boolean = false
-  private var createTypedRenderer: (() -> HazeEffectRenderer<Any?>)? = null
+  private var typedEffect: HazeEffectRendererBinding<*>? = null
+  internal val typedEffectRenderer: HazeEffectRenderer<*>? get() = typedEffect?.renderer
 
   internal fun <Style> updateTypedEffect(
     factory: HazeEffectFactory<Style>,
     style: Style,
     sampling: HazeSampling,
   ) {
-    @Suppress("UNCHECKED_CAST")
-    val createRenderer = { factory.createRenderer() as HazeEffectRenderer<Any?> }
-    if (typedEffectFactory !== factory) {
-      val newRenderer = createRenderer()
-      try {
-        if (isAttached) {
-          pointerInputDelegate?.cancel(
-            typedEffectRenderer as? HazeEffectRendererInteraction,
-          )
-        }
-        clearRetainedOutput()
-        disposeTypedRenderer()
-      } catch (throwable: Throwable) {
-        runCatching { newRenderer.dispose() }
-          .exceptionOrNull()
-          ?.let(throwable::addSuppressed)
-        throw throwable
+    val currentEffect = typedEffect
+    if (currentEffect != null && currentEffect.factory === factory) {
+      // The identical factory is the witness for the binding's Style type.
+      @Suppress("UNCHECKED_CAST")
+      val binding = currentEffect as HazeEffectRendererBinding<Style>
+      if (binding.updateStyle(style, sampling)) {
+        invalidateVisualEffectLayerBounds()
       }
-      if (isAttached) {
-        attachTypedRenderer(newRenderer)
-      }
-      typedEffectFactory = factory
-      typedEffectStyle = style
-      typedEffectSampling = sampling
-      typedEffectRenderer = newRenderer
-      createTypedRenderer = createRenderer
-      if (isAttached) {
-        typedRendererAttached = true
-        updateTypedRenderer()
-      }
-      dirtyTracker += DirtyFields.VisualEffectLayerBounds
-      layerBoundsRefreshPending = true
-      if (isAttached) {
-        invalidateVisualEffectDraw()
-      }
-    } else if (typedEffectStyle != style || typedEffectSampling != sampling) {
-      typedEffectStyle = style
-      typedEffectSampling = sampling
-      invalidateVisualEffectLayerBounds()
-    } else {
-      createTypedRenderer = createRenderer
+      return
     }
-  }
 
-  @OptIn(InternalHazeApi::class)
-  private fun attachTypedRenderer(renderer: HazeEffectRenderer<Any?>) {
+    val newRenderer = factory.createRenderer()
     try {
-      (renderer as? HazeEffectRendererLifecycle<Any?>)?.attach(typedLifecycleScope)
+      if (isAttached) {
+        pointerInputDelegate?.cancel(
+          typedEffectRenderer as? HazeEffectRendererInteraction,
+        )
+      }
+      clearRetainedOutput()
+      disposeTypedRenderer()
     } catch (throwable: Throwable) {
-      runCatching { (renderer as? HazeEffectRendererLifecycle<Any?>)?.detach() }
-        .exceptionOrNull()
-        ?.let(throwable::addSuppressed)
-      runCatching { renderer.dispose() }
+      runCatching { newRenderer.dispose() }
         .exceptionOrNull()
         ?.let(throwable::addSuppressed)
       throw throwable
     }
-  }
-
-  @OptIn(InternalHazeApi::class)
-  private fun updateTypedRenderer() {
-    val renderer = typedEffectRenderer ?: return
-    typedLifecycleScope.recordUpdate {
-      (renderer as? HazeEffectRendererLifecycle<Any?>)?.update(
-        scope = typedLifecycleScope,
-        style = typedEffectStyle,
-        sampling = typedEffectSampling,
-      )
+    val binding = HazeEffectRendererBinding(factory, style, sampling, newRenderer)
+    if (isAttached) {
+      binding.attach(typedLifecycleScope)
+    }
+    typedEffect = binding
+    if (isAttached) {
+      binding.markAttached()
+      updateTypedRenderer()
+    }
+    dirtyTracker += DirtyFields.VisualEffectLayerBounds
+    layerBoundsRefresh = layerBoundsRefresh.requestBeforeDraw()
+    if (isAttached) {
+      invalidateVisualEffectDraw()
     }
   }
 
-  @OptIn(InternalHazeApi::class)
+  private fun updateTypedRenderer() {
+    typedEffect?.update(typedLifecycleScope)
+  }
+
   private fun disposeTypedRenderer() {
     typedLifecycleScope.clearLocals()
-    val renderer = typedEffectRenderer ?: return
-    val wasAttached = typedRendererAttached
-    typedEffectRenderer = null
-    typedRendererAttached = false
-    if (wasAttached) {
-      try {
-        (renderer as? HazeEffectRendererLifecycle<Any?>)?.detach()
-      } finally {
-        renderer.dispose()
-      }
-    } else {
-      renderer.dispose()
-    }
+    typedEffect?.dispose()
   }
 
   private var pointerInputDelegate: HazeEffectPointerInputNode? = null
@@ -400,12 +353,9 @@ internal class HazeEffectNode(
     val previousSources = resolvedSourcesInput()
     backdrop.attach(HazeFeatureFlags.isPlatformBackdropEnabled)
     sourceSelection.refreshResolvedSourcesInput(previousSources)
-    val typedRenderer = typedEffectRenderer ?: createTypedRenderer?.invoke()?.also {
-      typedEffectRenderer = it
-    }
-    checkNotNull(typedRenderer) { "A typed Haze renderer must be configured before attachment" }
-    attachTypedRenderer(typedRenderer)
-    typedRendererAttached = true
+    val binding = checkNotNull(typedEffect) { "A typed Haze renderer must be configured before attachment" }
+    binding.attach(typedLifecycleScope)
+    binding.markAttached()
     updateTypedRenderer()
     rebindTrimMemoryCallback()
     update()
@@ -419,9 +369,7 @@ internal class HazeEffectNode(
   }
 
   override fun onDetach() {
-    // A reactivated node with an unchanged layout is not placed again, so it must start placed.
-    isUnplaced = false
-    coordinatesConfirmed = false
+    placement = Placement.AwaitingConfirmation
     configuredSurfaces.toList().forEach { it.onAnchorDetach() }
     surface.release()
     sourceSelection.unregisterSourceDemand()
@@ -458,7 +406,7 @@ internal class HazeEffectNode(
     backdrop.detach()
     surfaceRelocation.resetNativeCapture()
     disposeTypedRenderer()
-    typedEffectRenderer = null
+    typedEffect?.clearRenderer()
   }
 
   override fun onObservedReadsChanged() {
@@ -531,7 +479,7 @@ internal class HazeEffectNode(
     }
     val member = lastKnownCoordinates
     val ownerCoordinates = owner.surfaceCoordinates
-    if (member != null && member.isAttached && ownerCoordinates?.isAttached == true && !isUnplaced && coordinatesConfirmed) {
+    if (member != null && member.isAttached && ownerCoordinates?.isAttached == true && placement == Placement.Placed) {
       surfaceTransformScratch.reset()
       ownerCoordinates.transformFrom(member, surfaceTransformScratch)
       val values = surfaceTransformScratch.values
@@ -555,10 +503,8 @@ internal class HazeEffectNode(
   }
 
   override fun onPlaced(coordinates: LayoutCoordinates) {
-    val wasUnplaced = isUnplaced
-    val wasConfirmed = coordinatesConfirmed
-    isUnplaced = false
-    coordinatesConfirmed = true
+    val wasPlaced = placement == Placement.Placed
+    placement = Placement.Placed
     Snapshot.withoutReadObservation {
       geometry.coordinates = coordinates
       // onPlaced is needed before first draw because onGloballyPositioned can arrive
@@ -573,12 +519,12 @@ internal class HazeEffectNode(
       }
     }
     // Re-placement at an identical position reports no geometry change, so notify explicitly.
-    if (wasUnplaced || !wasConfirmed) surface.changed()
+    if (!wasPlaced) surface.changed()
   }
 
   override fun onUnplaced() {
-    if (!isAttached || isUnplaced) return
-    isUnplaced = true
+    if (!isAttached || placement.isUnplaced) return
+    placement = if (placement == Placement.Placed) Placement.Unplaced else Placement.UnplacedAwaitingConfirmation
     notifiedSurfaceTranslationOnly = false
     surface.changed()
   }
@@ -589,8 +535,12 @@ internal class HazeEffectNode(
   }
 
   private fun confirmCoordinates() {
-    if (coordinatesConfirmed || !isAttached) return
-    coordinatesConfirmed = true
+    if (!isAttached) return
+    placement = when (placement) {
+      Placement.AwaitingConfirmation -> Placement.Placed
+      Placement.UnplacedAwaitingConfirmation -> Placement.Unplaced
+      Placement.Placed, Placement.Unplaced -> return
+    }
     surface.changed()
   }
 
@@ -668,7 +618,7 @@ internal class HazeEffectNode(
         return
       }
 
-      if (layerBoundsRefreshPending || typedLifecycleScope.localsChanged()) {
+      if (layerBoundsRefresh.beforeDraw || typedLifecycleScope.localsChanged()) {
         refreshObservedReads(notifySurface = false)
       }
       // Bounds requested during the refresh are consumed by that update's calculation.
@@ -685,7 +635,7 @@ internal class HazeEffectNode(
         val shouldPrepareDraw = shouldPrepareEffectDraw()
         when {
           state != null -> drawSourceBackedEffect(shouldPrepareDraw)
-          explicitInput is HazeInput.Backdrop -> drawBackdropEffect(shouldPrepareDraw)
+          explicitInput is HazeInput.Backdrop -> drawBackdropEffect(shouldPrepareDraw, typedEffect)
           explicitInput === HazeInput.Content && shouldPrepareDraw -> drawContentEffect()
           else -> withVisualEffectTransform { drawContentSafely() }
         }
@@ -767,13 +717,16 @@ internal class HazeEffectNode(
   }
 
   @OptIn(InternalHazeApi::class)
-  private fun ContentDrawScope.drawBackdropEffect(shouldPrepareDraw: Boolean) {
+  private fun <Style> ContentDrawScope.drawBackdropEffect(
+    shouldPrepareDraw: Boolean,
+    binding: HazeEffectRendererBinding<Style>?,
+  ) {
     if (!shouldPrepareDraw || backdrop.usesFallback) {
       withVisualEffectTransform { drawContentSafely() }
       return
     }
 
-    val capability = typedEffectRenderer as? HazeEffectRendererBackdrop<Any?>
+    val capability = binding?.backdrop
     if (capability == null) {
       backdrop.activateFallback(failed = false)
       withVisualEffectTransform { drawContentSafely() }
@@ -811,7 +764,8 @@ internal class HazeEffectNode(
 
     val scope = effectDrawScope()
     val effect = try {
-      surfaceRelocation.preparedSurfaceBackdrop ?: if (surfaceRelocation.surfaceBackdropPrepared) null else with(capability) { scope.backdropEffect(typedEffectStyle) }
+      val preparation = surfaceRelocation.backdropPreparation
+      if (preparation.wasPrepared) preparation.effect else with(capability) { scope.backdropEffect(binding.style) }
     } catch (exception: Exception) {
       HazeLogger.d(TAG, exception) { "Backdrop effect preparation failed" }
       backdrop.activateFallback(failed = true)
@@ -863,40 +817,28 @@ internal class HazeEffectNode(
     update()
   }
 
-  @OptIn(InternalHazeApi::class)
-  private fun shouldPrepareEffectDraw(): Boolean {
-    val renderer = typedEffectRenderer ?: return true
-    val hooks = renderer as? HazeEffectRendererDrawHooks<Any?> ?: return true
-    return hooks.shouldPrepareDraw(typedEffectStyle)
-  }
+  private fun shouldPrepareEffectDraw(): Boolean = typedEffect?.shouldPrepareDraw() ?: true
 
-  @OptIn(InternalHazeApi::class)
   private fun prepareEffectDraw(scope: HazeEffectDrawScopeImpl) {
-    val renderer = typedEffectRenderer ?: return
-    val hooks = renderer as? HazeEffectRendererDrawHooks<Any?> ?: return
-    with(hooks) { scope.prepareDraw(typedEffectStyle) }
+    typedEffect?.prepareDraw(scope)
   }
 
   // One scope per draw: every hook on a path runs on the same ContentDrawScope receiver.
   private fun ContentDrawScope.effectDrawScope() =
-    HazeEffectDrawScopeImpl(this, this@HazeEffectNode, typedEffectSampling)
+    HazeEffectDrawScopeImpl(this, this@HazeEffectNode, typedEffect?.sampling ?: HazeSampling.Default)
 
   private fun drawEffect(scope: HazeEffectDrawScopeImpl) {
-    val renderer = typedEffectRenderer ?: return
-    with(renderer) { scope.draw(typedEffectStyle) }
+    typedEffect?.draw(scope)
   }
 
-  @OptIn(InternalHazeApi::class)
   private fun drawEffectForeground(scope: HazeEffectDrawScopeImpl) {
-    val renderer = typedEffectRenderer ?: return
-    val hooks = renderer as? HazeEffectRendererDrawHooks<Any?> ?: return
-    with(hooks) { scope.drawForeground(typedEffectStyle) }
+    typedEffect?.drawForeground(scope)
   }
 
   @OptIn(InternalHazeApi::class)
   private fun shouldDrawContentBehindEffect(): Boolean {
     val renderer = typedEffectRenderer ?: return false
-    return (renderer as? HazeEffectRendererDrawHooks<Any?>)
+    return (renderer as? HazeEffectRendererDrawHooks<*>)
       ?.shouldDrawContentBehind() == true
   }
 
@@ -997,7 +939,7 @@ internal class HazeEffectNode(
     }
 
     // Requests made before this point are consumed by the calculation below.
-    layerBoundsRefreshPending = false
+    layerBoundsRefresh = layerBoundsRefresh.consumeBeforeDraw()
     val rootInEffect = geometry.rootBoundsInEffect(effectRoot)
     val canUseSources = state != null && size.isSpecified && position.isSpecified
     val sourceBounds = if (canUseSources) geometry.sourceBounds(areas) else null
@@ -1067,25 +1009,23 @@ internal class HazeEffectNode(
   }
 
   private fun calculateEffectLayerBounds(rect: Rect, density: androidx.compose.ui.unit.Density): Rect {
-    val renderer = typedEffectRenderer ?: return rect
-    val scope = HazeEffectLayoutScopeImpl(density = density, node = this, modifierBounds = rect)
-    val requiredBounds = with(renderer) {
-      scope.calculateLayerBounds(typedEffectStyle)
-    }
+    val requiredBounds = typedEffect?.calculateLayerBounds {
+      HazeEffectLayoutScopeImpl(density = density, node = this, modifierBounds = rect)
+    } ?: return rect
     return geometry.rendererLayerBounds(rect, requiredBounds)
   }
 
   @OptIn(InternalHazeApi::class)
   private fun shouldClipEffectToNodeBounds(): Boolean {
     val renderer = typedEffectRenderer ?: return false
-    return (renderer as? HazeEffectRendererDrawHooks<Any?>)
+    return (renderer as? HazeEffectRendererDrawHooks<*>)
       ?.shouldClipToNodeBounds() == true
   }
 
   @OptIn(InternalHazeApi::class)
   private fun nodeClipOutsetPx(): Float {
     val renderer = typedEffectRenderer ?: return 0f
-    val outset = (renderer as? HazeEffectRendererDrawHooks<Any?>)?.nodeClipOutsetPx() ?: return 0f
+    val outset = (renderer as? HazeEffectRendererDrawHooks<*>)?.nodeClipOutsetPx() ?: return 0f
     return if (outset.isFinite() && outset > 0f) outset else 0f
   }
 
@@ -1109,7 +1049,11 @@ internal class HazeEffectNode(
   }
 
   internal fun invalidateVisualEffectLayerBounds() {
-    if (isDrawing) needsNextFrameLayerBounds = true else layerBoundsRefreshPending = true
+    layerBoundsRefresh = if (isDrawing) {
+      layerBoundsRefresh.requestAfterDraw()
+    } else {
+      layerBoundsRefresh.requestBeforeDraw()
+    }
     dirtyTracker += DirtyFields.VisualEffectLayerBounds
     invalidateVisualEffectDraw()
   }
@@ -1138,15 +1082,15 @@ internal class HazeEffectNode(
   }
 
   internal fun onPostDraw() {
-    val carryLayerBounds = needsNextFrameLayerBounds
+    val carryLayerBounds = layerBoundsRefresh.afterDraw
     dirtyTracker = if (carryLayerBounds) {
-      Bitmask(DirtyFields.VisualEffectLayerBounds)
+      DirtyFields.VisualEffectLayerBounds
     } else {
-      Bitmask()
+      DirtyFields.None
     }
     val invalidateNextFrame = needsNextFrameVisualEffectInvalidation
     resetPendingInvalidations()
-    layerBoundsRefreshPending = carryLayerBounds
+    if (carryLayerBounds) layerBoundsRefresh = LayerBoundsRefresh.BeforeDraw
     if (invalidateNextFrame) {
       coroutineScope.launch {
         yield()
@@ -1160,8 +1104,7 @@ internal class HazeEffectNode(
     needsDirtyFieldsInvalidation = false
     needsVisualEffectInvalidation = false
     needsNextFrameVisualEffectInvalidation = false
-    needsNextFrameLayerBounds = false
-    layerBoundsRefreshPending = false
+    layerBoundsRefresh = LayerBoundsRefresh.None
     needsContentInvalidation = false
   }
 
@@ -1171,7 +1114,7 @@ internal class HazeEffectNode(
 
     HazeLogger.d(TAG) {
       "invalidateRequired=$invalidateRequired. " +
-        "Dirty params=${DirtyFields.stringify(dirtyTracker)}"
+        "Dirty params=${dirtyTracker.describe()}"
     }
 
     if (
@@ -1309,7 +1252,7 @@ internal class HazeEffectNode(
   }
 
   internal fun refreshRelocatedDrawInputs() {
-    if (layerBoundsRefreshPending || (isAttached && typedLifecycleScope.localsChanged())) refreshObservedReads(notifySurface = false)
+    if (layerBoundsRefresh.beforeDraw || (isAttached && typedLifecycleScope.localsChanged())) refreshObservedReads(notifySurface = false)
   }
 
   internal fun shouldPrepareRelocatedDraw(): Boolean = shouldDrawEffect(shouldPrepareEffectDraw())
@@ -1318,15 +1261,11 @@ internal class HazeEffectNode(
 
   internal val supportsRelocatedBackdrop: Boolean get() = typedEffectRenderer is HazeEffectRendererBackdrop<*>
 
-  internal fun prepareRelocatedBackdrop(scope: ContentDrawScope): HazeEffectBackdrop? {
-    val capability = typedEffectRenderer as? HazeEffectRendererBackdrop<Any?> ?: return null
-    return with(capability) { scope.effectDrawScope().backdropEffect(typedEffectStyle) }
-  }
+  internal fun prepareRelocatedBackdrop(scope: ContentDrawScope): HazeEffectBackdrop? =
+    typedEffect?.backdropEffect { scope.effectDrawScope() }
 
-  internal fun relocatedBackdropMaterialTransform(scope: ContentDrawScope): HazeEffectContentTransform {
-    val capability = typedEffectRenderer as HazeEffectRendererBackdrop<Any?>
-    return with(capability) { scope.effectDrawScope().backdropMaterialTransform(typedEffectStyle) }
-  }
+  internal fun relocatedBackdropMaterialTransform(scope: ContentDrawScope): HazeEffectContentTransform =
+    typedEffect!!.backdropMaterialTransform { scope.effectDrawScope() }
 
   internal fun refreshRestoredSourceSelection(previousSources: HazeInput.Sources?) {
     sourceSelection.withDeferredCaptureDemand {
@@ -1355,7 +1294,7 @@ internal class HazeEffectNode(
     val prepare = shouldPrepareEffectDraw()
     when {
       state != null -> drawSourceBackedEffect(prepare)
-      explicitInput is HazeInput.Backdrop -> drawBackdropEffect(prepare)
+      explicitInput is HazeInput.Backdrop -> drawBackdropEffect(prepare, typedEffect)
       explicitInput === HazeInput.Content && prepare -> {
         val effectScope = effectDrawScope()
         prepareEffectDraw(effectScope)
@@ -1469,7 +1408,7 @@ internal expect fun invalidateOnHazeAreaPreDraw(): Boolean
 internal expect fun observesSameWindowSourceSnapshots(): Boolean
 
 internal fun HazeEffectNode.shouldClipToAreaBounds(): Boolean {
-  return (typedEffectRenderer as? HazeEffectRendererDrawHooks<Any?>)
+  return (typedEffectRenderer as? HazeEffectRendererDrawHooks<*>)
     ?.shouldPreferClipToInputBounds() == true
 }
 
@@ -1492,39 +1431,60 @@ internal fun HazeEffectNode.shouldUsePreDrawListener(): Boolean {
   return false
 }
 
-@Suppress("ConstPropertyName", "ktlint:standard:property-naming")
-internal object DirtyFields {
-  const val AreaTransforms: Int = 0b1
-  const val Size: Int = AreaTransforms shl 1
-  const val Areas: Int = Size shl 1
-  const val LayerSize: Int = Areas shl 1
-  const val LayerOffset: Int = LayerSize shl 1
-  const val ExpandLayer: Int = LayerOffset shl 1
-  const val VisualEffectLayerBounds: Int = ExpandLayer shl 1
-  const val VisibleLayerBounds: Int = VisualEffectLayerBounds shl 1
+private enum class Placement(val isUnplaced: Boolean = false) {
+  AwaitingConfirmation,
+  Placed,
+  Unplaced(true),
 
-  const val InvalidateFlags: Int =
-    Size or
-      AreaTransforms or
-      LayerSize or
-      LayerOffset or
-      Areas or
-      ExpandLayer or
-      VisualEffectLayerBounds or
-      VisibleLayerBounds
+  // An attached node can become unplaced before a global position callback confirms its coordinates.
+  UnplacedAwaitingConfirmation(true),
+}
 
-  fun stringify(dirtyTracker: Bitmask): String {
+private enum class LayerBoundsRefresh(val beforeDraw: Boolean, val afterDraw: Boolean) {
+  None(false, false),
+  BeforeDraw(true, false),
+  AfterDraw(false, true),
+  BeforeAndAfterDraw(true, true),
+  ;
+
+  fun requestBeforeDraw(): LayerBoundsRefresh = if (afterDraw) BeforeAndAfterDraw else BeforeDraw
+  fun requestAfterDraw(): LayerBoundsRefresh = if (beforeDraw) BeforeAndAfterDraw else AfterDraw
+  fun consumeBeforeDraw(): LayerBoundsRefresh = if (afterDraw) AfterDraw else None
+}
+
+@JvmInline
+internal value class DirtyFields private constructor(private val bits: Int) {
+  operator fun plus(fields: DirtyFields): DirtyFields = DirtyFields(bits or fields.bits)
+  operator fun contains(fields: DirtyFields): Boolean = (bits and fields.bits) == fields.bits
+  fun any(fields: DirtyFields): Boolean = (bits and fields.bits) != 0
+
+  fun describe(): String {
     val params = buildList {
-      if (AreaTransforms in dirtyTracker) add("AreaTransforms")
-      if (Size in dirtyTracker) add("Size")
-      if (LayerSize in dirtyTracker) add("LayerSize")
-      if (LayerOffset in dirtyTracker) add("LayerOffset")
-      if (Areas in dirtyTracker) add("Areas")
-      if (ExpandLayer in dirtyTracker) add("ExpandLayer")
-      if (VisualEffectLayerBounds in dirtyTracker) add("VisualEffectLayerBounds")
-      if (VisibleLayerBounds in dirtyTracker) add("VisibleLayerBounds")
+      if (AreaTransforms in this@DirtyFields) add("AreaTransforms")
+      if (Size in this@DirtyFields) add("Size")
+      if (LayerSize in this@DirtyFields) add("LayerSize")
+      if (LayerOffset in this@DirtyFields) add("LayerOffset")
+      if (Areas in this@DirtyFields) add("Areas")
+      if (ExpandLayer in this@DirtyFields) add("ExpandLayer")
+      if (VisualEffectLayerBounds in this@DirtyFields) add("VisualEffectLayerBounds")
+      if (VisibleLayerBounds in this@DirtyFields) add("VisibleLayerBounds")
     }
     return params.joinToString(separator = ", ", prefix = "[", postfix = "]")
+  }
+
+  companion object {
+    val None = DirtyFields(0)
+    val AreaTransforms = DirtyFields(1 shl 0)
+    val Size = DirtyFields(1 shl 1)
+    val Areas = DirtyFields(1 shl 2)
+    val LayerSize = DirtyFields(1 shl 3)
+    val LayerOffset = DirtyFields(1 shl 4)
+    val ExpandLayer = DirtyFields(1 shl 5)
+    val VisualEffectLayerBounds = DirtyFields(1 shl 6)
+    val VisibleLayerBounds = DirtyFields(1 shl 7)
+
+    val InvalidateFlags = Size + AreaTransforms + LayerSize + LayerOffset + Areas +
+      ExpandLayer + VisualEffectLayerBounds + VisibleLayerBounds
   }
 }
 
