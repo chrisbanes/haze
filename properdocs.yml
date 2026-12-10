@@ -63,7 +63,9 @@ theme:
 
 plugins:
   - mike
-  - social
+  - social:
+      # Material can read a cached font before another worker finishes writing it.
+      concurrency: 1
   - search
   - mkdocs-video:
       is_video: true
