@@ -290,8 +290,28 @@ coordinates automatically, so each view can keep its own composition.
 
 ## Dialogs
 
-Effects in a dialog can consume sources from the window behind it. Use `HazeInput.Sources`,
-because the native backdrop can't cross windows; Haze aligns the two automatically:
+For a simple blur on Android, use Compose UI 1.13's native window blur. Set
+`DialogProperties.blurBehindRadius` to blur the screen behind the dialog, or
+`backgroundBlurRadius` to blur within the dialog's bounds. For background blur, keep the dialog
+content translucent where the blur should show through and set `windowShape` to match rounded
+corners. See [DialogProperties] for the available settings.
+
+```kotlin
+Dialog(
+  onDismissRequest = { showDialog = false },
+  properties = DialogProperties(blurBehindRadius = 12.dp, scrimAlpha = 0.32f),
+) {
+  // Dialog content
+}
+```
+
+The blur radii take effect on Android 12 (API 31) and later while system cross-window blur is
+enabled. Set `scrimAlpha` to keep some dimming when blur is unavailable. These properties require
+Android source code and are unavailable on desktop, iOS, and web in Compose Multiplatform 1.13.0.
+
+Use Haze for tint, noise, progressive blur, Glass, or a blur you can share across platforms.
+To sample content from the window behind a dialog, use `HazeInput.Sources`. Haze aligns the source
+and effect coordinates automatically:
 
 ```kotlin
 Box {
@@ -341,6 +361,7 @@ class MyScreenshotTest {
 
 This only affects Robolectric, not real devices.
 
+[DialogProperties]: https://developer.android.com/reference/kotlin/androidx/compose/ui/window/DialogProperties
 [HazeBlurDefaults.style]: api/haze-blur/dev.chrisbanes.haze.blur/-haze-blur-defaults/style.html
 [HazeBlurStyle]: api/haze-blur/dev.chrisbanes.haze.blur/-haze-blur-style/index.html
 [HazeInput.Backdrop]: api/haze/dev.chrisbanes.haze/-haze-input/-backdrop/index.html
