@@ -230,6 +230,10 @@ public annotation class GlassStyleDsl
  * throw [IllegalArgumentException], except that [alpha] is clamped into `0f..1f` and negative
  * [shape] corner radii are treated as zero, so animation overshoot never throws. Calling a
  * function again writes a later value which takes precedence.
+ *
+ * [shape] accepts [RoundedCornerShape] and [ContinuousRoundedCornerShape]. Glass derives its
+ * surface geometry from corner radii and smoothing, so `PolygonShape` and `MorphPolygonShape`
+ * cannot be used as Glass shapes. Use `Modifier.clip` on child content for a polygon clip.
  */
 @GlassStyleDsl
 public class GlassStyleScope internal constructor(

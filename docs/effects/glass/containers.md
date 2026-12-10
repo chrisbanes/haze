@@ -64,6 +64,9 @@ member's refraction and lighting smoothly change from its standalone profile to 
 so elongated surfaces keep a continuous response as they join or separate. Below half the merge
 distance, a bridge forms.
 
+Containers merge their members' corner-based geometry. See
+[Glass shape support](index.md#shape-support).
+
 Members merge only when all of these hold:
 
 - **Same input and rendering options.** Equal `input` (for [`HazeInput.Sources`][HazeInput.Sources], the same

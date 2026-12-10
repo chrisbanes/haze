@@ -78,8 +78,8 @@ internal fun glassMergeKey(
  * [sourceSelection] is the source areas the member's input resolved to.
  * [sampleLayoutRect] is the unpressed rect content samples through; a ghost keeps its live
  * member's, as its [layoutRect] is its drawn rect.
- * [groupKey] is the member's declared Glass group, and [shape] its rounded-corner shape; a group
- * draws with its first member's.
+ * [groupKey] is the member's declared Glass group. Merging uses the corner radii and smoothing of
+ * each member's [shape]. A group draws with its first member's shape.
  * [interactionTransform] is the member-local transform [rect] was computed from, null at identity,
  * and [transformPivot] its pivot; a group scales with them (see [glassGroupTransform]).
  */

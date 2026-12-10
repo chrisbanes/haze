@@ -183,6 +183,20 @@ val matchingClipAndBorder = Modifier
 
 An outer clip also clips Glass's outline, so add it only when child content needs clipping.
 
+### Shape support
+
+Glass accepts only corner-based shapes through its `RoundedCornerShape` (including `CircleShape`)
+and `ContinuousRoundedCornerShape` overloads. Glass uses corner radii and smoothing to compute
+refraction, lighting, the rim, and container merging. A general Compose `Shape` supplies only an
+`Outline`, which rules out Compose 1.13's `PolygonShape` and `MorphPolygonShape`.
+
+For [Blur](../../blur/index.md), place `Modifier.clip(shape)` before `hazeBlur` to bound the effect
+with a Compose clip.
+
+To show polygon-shaped content on Glass, apply `Modifier.clip(polygonShape)` to a child of the
+Glass surface. The clip applies only to that child. Glass draws its own edge, refraction, and rim
+along its rounded boundary.
+
 ### Color handling
 
 `chromaMultiplier` values above `1f` boost saturation without clipping colors that are already in
