@@ -712,6 +712,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#shape-support" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Shape support
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#color-handling" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1413,6 +1424,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#shape-support" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Shape support
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#color-handling" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1749,6 +1771,16 @@ its radii and smoothing whether it is composed before or after a built-in style.
 <span class="w">  </span><span class="p">.</span><span class="na">border</span><span class="p">(</span><span class="m">1.</span><span class="n">dp</span><span class="p">,</span><span class="w"> </span><span class="n">Color</span><span class="p">.</span><span class="na">White</span><span class="p">,</span><span class="w"> </span><span class="n">shape</span><span class="p">)</span>
 </code></pre></div>
 <p>An outer clip also clips Glass's outline, so add it only when child content needs clipping.</p>
+<h3 id="shape-support">Shape support<a class="headerlink" href="#shape-support" title="Permanent link">¶</a></h3>
+<p>Glass accepts only corner-based shapes through its <code>RoundedCornerShape</code> (including <code>CircleShape</code>)
+and <code>ContinuousRoundedCornerShape</code> overloads. Glass uses corner radii and smoothing to compute
+refraction, lighting, the rim, and container merging. A general Compose <code>Shape</code> supplies only an
+<code>Outline</code>, which rules out Compose 1.13's <code>PolygonShape</code> and <code>MorphPolygonShape</code>.</p>
+<p>For <a href="../../blur/">Blur</a>, place <code>Modifier.clip(shape)</code> before <code>hazeBlur</code> to bound the effect
+with a Compose clip.</p>
+<p>To show polygon-shaped content on Glass, apply <code>Modifier.clip(polygonShape)</code> to a child of the
+Glass surface. The clip applies only to that child. Glass draws its own edge, refraction, and rim
+along its rounded boundary.</p>
 <h3 id="color-handling">Color handling<a class="headerlink" href="#color-handling" title="Permanent link">¶</a></h3>
 <p><code>chromaMultiplier</code> values above <code>1f</code> boost saturation without clipping colors that are already in
 the sRGB gamut; out-of-gamut source colors are left unchanged. <code>tint</code> and <code>edgeShadow</code> keep their

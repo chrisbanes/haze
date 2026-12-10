@@ -1727,8 +1727,30 @@ local:</p>
 Share one <code>HazeState</code> between the source and effect and use <code>HazeInput.Sources</code>; Haze aligns their
 coordinates automatically, so each view can keep its own composition.</p>
 <h2 id="dialogs">Dialogs<a class="headerlink" href="#dialogs" title="Permanent link">¶</a></h2>
-<p>Effects in a dialog can consume sources from the window behind it. Use <code>HazeInput.Sources</code>,
-because the native backdrop can't cross windows; Haze aligns the two automatically:</p>
+<p>For a simple blur on Android, use Compose UI 1.13's native window blur. Set
+<code>DialogProperties.blurBehindRadius</code> to blur the screen behind the dialog, or
+<code>backgroundBlurRadius</code> to blur within the dialog's bounds. For background blur, keep the dialog
+content translucent where the blur should show through and set <code>windowShape</code> to match rounded
+corners. Native window blur avoids the <a href="#cross-window-source-recapture">source recapture</a> described
+below. See <a href="https://developer.android.com/reference/kotlin/androidx/compose/ui/window/DialogProperties">DialogProperties</a> for the available settings.</p>
+<div class="highlight"><pre><span></span><code><span class="n">Dialog</span><span class="p">(</span>
+<span class="w">  </span><span class="n">onDismissRequest</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">showDialog</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">false</span><span class="w"> </span><span class="p">},</span>
+<span class="w">  </span><span class="n">properties</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">DialogProperties</span><span class="p">(</span><span class="n">blurBehindRadius</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="m">12.</span><span class="n">dp</span><span class="p">,</span><span class="w"> </span><span class="n">scrimAlpha</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="m">0.32f</span><span class="p">),</span>
+<span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="c1">// Dialog content</span>
+<span class="p">}</span>
+</code></pre></div>
+<p>The blur radii take effect on Android 12 (API 31) and later while system cross-window blur is
+enabled. Battery saver can disable it, and some devices lack GPU support. The dialog uses its
+theme's dim amount by default. <code>scrimAlpha</code> overrides that amount whether blur is enabled or
+disabled. Read <code>LocalWindowInfo.current.isCrossWindowBlurEnabled</code> and use a more opaque dialog
+surface or a stronger scrim when it returns <code>false</code>.</p>
+<p>These properties are Android-only in Compose Multiplatform 1.13.0. Use them from <code>androidMain</code> or
+expose your own platform abstraction to common code. The common, desktop, iOS, and web APIs omit
+them. On Android, <code>PopupProperties</code> also exposes <code>blurBehindRadius</code> and <code>scrimAlpha</code>.</p>
+<p>Use Haze for tint, noise, progressive blur, Glass, or a blur you can share across platforms.
+To sample content from the window behind a dialog, use <code>HazeInput.Sources</code>. Haze aligns the source
+and effect coordinates automatically:</p>
 <div class="highlight"><pre><span></span><code><span class="n">Box</span><span class="w"> </span><span class="p">{</span>
 <span class="w">  </span><span class="n">LazyColumn</span><span class="p">(</span>
 <span class="w">    </span><span class="n">modifier</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Modifier</span><span class="p">.</span><span class="na">hazeSource</span><span class="p">(</span><span class="n">hazeState</span><span class="p">),</span>
@@ -1752,6 +1774,7 @@ because the native backdrop can't cross windows; Haze aligns the two automatical
 <p>A <code>HazeInput.Backdrop</code> in a dialog that is eligible for the native path filters only the dialog
 window's earlier pixels. Haze doesn't switch it to its <code>Sources</code> fallback, even though those sources
 are in another window.</p>
+<p><a id="cross-window-source-recapture"></a></p>
 <p>A blur that reads a source in another window recaptures its input after any snapshot state change
 in the app. A running animation therefore causes a recapture once per frame, even if the animation is
 unrelated to the source. With RenderScript, each recapture also starts a new blur pass. This applies
