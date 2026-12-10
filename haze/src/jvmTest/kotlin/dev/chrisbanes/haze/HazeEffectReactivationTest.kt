@@ -33,8 +33,10 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import assertk.assertThat
+import assertk.assertions.containsExactly
 import assertk.assertions.doesNotContain
 import assertk.assertions.hasSize
+import assertk.assertions.isEmpty
 import assertk.assertions.isEqualTo
 import assertk.assertions.isFalse
 import assertk.assertions.isGreaterThan
@@ -83,6 +85,33 @@ class HazeEffectReactivationTest : ContextTest() {
 
     assertThat(factory.attachCount).isEqualTo(2)
     assertThat(effect.surfaceRelocation.boundsInOwner(root)).isEqualTo(before)
+  }
+
+  @Test
+  fun onDetach_reusableEffectReleasesItsSourceSelectionSnapshot() = runComposeUiTest {
+    val state = HazeState()
+    val active = mutableStateOf(true)
+    lateinit var node: HazeEffectNode
+    setContent {
+      Box(Modifier.size(80.dp)) {
+        Box(Modifier.size(50.dp).hazeSource(state))
+        ReusableContentHost(active.value) {
+          Box(
+            Modifier.size(50.dp)
+              .hazeEffect(TestEffectFactory, HazeInput.Sources(state), Unit)
+              .captureEffectNode { node = it },
+          )
+        }
+      }
+    }
+    runOnIdle {
+      assertThat(node.lastSeenStateAreas).containsExactly(state.areas.single())
+      active.value = false
+    }
+    runOnIdle {
+      assertThat(node.isAttached).isFalse()
+      assertThat(node.lastSeenStateAreas).isEmpty()
+    }
   }
 
   @Test
