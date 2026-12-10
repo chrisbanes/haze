@@ -491,6 +491,83 @@ class HazeEffectSurfaceDrawTest {
   }
 
   @Test
+  fun relocatedBackdrop_unsupportedAfterBudgetRejection_keepsPortableFallback() = runComposeUiTest {
+    val owner = SurfaceOwnerNode()
+    val portable = SurfaceFactory(owner)
+    var supported = true
+    var supportChecks = 0
+    var nativeDraws = 0
+    lateinit var effect: HazeEffectNode
+    val recoveryAtUnsupportedRelease = mutableListOf<Boolean>()
+    val native = object : HazeBackdropRenderer {
+      override fun isSupported(canvas: Canvas): Boolean {
+        supportChecks++
+        return supported
+      }
+      override fun configure(bounds: Rect, clip: Rect?, effect: PlatformRenderEffect, alpha: Float): Boolean = true
+      override fun draw(canvas: Canvas): Boolean {
+        nativeDraws++
+        return true
+      }
+      override fun release() {
+        if (!supported) recoveryAtUnsupportedRelease += effect.surfaceRelocation.nativeEligible()
+      }
+    }
+    val factory = HazeEffectFactory<Unit> {
+      object : HazeEffectRenderer<Unit>, HazeEffectRendererLifecycle<Unit>, HazeEffectRendererBackdrop<Unit> {
+        override fun attach(scope: HazeEffectLifecycleScope) = scope.surface.relocateTo(owner)
+        override fun HazeEffectDrawScope.draw(style: Unit) = Unit
+        override fun HazeEffectRuntimeDrawScope.backdropEffect(style: Unit): HazeEffectBackdrop =
+          HazeEffectBackdrop(ImageFilter.makeBlur(0f, 0f, FilterTileMode.CLAMP))
+      }
+    }
+    val previousFlag = HazeFeatureFlags.isPlatformBackdropEnabled
+    HazeFeatureFlags.isPlatformBackdropEnabled = true
+    try {
+      effect = HazeEffectNode { native }.apply {
+        explicitInput = HazeInput.Backdrop()
+        updateTypedEffect(factory, Unit, HazeSampling.Default)
+      }
+      setContent {
+        Box(Modifier.size(80.dp).then(OwnerElement(owner))) {
+          Box(Modifier.offset(20.dp, 20.dp).size(20.dp).hazeEffect(portable, HazeInput.Content, Unit))
+          Box(Modifier.offset(20.dp, 20.dp).size(20.dp).then(EffectElement(effect)))
+        }
+      }
+      val drawsBeforeRejection = runOnIdle {
+        assertThat(nativeDraws).isGreaterThan(0)
+        owner.canComposeNative = false
+        owner.redraw()
+        nativeDraws
+      }
+      val checksBeforeUnsupported = runOnIdle {
+        assertThat(effect.usesBackdropFallback).isTrue()
+        assertThat(effect.surfaceRelocation.nativeEligible()).isTrue()
+        supported = false
+        owner.redraw()
+        supportChecks
+      }
+      val checksBeforeNextDraw = runOnIdle {
+        assertThat(supportChecks).isGreaterThan(checksBeforeUnsupported)
+        // The owner may try to restore native input immediately after the footprint.
+        assertThat(recoveryAtUnsupportedRelease.first(), "recoverable when the unsupported renderer is released").isFalse()
+        assertThat(effect.usesBackdropFallback).isTrue()
+        supported = true
+        owner.canComposeNative = true
+        owner.redraw()
+        supportChecks
+      }
+      runOnIdle {
+        assertThat(effect.usesBackdropFallback).isTrue()
+        assertThat(supportChecks).isEqualTo(checksBeforeNextDraw)
+        assertThat(nativeDraws).isEqualTo(drawsBeforeRejection)
+      }
+    } finally {
+      HazeFeatureFlags.isPlatformBackdropEnabled = previousFlag
+    }
+  }
+
+  @Test
   fun relocatedBackdrop_overBudget_recoveryFootprintUsesLiveMaterialTransform() = runComposeUiTest {
     val owner = SurfaceOwnerNode()
     val portable = SurfaceFactory(owner)
@@ -797,7 +874,7 @@ class HazeEffectSurfaceDrawTest {
     val owner = SurfaceOwnerNode()
     val member = SurfaceFactory(owner)
     var empty = false
-    var dirtyAfterSkippedDraw: Bitmask? = null
+    var dirtyAfterSkippedDraw: DirtyFields? = null
     owner.resolveSurfaces = {
       if (empty) {
         empty = false

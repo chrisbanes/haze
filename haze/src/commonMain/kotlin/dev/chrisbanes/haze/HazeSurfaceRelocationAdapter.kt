@@ -13,6 +13,7 @@ import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.layout.LayoutCoordinates
+import kotlin.jvm.JvmInline
 import kotlin.math.ceil
 import kotlin.math.floor
 
@@ -21,16 +22,12 @@ internal class HazeSurfaceRelocationAdapter(
   private val node: HazeEffectNode,
   private val backdrop: HazeBackdropController,
 ) {
-  var preparedSurfaceBackdrop: HazeEffectBackdrop? = null
+  var backdropPreparation = SurfaceBackdropPreparation.Unprepared
     private set
 
   // Whether the last native preparation produced a capture, so a member over the composition budget
   // can report its capture without preparing again.
   private var hasSurfaceNativeCapture = false
-
-  // True once this owner pass's footprint has called backdropEffect, so its draw does not call it again.
-  var surfaceBackdropPrepared = false
-    private set
 
   fun resetNativeCapture() {
     hasSurfaceNativeCapture = false
@@ -110,7 +107,7 @@ internal class HazeSurfaceRelocationAdapter(
   }
 
   fun footprint(scope: DrawScope, owner: LayoutCoordinates?): HazeSurfaceFootprint? {
-    surfaceBackdropPrepared = false
+    backdropPreparation = backdropPreparation.startFootprint()
     // Layout cannot change before the owner draws this member in the same pass. Stored before any
     // early return, so a draw never reuses a previous pass's transform.
     surfaceDrawTransform = surfaceTransform(owner)
@@ -148,8 +145,8 @@ internal class HazeSurfaceRelocationAdapter(
     // the effect again.
     val awaitingNative = native && backdrop.canRecoverSurfaceBudget && hasSurfaceNativeCapture
     if (native && !awaitingNative) {
-      surfaceBackdropPrepared = true
-      preparedSurfaceBackdrop = try {
+      backdropPreparation = backdropPreparation.startPreparation()
+      val effect = try {
         withSurfaceScope(scope, matrix) { node.prepareRelocatedBackdrop(this) }
       } catch (exception: Exception) {
         backdrop.discardSurfaceBudgetRecovery()
@@ -158,12 +155,13 @@ internal class HazeSurfaceRelocationAdapter(
         native = false
         null
       }
-      hasSurfaceNativeCapture = preparedSurfaceBackdrop != null
+      backdropPreparation = backdropPreparation.finishPreparation(effect)
+      hasSurfaceNativeCapture = effect != null
     }
     val captureTransform = if (awaitingNative) {
       withSurfaceScope(scope, matrix) { node.relocatedBackdropMaterialTransform(this) }
     } else {
-      preparedSurfaceBackdrop?.materialTransform
+      backdropPreparation.effect?.materialTransform
     }
     captureTransform?.let { material = material.scaledByContentTransform(it) }
     if (!native && node.shouldPrepareRelocatedDraw()) {
@@ -190,8 +188,7 @@ internal class HazeSurfaceRelocationAdapter(
     if (node.explicitInput is HazeInput.Backdrop) {
       if (!backdrop.usePortableSurfaceInput(failed, temporary)) hasSurfaceNativeCapture = false
     }
-    preparedSurfaceBackdrop = null
-    surfaceBackdropPrepared = false
+    backdropPreparation = SurfaceBackdropPreparation.Unprepared
   }
 
   fun restoreInput() {
@@ -207,8 +204,7 @@ internal class HazeSurfaceRelocationAdapter(
         val matrix = surfaceDrawTransform ?: surfaceTransform(owner) ?: return
         withSurfaceScope(scope, matrix) { with(node) { drawRelocatedEffect() } }
       } finally {
-        preparedSurfaceBackdrop = null
-        surfaceBackdropPrepared = false
+        backdropPreparation = SurfaceBackdropPreparation.Unprepared
         surfaceDrawTransform = null
       }
     }
@@ -216,5 +212,28 @@ internal class HazeSurfaceRelocationAdapter(
 
   private companion object {
     private const val TAG = "HazeEffect"
+  }
+}
+
+/** A footprint's preparation result, represented by the effect itself or a sentinel. */
+@JvmInline
+internal value class SurfaceBackdropPreparation private constructor(private val result: Any?) {
+  val effect: HazeEffectBackdrop? get() = result as? HazeEffectBackdrop
+  val wasPrepared: Boolean get() = result != null
+
+  // A draw can still consume a capture already stored by an earlier footprint.
+  fun startFootprint(): SurfaceBackdropPreparation = if (result === NoEffect) Unprepared else this
+
+  // The draw must not invoke the preparation callback again, even if it produces no effect.
+  fun startPreparation(): SurfaceBackdropPreparation = if (wasPrepared) this else Declined
+
+  fun finishPreparation(effect: HazeEffectBackdrop?): SurfaceBackdropPreparation =
+    if (effect != null) SurfaceBackdropPreparation(effect) else if (wasPrepared) Declined else Unprepared
+
+  private object NoEffect
+
+  companion object {
+    val Unprepared = SurfaceBackdropPreparation(null)
+    private val Declined = SurfaceBackdropPreparation(NoEffect)
   }
 }
