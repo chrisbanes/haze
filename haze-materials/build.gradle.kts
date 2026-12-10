@@ -4,6 +4,7 @@
 
 import dev.chrisbanes.gradle.addDefaultHazeTargets
 import dev.chrisbanes.gradle.checkPublishedDependencies
+import org.jetbrains.kotlin.gradle.targets.js.testing.KotlinJsTest
 
 plugins {
   id("dev.chrisbanes.android.library")
@@ -39,14 +40,21 @@ kotlin {
       dependencies {
         implementation(kotlin("test"))
         implementation(libs.assertk)
-        implementation(libs.compose.ui.test)
       }
     }
 
     jvmTest {
       dependencies {
+        implementation(libs.compose.ui.test)
         implementation(compose.desktop.currentOs)
       }
     }
+  }
+}
+
+tasks.withType<KotlinJsTest>().configureEach {
+  if (name == "jsBrowserTest" || name == "wasmJsBrowserTest") {
+    enabled = true
+    useKarma { useChromeHeadless() }
   }
 }

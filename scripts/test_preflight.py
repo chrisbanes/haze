@@ -43,6 +43,15 @@ class PreflightPlanTest(unittest.TestCase):
         self.assertNotIn(":haze-glass:allTests", tasks)
         self.assertNotIn(":haze:allTests", tasks)
 
+    def test_materials_browser_tests_run_only_when_affected(self):
+        for module in ("haze-materials", "haze-blur", "haze", "haze-utils"):
+            with self.subTest(module=module):
+                tasks, _, _ = self.plan(f"{module}/src/commonMain/kotlin/Foo.kt")
+                for task in preflight.MATERIALS_BROWSER_TASKS:
+                    self.assertEqual(tasks.count(task), 1)
+        tasks, _, _ = self.plan("sample/web/src/jsMain/kotlin/Main.kt")
+        self.assertTrue(set(preflight.MATERIALS_BROWSER_TASKS).isdisjoint(tasks))
+
     def test_screenshot_module_change_uses_ci_gate(self):
         tasks, _, _ = self.plan("haze-screenshot-tests/src/jvmTest/kotlin/Foo.kt")
         self.assertEqual(
@@ -82,8 +91,9 @@ class PreflightPlanTest(unittest.TestCase):
             (block or inline).split()
             for block, inline in re.findall(r"tasks: (?:>-\n((?:[ ]{14}\S.*\n)+)|(\S.*)\n)", shards)
         ]
-        self.assertEqual(ci_runs, preflight.FULL_RUNS[:-1])
-        self.assertIn("./gradlew " + " ".join(preflight.FULL_RUNS[-1]), workflow)
+        self.assertEqual(ci_runs, preflight.FULL_RUNS[:-2])
+        for run in preflight.FULL_RUNS[-2:]:
+            self.assertIn("./gradlew " + " ".join(run), workflow)
 
     def test_deleted_module_with_device_tests_falls_back(self):
         runs, _, _ = preflight.plan(["removed-module/src/androidDeviceTest/kotlin/FooTest.kt"])

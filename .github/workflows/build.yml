@@ -24,6 +24,7 @@ jobs:
     outputs:
       run_build: ${{ steps.changes.outputs.run_build }}
       run_apple: ${{ steps.changes.outputs.run_apple }}
+      run_materials_browser: ${{ steps.changes.outputs.run_materials_browser }}
       run_emulator_tests: ${{ github.event_name == 'schedule' || steps.changes.outputs.run_build == 'true' }}
     steps:
       - uses: actions/checkout@v7
@@ -168,6 +169,8 @@ jobs:
               -x :sample:screenshot-tests:check
               -x :sample:shared:check
               -x :sample:web:check
+              -x :haze-materials:jsBrowserTest
+              -x :haze-materials:wasmJsBrowserTest
               --max-workers=3
           - shard: sample-checks
             name: linux_build (sample checks)
@@ -273,6 +276,52 @@ jobs:
             haze/build/test-results/desktopWindowTest/**
             haze/build/outputs/desktop-window-tests/**
 
+  materials_browser_tests:
+    name: linux_build (materials browser tests)
+    needs: changes
+    if: needs.changes.outputs.run_materials_browser == 'true' && !contains(github.event.head_commit.message, 'skip ci')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup JDK
+        uses: actions/setup-java@v6
+        with:
+          distribution: 'zulu'
+          java-version: 21
+
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
+          cache-read-only: ${{ github.ref != 'refs/heads/main' && github.ref != 'refs/heads/v1' }}
+          gradle-home-cache-excludes: |
+            caches/build-cache-1
+
+      - name: Run materials browser tests
+        run: |
+          # ubuntu-latest provides Google Chrome, so no browser setup is needed.
+          CHROME_BIN=$(command -v google-chrome)
+          export CHROME_BIN
+          ./gradlew :haze-materials:jsBrowserTest :haze-materials:wasmJsBrowserTest \
+            -Phaze.disableAppleTargets -Pandroidx.baselineprofile.skipgeneration \
+            '-Dorg.gradle.jvmargs=-Xmx4g -Dfile.encoding=UTF-8' -Pkotlin.daemon.jvmargs=-Xmx3g
+        env:
+          ORG_GRADLE_PROJECT_remoteBuildCacheUrl: ${{ secrets.GRADLE_REMOTE_CACHE_URL }}
+          ORG_GRADLE_PROJECT_remoteBuildCacheUsername: ${{ secrets.GRADLE_REMOTE_CACHE_USERNAME }}
+          ORG_GRADLE_PROJECT_remoteBuildCachePassword: ${{ secrets.GRADLE_REMOTE_CACHE_PASSWORD }}
+          ORG_GRADLE_PROJECT_remoteBuildCachePush: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/v1') }}
+
+      - name: Upload browser test results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: haze-materials-browser-test-results
+          path: |
+            haze-materials/build/test-results/jsBrowserTest/*.xml
+            haze-materials/build/test-results/wasmJsBrowserTest/*.xml
+
   # Required check: keep this job name. `always()` turns a failed or cancelled shard, or a failed
   # change-detection job, into a failure here rather than a skipped (and therefore passing) check.
   linux_build:
@@ -280,13 +329,21 @@ jobs:
     needs:
       - changes
       - linux_build_shards
+      - materials_browser_tests
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - name: Check linux_build shards
         env:
           SHARDS_RESULT: ${{ needs.linux_build_shards.result }}
-        run: test "$SHARDS_RESULT" = success
+          RUN_MATERIALS_BROWSER: ${{ needs.changes.outputs.run_materials_browser }}
+          MATERIALS_BROWSER_RESULT: ${{ needs.materials_browser_tests.result }}
+        run: |
+          test "$SHARDS_RESULT" = success
+          case "$RUN_MATERIALS_BROWSER:$MATERIALS_BROWSER_RESULT" in
+            true:success | false:skipped) ;;
+            *) exit 1 ;;
+          esac
 
   screenshot_tests:
     name: Screenshot tests (android)

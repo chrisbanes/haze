@@ -49,7 +49,7 @@ class CiScopeTest(unittest.TestCase):
             "haze-screenshot-tests/screenshots/android/glass.webp": "new",
             "docs/guide.md": "new",
         })
-        self.assertEqual(self.scope(), {"run_build": "true", "run_apple": "false"})
+        self.assertEqual(self.scope(), {"run_build": "true", "run_apple": "false", "run_materials_browser": "true"})
 
     def test_common_source_runs_apple(self):
         self.commit({"haze/src/commonMain/kotlin/Haze.kt": "updated"})
@@ -61,7 +61,7 @@ class CiScopeTest(unittest.TestCase):
 
     def test_library_desktop_golden_skips_apple(self):
         self.commit({"haze-screenshot-tests/screenshots/desktop/glass.webp": "new"})
-        self.assertEqual(self.scope(), {"run_build": "true", "run_apple": "false"})
+        self.assertEqual(self.scope(), {"run_build": "true", "run_apple": "false", "run_materials_browser": "false"})
 
     def test_mixed_change_runs_apple(self):
         self.commit({
@@ -80,17 +80,30 @@ class CiScopeTest(unittest.TestCase):
 
     def test_push_always_runs_apple(self):
         self.commit({"haze/src/androidMain/kotlin/Haze.android.kt": "new"})
-        self.assertEqual(self.scope(event="push"), {"run_build": "true", "run_apple": "true"})
+        self.assertEqual(self.scope(event="push"), {"run_build": "true", "run_apple": "true", "run_materials_browser": "true"})
 
     def test_diff_failure_runs_everything(self):
-        self.assertEqual(self.scope(after="missing"), {"run_build": "true", "run_apple": "true"})
+        self.assertEqual(self.scope(after="missing"), {"run_build": "true", "run_apple": "true", "run_materials_browser": "true"})
 
     def test_docs_only_pull_request_skips_build(self):
         self.commit({"docs/guide.md": "new"})
         self.assertEqual(self.scope()["run_build"], "false")
+        self.assertEqual(self.scope()["run_materials_browser"], "false")
 
     def test_schedule_skips_build(self):
         self.assertEqual(self.scope(event="schedule")["run_build"], "false")
+        self.assertEqual(self.scope(event="schedule")["run_materials_browser"], "false")
+
+    def test_materials_and_its_dependencies_run_browser_tests(self):
+        for path in (
+            "haze-materials/src/commonTest/kotlin/CupertinoMaterialsTest.kt",
+            "haze-utils/src/commonMain/kotlin/Foo.kt",
+            ".github/workflows/build.yml",
+        ):
+            with self.subTest(path=path):
+                self.before = self.git("rev-parse", "HEAD").stdout.strip()
+                self.commit({path: "new"})
+                self.assertEqual(self.scope()["run_materials_browser"], "true")
 
 
 if __name__ == "__main__":
