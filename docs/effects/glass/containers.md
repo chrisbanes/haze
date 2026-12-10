@@ -51,7 +51,6 @@ described under [Transitions](#transitions).
 Every [`hazeGlass`][hazeGlass] modifier below the container becomes a member of its nearest container. A member
 keeps its own style, shape, colors and interaction response, unless it is in a [group](#groups),
 which draws as one shape. A `hazeGlass` modifier outside a container is unchanged.
-Containers merge their members' corner-based geometry. See [Glass shape support](index.md#shape-support).
 
 ## Merge rule
 
@@ -64,6 +63,9 @@ full merge distance to half of it, facing edges gradually stretch towards each o
 member's refraction and lighting smoothly change from its standalone profile to the merged profile,
 so elongated surfaces keep a continuous response as they join or separate. Below half the merge
 distance, a bridge forms.
+
+Containers merge their members' corner-based geometry. See
+[Glass shape support](index.md#shape-support).
 
 Members merge only when all of these hold:
 

@@ -190,9 +190,12 @@ and `ContinuousRoundedCornerShape` overloads. Glass uses corner radii and smooth
 refraction, lighting, the rim, and container merging. A general Compose `Shape` supplies only an
 `Outline`, which rules out Compose 1.13's `PolygonShape` and `MorphPolygonShape`.
 
+For [Blur](../../blur/index.md), place `Modifier.clip(shape)` before `hazeBlur` to bound the effect
+with a Compose clip.
+
 To show polygon-shaped content on Glass, apply `Modifier.clip(polygonShape)` to a child of the
-Glass surface. The surface keeps its own rounded boundary. If the effect itself needs a polygon
-boundary, use [Blur](../../blur/index.md) with `Modifier.clip(polygonShape).hazeBlur(...)`.
+Glass surface. The clip applies only to that child. Glass draws its own edge, refraction, and rim
+along its rounded boundary.
 
 ### Color handling
 
