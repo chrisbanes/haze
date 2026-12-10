@@ -59,7 +59,7 @@ public class HazeEffectSurface internal constructor(
   }
 
   /** Member bounds in the owner's coordinates, or null before valid placement. */
-  public fun boundsInOwner(): Rect? = configured?.bounds ?: node.surfaceBounds(owner?.surfaceCoordinates)
+  public fun boundsInOwner(): Rect? = configured?.bounds ?: node.surfaceRelocation.boundsInOwner(owner?.surfaceCoordinates)
 
   /**
    * The source areas this member's input currently resolves to. Equal inputs can still resolve
@@ -91,21 +91,21 @@ public class HazeEffectSurface internal constructor(
 
   /** Resolves captures and bounds for the whole batch before any member draws. */
   internal fun preparePortableDraw(scope: DrawScope): Boolean =
-    if (configured != null) configured.footprint(scope, owner) != null else node.preparePortableSurface(scope, owner?.surfaceCoordinates)
+    if (configured != null) configured.footprint(scope, owner) != null else node.surfaceRelocation.preparePortableDraw(scope, owner?.surfaceCoordinates)
 
   internal fun footprint(scope: DrawScope): HazeSurfaceFootprint? =
-    if (configured != null) configured.footprint(scope, owner) else node.surfaceFootprint(scope, owner?.surfaceCoordinates)
+    if (configured != null) configured.footprint(scope, owner) else node.surfaceRelocation.footprint(scope, owner?.surfaceCoordinates)
   internal fun draw(scope: DrawScope) {
-    if (configured != null) configured.draw(scope, owner) else node.drawRelocatedSurface(scope, owner?.surfaceCoordinates)
+    if (configured != null) configured.draw(scope, owner) else node.surfaceRelocation.draw(scope, owner?.surfaceCoordinates)
   }
   internal fun completeDraw() {
-    if (configured != null) configured.completeDraw() else node.completeSurfaceDraw()
+    if (configured != null) configured.completeDraw() else node.surfaceRelocation.completeDraw()
   }
   internal fun usePortableInput(failed: Boolean = false, temporary: Boolean = true) {
-    if (configured != null) configured.usePortableInput(failed, temporary) else node.usePortableSurfaceInput(failed, temporary)
+    if (configured != null) configured.usePortableInput(failed, temporary) else node.surfaceRelocation.usePortableInput(failed, temporary)
   }
   internal fun useNativeInput() {
-    if (configured != null) configured.useNativeInput() else node.restoreSurfaceInput()
+    if (configured != null) configured.useNativeInput() else node.surfaceRelocation.restoreInput()
   }
 }
 

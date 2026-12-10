@@ -70,7 +70,7 @@ class HazeEffectReactivationTest : ContextTest() {
 
     val effect = checkNotNull(node)
     val root = effect.requireLayoutCoordinates().findRootCoordinates()
-    val before = effect.surfaceBounds(root)
+    val before = effect.surfaceRelocation.boundsInOwner(root)
     assertThat(before).isNotNull()
 
     runOnIdle { active.value = false }
@@ -79,7 +79,7 @@ class HazeEffectReactivationTest : ContextTest() {
     waitForIdle()
 
     assertThat(factory.attachCount).isEqualTo(2)
-    assertThat(effect.surfaceBounds(root)).isEqualTo(before)
+    assertThat(effect.surfaceRelocation.boundsInOwner(root)).isEqualTo(before)
   }
 
   @Test
@@ -186,7 +186,7 @@ class HazeEffectReactivationTest : ContextTest() {
     assertThat(reattached).isNotEmpty()
     for (node in reattached) {
       val root = node.requireLayoutCoordinates().findRootCoordinates()
-      assertThat(node.surfaceBounds(root)).isNotNull()
+      assertThat(node.surfaceRelocation.boundsInOwner(root)).isNotNull()
     }
   }
 

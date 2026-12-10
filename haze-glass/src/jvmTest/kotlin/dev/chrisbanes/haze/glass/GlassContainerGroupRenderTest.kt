@@ -46,6 +46,8 @@ import assertk.assertions.isEqualTo
 import assertk.assertions.isGreaterThan
 import assertk.assertions.isNotEmpty
 import assertk.assertions.isNotEqualTo
+import assertk.assertions.isNotNull
+import assertk.assertions.isNull
 import assertk.assertions.isSameInstanceAs
 import assertk.assertions.isTrue
 import assertk.assertions.prop
@@ -405,6 +407,24 @@ class GlassContainerGroupRenderTest : ContextTest() {
     assertThat(owner.placementReusePasses).isEqualTo(placements)
     assertThat(onNodeWithTag("source_selection_fixture").captureToImage().toPixelMap()[100, 60]).isEqualTo(Color.Blue)
     owner.model.surfaces.flatMap { it.members }.forEach { assertThat(it.sourceSelection).isEqualTo(current) }
+  }
+
+  @Test
+  fun translatedGroup_changedSourceSelectionRejectsPlacementReuse() = runComposeUiTest {
+    val model = group().owner().model
+    val previous = model.surfaces.single().members
+    assertThat(previous.first().sourceSelection).isNotEmpty()
+    val offset = Offset(8f, 0f)
+    val moved = previous.map { member ->
+      member.copy(
+        rect = member.rect.translate(offset),
+        layoutRect = member.layoutRect.translate(offset),
+        sampleLayoutRect = member.sampleLayoutRect.translate(offset),
+      )
+    }
+    assertThat(model.translatedTo(previous, moved, model.opticalSize)).isNotNull()
+    val changedSelection = listOf(moved.first().copy(sourceSelection = emptySet())) + moved.drop(1)
+    assertThat(model.translatedTo(previous, changedSelection, model.opticalSize)).isNull()
   }
 
   @Test

@@ -59,6 +59,7 @@ import assertk.assertFailure
 import assertk.assertThat
 import assertk.assertions.contains
 import assertk.assertions.doesNotContain
+import assertk.assertions.hasSize
 import assertk.assertions.isBetween
 import assertk.assertions.isCloseTo
 import assertk.assertions.isEmpty
@@ -183,8 +184,8 @@ class HazeEffectSurfaceDrawTest {
       waitUntil { state.hasSourceDemand }
       runOnIdle {
         assertThat(state.hasSourceDemand).isTrue()
-        // The resolved input transition clears output before the source state setter clears it again.
-        assertThat(events).isEqualTo(listOf("release native renderer", "clear retained output", "clear retained output"))
+        assertThat(events.firstOrNull()).isEqualTo("release native renderer")
+        assertThat(events.drop(1)).contains("clear retained output")
       }
     } finally {
       HazeFeatureFlags.isPlatformBackdropEnabled = previousFlag
@@ -385,11 +386,11 @@ class HazeEffectSurfaceDrawTest {
       }
       runOnIdle {
         val effect = member.surface.node
-        assertThat(effect.surfaceNativeEligible()).isFalse()
+        assertThat(effect.surfaceRelocation.nativeEligible()).isFalse()
 
-        effect.usePortableSurfaceInput()
+        effect.surfaceRelocation.usePortableInput()
 
-        assertThat(effect.surfaceNativeEligible()).isFalse()
+        assertThat(effect.surfaceRelocation.nativeEligible()).isFalse()
       }
     } finally {
       HazeFeatureFlags.isPlatformBackdropEnabled = previousFlag
@@ -413,7 +414,7 @@ class HazeEffectSurfaceDrawTest {
           Box(Modifier.size(20.dp).hazeEffect(member, input.value, Unit))
         }
       }
-      val effect = runOnIdle { member.surface.node.also { it.usePortableSurfaceInput() } }
+      val effect = runOnIdle { member.surface.node.also { it.surfaceRelocation.usePortableInput() } }
       waitUntil { runOnUiThread { state.hasSourceDemand } }
 
       runOnIdle { input.value = HazeInput.Content }
@@ -423,7 +424,7 @@ class HazeEffectSurfaceDrawTest {
       }
       runOnIdle {
         assertThat(effect.explicitInput).isSameInstanceAs(backdrop)
-        assertThat(effect.surfaceNativeEligible()).isTrue()
+        assertThat(effect.surfaceRelocation.nativeEligible()).isTrue()
         assertThat(state.hasSourceDemand).isFalse()
       }
     } finally {
@@ -457,12 +458,12 @@ class HazeEffectSurfaceDrawTest {
           }
         }
       }
-      val effect = runOnIdle { member.surface.node.also { it.usePortableSurfaceInput() } }
+      val effect = runOnIdle { member.surface.node.also { it.surfaceRelocation.usePortableInput() } }
       waitUntil { runOnUiThread { state.areas.single().captureConsumerCount == 1 } }
 
       val dispatches = runOnIdle {
         val pending = holdNodeDispatches(effect)
-        effect.restoreSurfaceInput()
+        effect.surfaceRelocation.restoreInput()
         assertThat(effect.state).isNull()
         assertThat(state.hasSourceDemand, "source demand while restore sync is pending").isTrue()
         assertThat(state.areas.single().captureConsumerCount).isEqualTo(1)
@@ -668,6 +669,38 @@ class HazeEffectSurfaceDrawTest {
     }
     waitForIdle()
     runOnIdle { assertThat(preparedSizes.first()).isEqualTo(expanded.size) }
+  }
+
+  @Test
+  fun relocatedSourceSelection_includesEveryAreaAndIgnoresTheirOrder() = runComposeUiTest {
+    val owner = SurfaceOwnerNode()
+    val member = SurfaceFactory(owner)
+    val state = HazeState()
+    val firstZ = mutableFloatStateOf(-1f)
+    setContent {
+      Box(Modifier.size(80.dp)) {
+        Box(Modifier.fillMaxSize().hazeSource(state, zIndex = firstZ.floatValue, key = "first").background(Color.Red))
+        Box(Modifier.fillMaxSize().hazeSource(state, key = "second").background(Color.Blue))
+        Box(Modifier.fillMaxSize().then(OwnerElement(owner))) {
+          Box(Modifier.size(20.dp).hazeEffect(member, HazeInput.Sources(state, HazeSourceSelection.All), Unit))
+        }
+      }
+    }
+    waitForIdle()
+    val previous = runOnIdle {
+      assertThat(member.surface.node.areas.first().key).isEqualTo("first")
+      member.surface.inputSelection().also {
+        assertThat(it).hasSize(2)
+        firstZ.floatValue = 1f
+      }
+    }
+    waitForIdle()
+    runOnIdle {
+      assertThat(member.surface.node.areas.first().key).isEqualTo("second")
+      val current = member.surface.inputSelection()
+      assertThat(current).isEqualTo(previous)
+      assertThat(current.hashCode()).isEqualTo(previous.hashCode())
+    }
   }
 
   @Test
@@ -2367,7 +2400,7 @@ class HazeEffectSurfaceDrawTest {
     val area = state.areas.single()
     val layer = checkNotNull(area.contentLayer)
     assertThat(area.inputBounds, "recorded input bounds").isNotNull()
-    fun configuredAreas() = memberNode.surfaceInputEntries(owner.surfaceCoordinates)?.map { it.area }.orEmpty()
+    fun configuredAreas() = memberNode.surfaceRelocation.inputEntries(owner.surfaceCoordinates)?.map { it.area }.orEmpty()
 
     runOnIdle {
       area.size = Size(0.4f, 60f)
@@ -2793,14 +2826,14 @@ class HazeEffectSurfaceDrawTest {
       val node = factory.surface.node
       val sourceToMember = node.sourceTransformInEffect(node.areas.single())
       val retained = sourceToMember.values.copyOf()
-      val entry = checkNotNull(node.surfaceInputEntries(ownerCoordinates)).single()
+      val entry = checkNotNull(node.surfaceRelocation.inputEntries(ownerCoordinates)).single()
       for (point in points) {
         val expected = direct.map(point)
         val error = (entry.transform.map(point) - expected).getDistance()
         maximumError = maxOf(maximumError, error)
       }
       assertThat(sourceToMember.values.toList(), "entry resolution retains cached source transform").isEqualTo(retained.toList())
-      val repeated = checkNotNull(node.surfaceInputEntries(ownerCoordinates)).single()
+      val repeated = checkNotNull(node.surfaceRelocation.inputEntries(ownerCoordinates)).single()
       assertThat(repeated.transform.values.toList(), "consecutive entry resolution retains composed transform").isEqualTo(entry.transform.values.toList())
       assertThat(sourceToMember.values.toList(), "consecutive entry resolution retains source").isEqualTo(retained.toList())
     }

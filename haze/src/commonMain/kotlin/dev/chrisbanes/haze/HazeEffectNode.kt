@@ -15,9 +15,7 @@ import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.geometry.isUnspecified
 import androidx.compose.ui.graphics.Matrix
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
-import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.scale
-import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.findRootCoordinates
@@ -40,8 +38,6 @@ import androidx.compose.ui.unit.toIntSize
 import androidx.compose.ui.unit.toSize
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import kotlin.math.ceil
-import kotlin.math.floor
 import kotlinx.coroutines.DisposableHandle
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.yield
@@ -87,7 +83,7 @@ internal class HazeEffectNode(
         val previousSources = resolvedSourcesInput()
         field = value
         surfaceInputsChanged = true
-        hasSurfaceNativeCapture = false
+        surfaceRelocation.resetNativeCapture()
         if (previousInput is HazeInput.Backdrop && value !is HazeInput.Backdrop) {
           backdrop.leaveBackdropInput()
         }
@@ -131,16 +127,11 @@ internal class HazeEffectNode(
     private set
   private var isDrawing = false
   private val geometry = HazeGeometryCalculator()
-  private val lastKnownCoordinates: LayoutCoordinates? get() = geometry.coordinates
+  internal val lastKnownCoordinates: LayoutCoordinates? get() = geometry.coordinates
+  internal val placedCoordinates: LayoutCoordinates?
+    get() = lastKnownCoordinates?.takeIf { isAttached && !isUnplaced && coordinatesConfirmed && it.isAttached }
+  internal val surfaceRelocation = HazeSurfaceRelocationAdapter(this, backdrop)
   internal val surface = HazeEffectSurface(this)
-  private var preparedSurfaceBackdrop: HazeEffectBackdrop? = null
-
-  // Whether the last native preparation produced a capture, so a member over the composition budget
-  // can report its capture without preparing again.
-  private var hasSurfaceNativeCapture = false
-
-  // True once this owner pass's footprint has called backdropEffect, so its draw does not call it again.
-  private var surfaceBackdropPrepared = false
 
   // Set while a parent has stopped calling place(); the node stays attached with stale coordinates.
   private var isUnplaced = false
@@ -465,7 +456,7 @@ internal class HazeEffectNode(
     geometry.clearScreenTransform()
     lastInputSnapshot = null
     backdrop.detach()
-    hasSurfaceNativeCapture = false
+    surfaceRelocation.resetNativeCapture()
     disposeTypedRenderer()
     typedEffectRenderer = null
   }
@@ -654,7 +645,7 @@ internal class HazeEffectNode(
     // Only a placed node draws, so a reactivated node that is not placed again is placed where it was.
     confirmCoordinates()
     if (surface.owner != null) {
-      if (layerBoundsRefreshPending || (isAttached && typedLifecycleScope.localsChanged())) refreshObservedReads(notifySurface = false)
+      refreshRelocatedDrawInputs()
       isDrawing = true
       try {
         if (explicitInput === HazeInput.Content && size.minDimension > 0f) {
@@ -820,7 +811,7 @@ internal class HazeEffectNode(
 
     val scope = effectDrawScope()
     val effect = try {
-      preparedSurfaceBackdrop ?: if (surfaceBackdropPrepared) null else with(capability) { scope.backdropEffect(typedEffectStyle) }
+      surfaceRelocation.preparedSurfaceBackdrop ?: if (surfaceRelocation.surfaceBackdropPrepared) null else with(capability) { scope.backdropEffect(typedEffectStyle) }
     } catch (exception: Exception) {
       HazeLogger.d(TAG, exception) { "Backdrop effect preparation failed" }
       backdrop.activateFallback(failed = true)
@@ -1146,7 +1137,7 @@ internal class HazeEffectNode(
     }
   }
 
-  private fun onPostDraw() {
+  internal fun onPostDraw() {
     val carryLayerBounds = needsNextFrameLayerBounds
     dirtyTracker = if (carryLayerBounds) {
       Bitmask(DirtyFields.VisualEffectLayerBounds)
@@ -1250,11 +1241,12 @@ internal class HazeEffectNode(
     }
   }
 
+  internal fun currentContentTransform(): HazeEffectContentTransform =
+    (typedEffectRenderer as? HazeEffectRendererInteraction)?.currentContentTransform()
+      ?: HazeEffectContentTransform.Identity
+
   private inline fun ContentDrawScope.withVisualEffectTransform(
-    transform: HazeEffectContentTransform =
-      (typedEffectRenderer as? HazeEffectRendererInteraction)
-        ?.currentContentTransform()
-        ?: HazeEffectContentTransform.Identity,
+    transform: HazeEffectContentTransform = currentContentTransform(),
     block: ContentDrawScope.() -> Unit,
   ) {
     if (transform == HazeEffectContentTransform.Identity) {
@@ -1306,18 +1298,6 @@ internal class HazeEffectNode(
       .also { lastInputSnapshot = it }
   }
 
-  internal fun surfaceBounds(owner: LayoutCoordinates?): Rect? {
-    val member = surfaceCoordinates(owner) ?: return null
-    return checkNotNull(owner).localBoundingBoxOf(member, clipBounds = false)
-  }
-
-  /** This member's coordinates while it can draw relocated into [owner]; null when [surfaceBounds] is. */
-  private fun surfaceCoordinates(owner: LayoutCoordinates?): LayoutCoordinates? {
-    val member = lastKnownCoordinates ?: return null
-    if (!isAttached || isUnplaced || !coordinatesConfirmed || !member.isAttached || owner?.isAttached != true || size.minDimension <= 0f) return null
-    return member
-  }
-
   internal fun surfaceLifecycleScope(): HazeEffectLifecycleScopeImpl = HazeEffectLifecycleScopeImpl(this)
   internal val configuredSurfaceCountForTest: Int get() = configuredSurfaces.size
 
@@ -1327,160 +1307,28 @@ internal class HazeEffectNode(
   internal fun unregisterConfiguredSurface(surface: HazeConfiguredSurfaceDraw) {
     configuredSurfaces -= surface
   }
-  internal fun completeSurfaceDraw() {
-    surfaceDrawTransform = null
-    onPostDraw()
-  }
-  internal fun surfaceNativeEligible(): Boolean = !backdrop.usesFallback || backdrop.canRecoverSurfaceBudget
 
-  /** Null means no drawable geometry (unlike an empty resolved selection). */
-  internal fun surfaceInputEntries(owner: LayoutCoordinates?): List<HazeSurfaceInputEntry>? {
-    val transform = surfaceTransform(owner) ?: return null
-    return areas.mapNotNull { area ->
-      val layer = area.drawableContentLayer ?: return@mapNotNull null
-      require(!area.isContentDrawing) { "A relocated effect cannot sample its drawing ancestor source" }
-      val source = Snapshot.withoutReadObservation { sourceTransformInEffect(area) }
-      // Apply source-to-member followed by member-to-owner, keeping both matrices unchanged.
-      HazeSurfaceInputEntry(area, layer, Matrix(source.values.copyOf()).also { it *= transform })
-    }
-  }
-
-  private fun surfaceTransform(owner: LayoutCoordinates?): Matrix? {
-    val member = surfaceCoordinates(owner) ?: return null
-    return Matrix().also { checkNotNull(owner).transformFrom(member, it) }
-  }
-
-  /** This member's [surfaceTransform] from its footprint, which the same owner pass's draw reuses. */
-  private var surfaceDrawTransform: Matrix? = null
-
-  /**
-   * [matrix] is this member's [surfaceTransform]. A translation, as a scrolled member's is, applies
-   * as one: concatenating a matrix allocates a platform matrix on every call.
-   */
-  private fun <T> withSurfaceScope(scope: DrawScope, matrix: Matrix, block: ContentDrawScope.() -> T): T? {
-    var result: T? = null
-    val translates = matrix.isTranslationOnly()
-    scope.withTransform({ if (translates) translate(matrix.values[Matrix.TranslateX], matrix.values[Matrix.TranslateY]) else transform(matrix) }) {
-      val previousSize = drawContext.size
-      drawContext.size = this@HazeEffectNode.size
-      try {
-        val relocated = object : ContentDrawScope, DrawScope by this {
-          override fun drawContent() = Unit
-        }
-        result = relocated.block()
-      } finally {
-        drawContext.size = previousSize
-      }
-    }
-    return result
-  }
-
-  /** Prepares portable members in the same batch as native footprints, without output geometry. */
-  internal fun preparePortableSurface(scope: DrawScope, owner: LayoutCoordinates?): Boolean {
-    val matrix = surfaceTransform(owner) ?: return false
+  internal fun refreshRelocatedDrawInputs() {
     if (layerBoundsRefreshPending || (isAttached && typedLifecycleScope.localsChanged())) refreshObservedReads(notifySurface = false)
-    if (!layerSize.isSpecified || layerSize.minDimension <= 0f) return false
-    surfaceDrawTransform = matrix
-    if (shouldDrawEffect(shouldPrepareEffectDraw())) {
-      withSurfaceScope(scope, matrix) { prepareEffectDraw(effectDrawScope()) }
-    }
-    return true
   }
 
-  internal fun surfaceFootprint(scope: DrawScope, owner: LayoutCoordinates?): HazeSurfaceFootprint? {
-    surfaceBackdropPrepared = false
-    // Layout cannot change before the owner draws this member in the same pass. Stored before any
-    // early return, so a draw never reuses a previous pass's transform.
-    surfaceDrawTransform = surfaceTransform(owner)
-    val matrix = surfaceDrawTransform ?: return null
-    if (layerBoundsRefreshPending || (isAttached && typedLifecycleScope.localsChanged())) refreshObservedReads(notifySurface = false)
-    if (!layerSize.isSpecified || layerSize.minDimension <= 0f) return null
-    val interaction = (typedEffectRenderer as? HazeEffectRendererInteraction)?.currentContentTransform()
-      ?: HazeEffectContentTransform.Identity
-    // The Android adapter floors/ceils these bounds before native sampling and output.
-    val layer = Rect(floor(-layerOffset.x), floor(-layerOffset.y), ceil(layerSize.width - layerOffset.x), ceil(layerSize.height - layerOffset.y))
-    var material = layer
-    // A temporary composition-budget rejection can recover without detaching the member.
-    // Real native setup/draw failures keep the existing attachment-sticky fallback policy.
-    var native = explicitInput is HazeInput.Backdrop && surfaceNativeEligible()
-    if (native) {
-      try {
-        val renderer = backdrop.rendererForDraw()
-        if (renderer?.isSupported(scope.drawContext.canvas) != true || typedEffectRenderer !is HazeEffectRendererBackdrop<*>) {
-          backdrop.discardSurfaceBudgetRecovery()
-          hasSurfaceNativeCapture = false
-          backdrop.activateFallback(failed = false)
-          native = false
-        }
-      } catch (exception: Exception) {
-        backdrop.discardSurfaceBudgetRecovery()
-        hasSurfaceNativeCapture = false
-        HazeLogger.d(TAG, exception) { "Relocated backdrop support check failed" }
-        backdrop.activateFallback(failed = true)
-        native = false
-      }
-    }
-    // A temporarily rejected member keeps drawing its portable fallback until the owner restores
-    // native, so it measures its capture with the material's current transform instead of preparing
-    // the effect again.
-    val awaitingNative = native && backdrop.canRecoverSurfaceBudget && hasSurfaceNativeCapture
-    if (native && !awaitingNative) {
-      surfaceBackdropPrepared = true
-      preparedSurfaceBackdrop = try {
-        withSurfaceScope(scope, matrix) {
-          val capability = typedEffectRenderer as? HazeEffectRendererBackdrop<Any?>
-          capability?.let { with(it) { HazeEffectDrawScopeImpl(this@withSurfaceScope, this@HazeEffectNode, typedEffectSampling).backdropEffect(typedEffectStyle) } }
-        }
-      } catch (exception: Exception) {
-        backdrop.discardSurfaceBudgetRecovery()
-        HazeLogger.d(TAG, exception) { "Relocated backdrop preparation failed" }
-        backdrop.activateFallback(failed = true)
-        native = false
-        null
-      }
-      hasSurfaceNativeCapture = preparedSurfaceBackdrop != null
-    }
-    val captureTransform = if (awaitingNative) {
-      withSurfaceScope(scope, matrix) {
-        val capability = typedEffectRenderer as HazeEffectRendererBackdrop<Any?>
-        with(capability) { HazeEffectDrawScopeImpl(this@withSurfaceScope, this@HazeEffectNode, typedEffectSampling).backdropMaterialTransform(typedEffectStyle) }
-      }
-    } else {
-      preparedSurfaceBackdrop?.materialTransform
-    }
-    captureTransform?.let { material = material.scaledByContentTransform(it) }
-    if (!native && shouldDrawEffect(shouldPrepareEffectDraw())) {
-      withSurfaceScope(scope, matrix) { prepareEffectDraw(effectDrawScope()) }
-    }
-    val output = matrix.map(layer.scaledByContentTransform(interaction))
-    // A declined effect reports no capture: its draw falls back to content for this frame.
-    val capture = if (native && captureTransform != null) {
-      // HWUI snapshots the transformed node subset with roundOut(), then filters only that image.
-      // Convert that pixel-rounded root footprint back to owner coordinates, including affine scale.
-      val inRoot = checkNotNull(lastKnownCoordinates).transformToRoot().map(material.scaledByContentTransform(interaction))
-      val rounded = Rect(floor(inRoot.left), floor(inRoot.top), ceil(inRoot.right), ceil(inRoot.bottom))
-      checkNotNull(owner).transformToRoot().also { it.invert() }.map(rounded)
-    } else {
-      null
-    }
-    return HazeSurfaceFootprint(
-      output = if (capture != null) unionSurfaceBounds(output, capture) else output,
-      nativeCapture = capture,
-    )
+  internal fun shouldPrepareRelocatedDraw(): Boolean = shouldDrawEffect(shouldPrepareEffectDraw())
+
+  internal fun prepareRelocatedDraw(scope: ContentDrawScope) = prepareEffectDraw(scope.effectDrawScope())
+
+  internal val supportsRelocatedBackdrop: Boolean get() = typedEffectRenderer is HazeEffectRendererBackdrop<*>
+
+  internal fun prepareRelocatedBackdrop(scope: ContentDrawScope): HazeEffectBackdrop? {
+    val capability = typedEffectRenderer as? HazeEffectRendererBackdrop<Any?> ?: return null
+    return with(capability) { scope.effectDrawScope().backdropEffect(typedEffectStyle) }
   }
 
-  internal fun usePortableSurfaceInput(failed: Boolean = false, temporary: Boolean = true) {
-    if (explicitInput is HazeInput.Backdrop) {
-      if (!backdrop.usePortableSurfaceInput(failed, temporary)) hasSurfaceNativeCapture = false
-    }
-    preparedSurfaceBackdrop = null
-    surfaceBackdropPrepared = false
+  internal fun relocatedBackdropMaterialTransform(scope: ContentDrawScope): HazeEffectContentTransform {
+    val capability = typedEffectRenderer as HazeEffectRendererBackdrop<Any?>
+    return with(capability) { scope.effectDrawScope().backdropMaterialTransform(typedEffectStyle) }
   }
 
-  internal fun restoreSurfaceInput() {
-    if (!isAttached || explicitInput !is HazeInput.Backdrop || !backdrop.canRecoverSurfaceBudget) return
-    val previousSources = resolvedSourcesInput()
-    backdrop.restoreNativeSelection()
+  internal fun refreshRestoredSourceSelection(previousSources: HazeInput.Sources?) {
     sourceSelection.withDeferredCaptureDemand {
       sourceSelection.refreshResolvedSourcesInput(previousSources)
       // Reached while the owner draws its surfaces, so it is not notified here.
@@ -1488,36 +1336,34 @@ internal class HazeEffectNode(
     }
   }
 
-  internal fun drawRelocatedSurface(scope: DrawScope, owner: LayoutCoordinates?) {
+  internal inline fun withRelocatedDraw(block: () -> Unit) {
+    isDrawing = true
     try {
-      isDrawing = true
-      val matrix = surfaceDrawTransform ?: surfaceTransform(owner) ?: return
-      withSurfaceScope(scope, matrix) {
-        for (area in areas) {
-          require(!area.isContentDrawing) {
-            "Modifier.hazeEffect nodes cannot draw an ancestor Modifier.hazeSource. " +
-              "Use HazeSourceSelection or correct source zIndex values to exclude it."
-          }
-        }
-        val prepare = shouldPrepareEffectDraw()
-        when {
-          state != null -> drawSourceBackedEffect(prepare)
-          explicitInput is HazeInput.Backdrop -> drawBackdropEffect(prepare)
-          explicitInput === HazeInput.Content && prepare -> {
-            val effectScope = effectDrawScope()
-            prepareEffectDraw(effectScope)
-            withVisualEffectTransform {
-              drawEffect(effectScope)
-              drawEffectForeground(effectScope)
-            }
-          }
+      block()
+    } finally {
+      isDrawing = false
+    }
+  }
+
+  internal fun ContentDrawScope.drawRelocatedEffect() {
+    for (area in areas) {
+      require(!area.isContentDrawing) {
+        "Modifier.hazeEffect nodes cannot draw an ancestor Modifier.hazeSource. " +
+          "Use HazeSourceSelection or correct source zIndex values to exclude it."
+      }
+    }
+    val prepare = shouldPrepareEffectDraw()
+    when {
+      state != null -> drawSourceBackedEffect(prepare)
+      explicitInput is HazeInput.Backdrop -> drawBackdropEffect(prepare)
+      explicitInput === HazeInput.Content && prepare -> {
+        val effectScope = effectDrawScope()
+        prepareEffectDraw(effectScope)
+        withVisualEffectTransform {
+          drawEffect(effectScope)
+          drawEffectForeground(effectScope)
         }
       }
-    } finally {
-      preparedSurfaceBackdrop = null
-      surfaceBackdropPrepared = false
-      surfaceDrawTransform = null
-      isDrawing = false
     }
   }
 

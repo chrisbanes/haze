@@ -137,7 +137,7 @@ private class ConfiguredSurface<Style>(
   private val drawsMembersOnDecline: Boolean,
   private val notifyChanged: () -> Unit,
 ) : HazeConfiguredSurfaceDraw {
-  private val backend = HazeBackdropBackendState().also { it.attach(anchor.node.surfaceNativeEligible()) }
+  private val backend = HazeBackdropBackendState().also { it.attach(anchor.node.surfaceRelocation.nativeEligible()) }
   var nativeRenderer: HazeBackdropRenderer? = null
     private set
   private var preparedBackdrop: HazeEffectBackdrop? = null
@@ -219,7 +219,7 @@ private class ConfiguredSurface<Style>(
       hasNativeCapture = false
       recovered = false
       input = nextInput
-      backend.attach(anchor.node.surfaceNativeEligible())
+      backend.attach(anchor.node.surfaceRelocation.nativeEligible())
     } else if (this.style == style && this.bounds.size == bounds.size && this.members == members && !configurationPending && !trackedScope.localsChanged()) {
       if (this.bounds == bounds) return false
       // Moved without resizing: the renderer configures nothing by position, so only its output is stale.
@@ -303,7 +303,7 @@ private class ConfiguredSurface<Style>(
     // Core members already enforce selection, demand, window boundaries and source ordering.
     // Equal Content inputs still represent distinct areas; Sources shared by members are deduped.
     // Members without drawable geometry have no selection to compare, so they cannot split the cluster.
-    val selections = members.mapNotNull { it.node.surfaceInputEntries(owner) }
+    val selections = members.mapNotNull { it.node.surfaceRelocation.inputEntries(owner) }
     // Equal Sources can still resolve differently (Behind ancestors); never draw one member's exclusions.
     mixedSelection = input !is HazeInput.Content && selections.map { it.mapTo(mutableSetOf()) { entry -> entry.area } }.distinct().size > 1
     entries = selections.flatten().distinctBy { it.area }.sortedBy { it.area.zIndex }
@@ -559,7 +559,7 @@ private class ConfiguredSurface<Style>(
     backend.discardSurfaceBudgetRecovery()
     recovered = true
     members.forEach { it.useNativeInput() }
-    backend.attach(anchor.node.surfaceNativeEligible())
+    backend.attach(anchor.node.surfaceRelocation.nativeEligible())
   }
 
   fun dispose() {
@@ -583,7 +583,7 @@ private class ConfiguredSurface<Style>(
     failure?.let { throw it }
   }
   override fun completeDraw() {
-    members.forEach { it.node.completeSurfaceDraw() }
+    members.forEach { it.node.surfaceRelocation.completeDraw() }
   }
   override fun onTrimMemory(level: TrimMemoryLevel) {
     renderer.onTrimMemory(level)
