@@ -290,8 +290,35 @@ coordinates automatically, so each view can keep its own composition.
 
 ## Dialogs
 
-Effects in a dialog can consume sources from the window behind it. Use `HazeInput.Sources`,
-because the native backdrop can't cross windows; Haze aligns the two automatically:
+For a simple blur on Android, use Compose UI 1.13's native window blur. Set
+`DialogProperties.blurBehindRadius` to blur the screen behind the dialog, or
+`backgroundBlurRadius` to blur within the dialog's bounds. For background blur, keep the dialog
+content translucent where the blur should show through and set `windowShape` to match rounded
+corners. Native window blur avoids the [source recapture](#cross-window-source-recapture) described
+below. See [DialogProperties] for the available settings.
+
+```kotlin
+Dialog(
+  onDismissRequest = { showDialog = false },
+  properties = DialogProperties(blurBehindRadius = 12.dp, scrimAlpha = 0.32f),
+) {
+  // Dialog content
+}
+```
+
+The blur radii take effect on Android 12 (API 31) and later while system cross-window blur is
+enabled. Battery saver can disable it, and some devices lack GPU support. The dialog uses its
+theme's dim amount by default. `scrimAlpha` overrides that amount whether blur is enabled or
+disabled. Read `LocalWindowInfo.current.isCrossWindowBlurEnabled` and use a more opaque dialog
+surface or a stronger scrim when it returns `false`.
+
+These properties are Android-only in Compose Multiplatform 1.13.0. Use them from `androidMain` or
+expose your own platform abstraction to common code. The common, desktop, iOS, and web APIs omit
+them. On Android, `PopupProperties` also exposes `blurBehindRadius` and `scrimAlpha`.
+
+Use Haze for tint, noise, progressive blur, Glass, or a blur you can share across platforms.
+To sample content from the window behind a dialog, use `HazeInput.Sources`. Haze aligns the source
+and effect coordinates automatically:
 
 ```kotlin
 Box {
@@ -319,6 +346,8 @@ A `HazeInput.Backdrop` in a dialog that is eligible for the native path filters 
 window's earlier pixels. Haze doesn't switch it to its `Sources` fallback, even though those sources
 are in another window.
 
+<a id="cross-window-source-recapture"></a>
+
 A blur that reads a source in another window recaptures its input after any snapshot state change
 in the app. A running animation therefore causes a recapture once per frame, even if the animation is
 unrelated to the source. With RenderScript, each recapture also starts a new blur pass. This applies
@@ -341,6 +370,7 @@ class MyScreenshotTest {
 
 This only affects Robolectric, not real devices.
 
+[DialogProperties]: https://developer.android.com/reference/kotlin/androidx/compose/ui/window/DialogProperties
 [HazeBlurDefaults.style]: api/haze-blur/dev.chrisbanes.haze.blur/-haze-blur-defaults/style.html
 [HazeBlurStyle]: api/haze-blur/dev.chrisbanes.haze.blur/-haze-blur-style/index.html
 [HazeInput.Backdrop]: api/haze/dev.chrisbanes.haze/-haze-input/-backdrop/index.html
