@@ -409,8 +409,11 @@ internal class RenderScriptBlurVisualEffectDelegate(
             true
           } finally {
             // A received buffer means the new Surface's renderer has synced the capture, so the
-            // replaced context can go. Also release it if the write or the wait failed.
-            releaseRetiredRenderScriptContext()
+            // retired context can go; release it on failure too, but only while this update is
+            // current: lifecycle cleanup already released an outdated update's contexts.
+            if (isUpdateCurrent(generationAtStart, retainedOutputGenerationAtStart)) {
+              releaseRetiredRenderScriptContext()
+            }
           }
         }
         // Without output, the capture key stays uncommitted and the next draw retries.
@@ -447,8 +450,11 @@ internal class RenderScriptBlurVisualEffectDelegate(
       } catch (e: RSRuntimeException) {
         // Acquire, allocation, buffer receive or blur failed. Nothing was published, so
         // the capture key stays uncommitted and the next draw retries with a new context.
-        HazeLogger.d(TAG) { "RenderScript update failed: $e. Releasing context." }
-        releaseRenderScriptContext()
+        HazeLogger.d(TAG) { "RenderScript update failed: $e" }
+        // Lifecycle cleanup already released the contexts owned by an outdated update.
+        if (isUpdateCurrent(generationAtStart, retainedOutputGenerationAtStart)) {
+          releaseRenderScriptContext()
+        }
         return@traceAsync
       }
 
