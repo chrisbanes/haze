@@ -312,11 +312,11 @@ class RenderScriptLayerReuseAndroidHostTest : ScreenshotTest() {
 
   @Test
   @Config(sdk = [35])
-  fun draw_firstCaptureIsPending_presentsTint() = runScreenshotTest {
+  fun draw_firstCaptureIsPending_presentsTintAndNoise() = runScreenshotTest {
     val h = Harness(
       HazeBlurStyle {
         blurRadius(24.dp)
-        noiseFactor(0f)
+        noiseFactor(1f)
         colorEffects(listOf(HazeColorEffect.tint(Color.Red.copy(alpha = 0.5f))))
       },
     )
@@ -330,7 +330,10 @@ class RenderScriptLayerReuseAndroidHostTest : ScreenshotTest() {
 
     assertThat(h.delegate.currentJob?.isActive).isNotNull().isTrue()
     assertThat(h.delegate.canDrawRetainedOutput()).isFalse()
-    assertThat(pixels[50, 50].green).isCloseTo(0.5f, 0.01f)
+    val center = pixels[50, 50]
+    assertThat(center.red - center.green, "red tint").isCloseTo(0.5f, 0.01f)
+    val green = (20..80).map { x -> pixels[x, 50].green }
+    assertThat(green.max() - green.min(), "grain contrast").isGreaterThan(0.02f)
   }
 
   @Test

@@ -252,16 +252,17 @@ internal class RenderScriptBlurVisualEffectDelegate(
 
       // The blurred output, then the noise on top...
       fun DrawScope.drawOutputAndNoise() {
-        // SrcAtop noise needs an output to draw over.
-        if (output == null) return
-        drawScaledContent(
-          offset = -offset,
-          captureScale = captureScale,
-          clip = blurVisualEffect.shouldClipToNodeBounds(),
-        ) {
-          drawLayer(output)
+        if (output != null) {
+          drawScaledContent(
+            offset = -offset,
+            captureScale = captureScale,
+            clip = blurVisualEffect.shouldClipToNodeBounds(),
+          ) {
+            drawLayer(output)
+          }
         }
 
+        // With Auto compositing, SrcAtop can blend with the backdrop while capture is pending.
         val noiseFactor = blurVisualEffect.noiseFactor
         if (noiseFactor.hasVisibleNoise()) {
           translate(offset = -offset) {
