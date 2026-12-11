@@ -636,8 +636,9 @@ internal inline fun requireDrawableMaterialSize(
 }
 
 /**
- * The scale factor at which this render blurs a reduced copy of its source, drawn by
- * [recordLayerBlurDepthInput], or 0 to chain the platform blur and depth mix into the fused effect.
+ * The scale factor at which this render blurs a reduced copy of its source, drawn by the fused
+ * delegate's `recordLayerBlurDepthInput`, or 0 to chain the platform blur and depth mix into the
+ * fused effect.
  *
  * Only a wide blur that the platform would itself downsample takes it: the platform blur halves its
  * input until the blur is small, blurs, re-expands it and then mixes it with the sharp source, a pass
