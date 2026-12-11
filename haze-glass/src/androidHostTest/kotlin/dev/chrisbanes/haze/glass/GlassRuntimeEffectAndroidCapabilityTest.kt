@@ -205,7 +205,7 @@ class GlassRuntimeEffectAndroidCapabilityTest {
     assertThat(prepared.params.tint).isEqualTo(tint)
     assertThat(prepared.params.chromaticAberrationStrength).isEqualTo(0.35f)
     assertThat(prepared.params.chromaticAberrationMode)
-      .isEqualTo(ChromaticAberrationMode.Full.ordinal.toFloat())
+      .isEqualTo(ChromaticAberrationMode.Full)
     assertThat(prepared.params.contrast).isEqualTo(0.2f)
     assertThat(prepared.params.whitePoint).isEqualTo(0.1f)
     assertThat(prepared.params.chromaMultiplier).isEqualTo(1.2f)

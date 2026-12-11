@@ -213,6 +213,13 @@ internal fun calculateRefractionDetailVisibility(
     (displacementFraction * (displacementFraction * 6f - 15f) + 10f)
 }
 
+internal sealed interface ResolvedRefractionProfile {
+  data object Surface : ResolvedRefractionProfile
+
+  /** A zero width disables edge refraction. */
+  data class Edge(val widthPx: Float) : ResolvedRefractionProfile
+}
+
 internal data class ResolvedGlassOptics(
   val refractionStrength: Float,
   val refractionFoldStrength: Float,
@@ -222,8 +229,7 @@ internal data class ResolvedGlassOptics(
   val blurRadiusPx: Float,
   val progressive: HazeProgressive?,
   val refractionDetailIntensity: Float,
-  /** Negative selects Surface; zero disables Edge refraction. */
-  val edgeRefractionWidthPx: Float = -1f,
+  val refractionProfile: ResolvedRefractionProfile = ResolvedRefractionProfile.Surface,
 )
 
 internal fun resolveGlassOptics(
@@ -255,11 +261,13 @@ internal fun resolveGlassOptics(
     blurRadiusPx = resolvedBlurRadiusPx,
     progressive = optics.progressive,
     refractionDetailIntensity = optics.refractionDetailIntensity,
-    edgeRefractionWidthPx = when (val profile = optics.refractionProfile) {
-      RefractionProfile.Surface -> -1f
-      is RefractionProfile.Edge -> with(density) { profile.width.toPx() }
-        .coerceIn(0f, MAX_REFRACTION_DISPLACEMENT_PX)
-        .finiteOrZero()
+    refractionProfile = when (val profile = optics.refractionProfile) {
+      RefractionProfile.Surface -> ResolvedRefractionProfile.Surface
+      is RefractionProfile.Edge -> ResolvedRefractionProfile.Edge(
+        with(density) { profile.width.toPx() }
+          .coerceIn(0f, MAX_REFRACTION_DISPLACEMENT_PX)
+          .finiteOrZero(),
+      )
     },
   )
 }
@@ -321,8 +329,8 @@ internal data class GlassRenderParams(
   val progressive: HazeProgressive?,
   val refractionHeightPx: Float,
   val chromaticAberrationStrength: Float,
-  val surfaceProfile: Float,
-  val chromaticAberrationMode: Float,
+  val surfaceProfile: SurfaceProfile,
+  val chromaticAberrationMode: ChromaticAberrationMode,
   val contrast: Float,
   val whitePoint: Float,
   val chromaMultiplier: Float,
@@ -335,8 +343,7 @@ internal data class GlassRenderParams(
   val lightPosition: Offset,
   val sampleStepPx: Float,
   val refractionDetailIntensity: Float = GLASS_REFRACTION_DETAIL_INTENSITY,
-  /** Negative selects Surface; zero disables Edge refraction. */
-  val edgeRefractionWidthPx: Float = -1f,
+  val refractionProfile: ResolvedRefractionProfile = ResolvedRefractionProfile.Surface,
   /** Merged members in material-local working pixels, which replace the single rounded rect. */
   val mergedField: GlassMergedField? = null,
   val rimHighlight: GlassRimHighlight = GlassRimHighlight.None,
@@ -401,8 +408,8 @@ internal data class GlassOpticalEffectKey(
   val edgeSoftnessPx: Float,
   val refractionHeightPx: Float,
   val chromaticAberrationStrength: Float,
-  val surfaceProfile: Float,
-  val chromaticAberrationMode: Float,
+  val surfaceProfile: SurfaceProfile,
+  val chromaticAberrationMode: ChromaticAberrationMode,
   val contrast: Float,
   val whitePoint: Float,
   val chromaMultiplier: Float,
@@ -411,8 +418,7 @@ internal data class GlassOpticalEffectKey(
   val fresnelExponent: Float,
   val cornerRadii: CornerRadii,
   val sampleStepPx: Float,
-  /** Negative selects Surface; zero disables Edge refraction. */
-  val edgeRefractionWidthPx: Float = -1f,
+  val refractionProfile: ResolvedRefractionProfile = ResolvedRefractionProfile.Surface,
   val mergedField: GlassMergedField? = null,
   /** See [HazePerformanceMode.usesCircularCornerOptics]. */
   val circularCornerOptics: Boolean = false,
@@ -437,7 +443,7 @@ internal fun GlassRenderParams.opticalEffectKey() = GlassOpticalEffectKey(
   fresnelExponent = fresnelExponent,
   cornerRadii = cornerRadii,
   sampleStepPx = sampleStepPx,
-  edgeRefractionWidthPx = edgeRefractionWidthPx,
+  refractionProfile = refractionProfile,
   mergedField = mergedField?.withoutLights,
   circularCornerOptics = circularCornerOptics,
 )
@@ -451,14 +457,13 @@ internal data class GlassRefractionDetailEffectKey(
   val refractionFoldStrength: Float,
   val refractionHeightPx: Float,
   val refractionScalePx: Float,
-  val surfaceProfile: Float,
+  val surfaceProfile: SurfaceProfile,
   val edgeSoftnessPx: Float,
   val cornerRadii: CornerRadii,
   val detailWidthPx: Float,
   val detailIntensity: Float,
   val detailVisibility: Float,
-  /** Negative selects Surface; zero disables Edge refraction. */
-  val edgeRefractionWidthPx: Float = -1f,
+  val refractionProfile: ResolvedRefractionProfile = ResolvedRefractionProfile.Surface,
   val mergedField: GlassMergedField? = null,
   val coverageOutset: Boolean = false,
   val captureBounds: Rect? = null,
@@ -480,7 +485,7 @@ internal fun GlassRenderParams.refractionDetailEffectKey(
   surfaceProfile = surfaceProfile,
   edgeSoftnessPx = edgeSoftnessPx,
   cornerRadii = cornerRadii,
-  edgeRefractionWidthPx = edgeRefractionWidthPx,
+  refractionProfile = refractionProfile,
   detailWidthPx = calculateRefractionDetailWidthPx(
     refractionHeightPx = refractionWidthPx,
     edgeSoftnessPx = edgeSoftnessPx,
@@ -503,7 +508,10 @@ internal fun GlassRenderParams.activeRefractionDetailEffectKey(
 }
 
 private val GlassRenderParams.refractionWidthPx: Float
-  get() = if (edgeRefractionWidthPx >= 0f) edgeRefractionWidthPx else refractionHeightPx
+  get() = when (val profile = refractionProfile) {
+    ResolvedRefractionProfile.Surface -> refractionHeightPx
+    is ResolvedRefractionProfile.Edge -> profile.widthPx
+  }
 
 private const val GLASS_REFRACTION_DETAIL_INTENSITY = 0.76f
 
@@ -638,8 +646,8 @@ internal data class ResolvedGlassStyle(
   val edgeSoftnessPx: Float,
   val lightPosition: Offset,
   val chromaticAberrationStrength: Float,
-  val surfaceProfile: Float,
-  val chromaticAberrationMode: Float,
+  val surfaceProfile: SurfaceProfile,
+  val chromaticAberrationMode: ChromaticAberrationMode,
   val alpha: Float,
   val contrast: Float,
   val whitePoint: Float,
@@ -691,8 +699,8 @@ internal fun resolveGlassStyle(
       .coerceAtLeast(0f),
     lightPosition = alignedLightPosition,
     chromaticAberrationStrength = effect.chromaticAberrationStrength,
-    surfaceProfile = effect.surfaceProfile.ordinal.toFloat(),
-    chromaticAberrationMode = effect.chromaticAberrationMode.ordinal.toFloat(),
+    surfaceProfile = effect.surfaceProfile,
+    chromaticAberrationMode = effect.chromaticAberrationMode,
     alpha = effect.alpha,
     contrast = effect.contrast,
     whitePoint = effect.whitePoint,
@@ -848,10 +856,9 @@ internal fun buildGlassRenderParams(
     lightPosition = style.lightPosition * scaleFactor,
     sampleStepPx = 2f * scaleFactor,
     refractionDetailIntensity = resolvedOptics.refractionDetailIntensity,
-    edgeRefractionWidthPx = if (resolvedOptics.edgeRefractionWidthPx >= 0f) {
-      resolvedOptics.edgeRefractionWidthPx * scaleFactor
-    } else {
-      -1f
+    refractionProfile = when (val profile = resolvedOptics.refractionProfile) {
+      ResolvedRefractionProfile.Surface -> ResolvedRefractionProfile.Surface
+      is ResolvedRefractionProfile.Edge -> ResolvedRefractionProfile.Edge(profile.widthPx * scaleFactor)
     },
     rimHighlight = style.rimHighlight.scaled(scaleFactor),
     edgeOutline = style.edgeOutline.scaled(scaleFactor),
@@ -1220,7 +1227,7 @@ private fun GlassRenderParams.hasSameOpticalEffectInputs(other: GlassRenderParam
     tint == other.tint &&
     edgeSoftnessPx == other.edgeSoftnessPx &&
     refractionHeightPx == other.refractionHeightPx &&
-    edgeRefractionWidthPx == other.edgeRefractionWidthPx &&
+    refractionProfile == other.refractionProfile &&
     chromaticAberrationStrength == other.chromaticAberrationStrength &&
     surfaceProfile == other.surfaceProfile &&
     chromaticAberrationMode == other.chromaticAberrationMode &&
@@ -1243,7 +1250,7 @@ private fun GlassRenderParams.hasSameRefractionDetailEffectInputs(
     refractionStrength == other.refractionStrength &&
     refractionFoldStrength == other.refractionFoldStrength &&
     refractionHeightPx == other.refractionHeightPx &&
-    edgeRefractionWidthPx == other.edgeRefractionWidthPx &&
+    refractionProfile == other.refractionProfile &&
     refractionScalePx == other.refractionScalePx &&
     surfaceProfile == other.surfaceProfile &&
     edgeSoftnessPx == other.edgeSoftnessPx &&

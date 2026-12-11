@@ -208,8 +208,8 @@ class RuntimeShaderGlassDelegateSourceAndroidRegressionTest : ScreenshotTest() {
           val renderEffect = delegate.layers.optical?.renderEffect
           runtime.style = runtime.style.then { optics(optics.copy(refractionProfile = RefractionProfile.Edge(width))) }
           prepareAndDraw(context, runtime, delegate)
-          assertThat(key?.edgeRefractionWidthPx, "profile before phase $index").isEqualTo(with(context.requireDensity()) { (if (index == 0) 14.dp else 0.dp).toPx() })
-          assertThat(runtime.preparedRender?.opticalKey?.edgeRefractionWidthPx).isEqualTo(with(context.requireDensity()) { width.toPx() })
+          assertThat(key?.refractionProfile, "profile before phase $index").isEqualTo(ResolvedRefractionProfile.Edge(with(context.requireDensity()) { (if (index == 0) 14.dp else 0.dp).toPx() }))
+          assertThat(runtime.preparedRender?.opticalKey?.refractionProfile).isEqualTo(ResolvedRefractionProfile.Edge(with(context.requireDensity()) { width.toPx() }))
           assertThat(runtime.preparedRender?.opticalKey).isNotEqualTo(key)
           assertThat(delegate.layers.optical?.renderEffect).isNotSameInstanceAs(renderEffect)
           assertThat(delegate.stageRecordCounts.optical).isGreaterThan(counts.optical)

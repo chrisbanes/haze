@@ -121,7 +121,7 @@ private fun ResolvedGlassStyle.hasSameBudgetParams(other: ResolvedGlassStyle): B
     resolvedOptics.refractionStrength == other.resolvedOptics.refractionStrength &&
     resolvedOptics.refractionScalePx == other.resolvedOptics.refractionScalePx &&
     resolvedOptics.refractionHeightPx == other.resolvedOptics.refractionHeightPx &&
-    resolvedOptics.edgeRefractionWidthPx == other.resolvedOptics.edgeRefractionWidthPx &&
+    resolvedOptics.refractionProfile == other.resolvedOptics.refractionProfile &&
     resolvedOptics.refractionDetailIntensity == other.resolvedOptics.refractionDetailIntensity &&
     chromaticAberrationStrength == other.chromaticAberrationStrength &&
     edgeSoftnessPx == other.edgeSoftnessPx &&
