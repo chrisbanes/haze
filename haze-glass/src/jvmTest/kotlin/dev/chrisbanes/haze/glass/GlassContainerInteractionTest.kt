@@ -159,7 +159,7 @@ class GlassContainerInteractionTest : ContextTest() {
     fixture.setGap(10)
     assertThat(fixture.owner().model.surfaces).hasSize(1)
     val activeMerged = fixture.capture()
-    assertThat(fixture.owner().renderer.runtimeSurfaces.single().delegate).isInstanceOf<RuntimeShaderGlassDelegate>()
+    assertThat(fixture.owner().renderer.runtimeSurfaces.single().delegate).isInstanceOf<RetainedStageGlassDelegate>()
     assertThat(regionDifference(activeMerged, idleSeparate, 40, 60, 140, 140)).isGreaterThan(0.005f)
     fixture.release(fixture.firstSource, fixture.activePress!!)
     val idleMerged = fixture.capture()
@@ -678,8 +678,8 @@ class GlassContainerInteractionTest : ContextTest() {
         assertThat(current.delegate).isInstanceOf<FallbackGlassDelegate>()
         assertThat(current.lastDrawDelegateForTest).isNotNull().isInstanceOf<FallbackGlassDelegate>()
       } else {
-        assertThat(current.delegate).isInstanceOf<RuntimeShaderGlassDelegate>()
-        assertThat(current.lastDrawDelegateForTest).isNotNull().isInstanceOf<RuntimeShaderGlassDelegate>()
+        assertThat(current.delegate).isInstanceOf<RetainedStageGlassDelegate>()
+        assertThat(current.lastDrawDelegateForTest).isNotNull().isInstanceOf<RetainedStageGlassDelegate>()
       }
     }
     assertRenderer()
@@ -873,7 +873,7 @@ class GlassContainerInteractionTest : ContextTest() {
     val fixture = cluster(pressed = GlassStyle { pressed { animate(linear, linear) { scale(0.9f) } } })
     fixture.capture()
     val runtime = fixture.owner().renderer.runtimeSurfaces.single()
-    val delegate = runtime.delegate as RuntimeShaderGlassDelegate
+    val delegate = runtime.delegate as RetainedStageGlassDelegate
     mainClock.autoAdvance = false
     runBlocking { fixture.firstSource.emit(PressInteraction.Press(Offset(50f, 40f))) }
     var sourceRecords = delegate.sourceRecordCount
@@ -897,7 +897,7 @@ class GlassContainerInteractionTest : ContextTest() {
     val fixture = cluster(adjustableGap = true)
     fixture.capture()
     val delegate = fixture.owner().renderer.runtimeSurfaces.single().delegate
-    assertThat(delegate).isInstanceOf<RuntimeShaderGlassDelegate>()
+    assertThat(delegate).isInstanceOf<RetainedStageGlassDelegate>()
     val field = fixture.field()
     fixture.setGap(20)
     assertThat(fixture.field()).isNotEqualTo(field)
@@ -923,7 +923,7 @@ class GlassContainerInteractionTest : ContextTest() {
     waitForIdle()
     fixture.capture()
     assertThat(fixture.owner().renderer.runtimeSurfaces.single().delegate).all {
-      isInstanceOf<RuntimeShaderGlassDelegate>()
+      isInstanceOf<RetainedStageGlassDelegate>()
       isNotSameInstanceAs(delegate)
     }
     assertThat(creations).isGreaterThan(0)

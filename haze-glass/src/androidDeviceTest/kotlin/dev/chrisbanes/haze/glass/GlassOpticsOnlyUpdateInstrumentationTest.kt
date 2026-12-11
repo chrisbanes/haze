@@ -77,7 +77,7 @@ class GlassOpticsOnlyUpdateInstrumentationTest {
     setContent()
     rule.waitForIdle()
     val initial = capture()
-    val delegate = retainedEffect.delegate as RuntimeShaderGlassDelegate
+    val delegate = retainedEffect.delegate as FusedGlassDelegate
     val render = checkNotNull(retainedEffect.preparedRender)
     assertThat(render.layerBlurFactor, "layer blur factor").isGreaterThan(0f)
     val records = delegate.opticalRecordCount

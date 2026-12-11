@@ -216,7 +216,7 @@ class HazeGlassModifierTest : ContextTest() {
       assertThat(fallback.style).isSameInstanceAs(sharedStyle)
       assertThat(full.optics).isSameInstanceAs(customOptics)
       assertThat(fallback.optics).isSameInstanceAs(customOptics)
-      assertThat(full.delegate).isInstanceOf<RuntimeShaderGlassDelegate>()
+      assertThat(full.delegate).isInstanceOf<RetainedStageGlassDelegate>()
       assertThat(fallback.delegate).isInstanceOf<FallbackGlassDelegate>()
 
       assertThat(full.attachedContextForTest).isNotNull().given { context ->

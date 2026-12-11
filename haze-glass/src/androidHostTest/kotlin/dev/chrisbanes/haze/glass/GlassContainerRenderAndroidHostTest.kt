@@ -84,7 +84,7 @@ class GlassContainerRenderAndroidHostTest : ScreenshotTest() {
     }
     waitForIdle()
     val owner = checkNotNull(effects.first().memberBindingForTest?.node?.container)
-    val delegate = owner.renderer.runtimeSurfaces.single().delegate as RuntimeShaderGlassDelegate
+    val delegate = owner.renderer.runtimeSurfaces.single().delegate as FusedGlassDelegate
     val large = checkNotNull(delegate.layers.presentedRim)
     assertThat(large.compositingStrategy).isEqualTo(CompositingStrategy.Offscreen)
 
@@ -124,16 +124,16 @@ class GlassContainerRenderAndroidHostTest : ScreenshotTest() {
     val params = checkNotNull(runtime.preparedRender).params
     assertThat(checkNotNull(params.mergedField).members.size).isEqualTo(2)
     assertThat(continuousCorners(params.cornerRadii, params.mergedField)).isEqualTo(continuous)
-    assertThat((runtime.delegate as RuntimeShaderGlassDelegate).fusedInputKey?.cornerShader?.isContinuous).isEqualTo(continuous)
+    assertThat((runtime.delegate as FusedGlassDelegate).fusedInputKey?.cornerShader?.isContinuous).isEqualTo(continuous)
     assertThat(params.coordinates.scaleFactor).isEqualTo(HazePerformanceMode.Balanced.resolveGlassInputScale())
-    assertThat((runtime.delegate as RuntimeShaderGlassDelegate).layers.source?.isReleased).isNotNull().isFalse()
+    assertThat((runtime.delegate as FusedGlassDelegate).layers.source?.isReleased).isNotNull().isFalse()
     // A capture draws the rim through its RenderEffect, which frees the retained copy. Back on
     // the hardware canvas, the direct rim schedules a follow-up frame that rasterizes it at node
     // resolution with nothing else changing, and keeps it between frames. Robolectric's SDK 35
     // runtime draws no hardware frame after the capture, so only SDK 37 observes the promotion.
     waitForIdle()
     if (Build.VERSION.SDK_INT >= 37) {
-      val layers = (runtime.delegate as RuntimeShaderGlassDelegate).layers
+      val layers = (runtime.delegate as FusedGlassDelegate).layers
       assertThat(checkNotNull(layers.rim).renderEffect).isNull()
       assertThat(checkNotNull(layers.rim).compositingStrategy).isEqualTo(CompositingStrategy.Auto)
       assertThat(checkNotNull(layers.presentedRim).compositingStrategy).isEqualTo(CompositingStrategy.Offscreen)

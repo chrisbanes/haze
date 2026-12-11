@@ -328,9 +328,9 @@ class GlassContainerOpticalInteractionAndroidHostTest : ScreenshotTest() {
       assertThat(updatedRender.params.mergedField?.members?.first()?.opticalRadius)
         .isNotEqualTo(beforeUpdate.params.mergedField?.members?.first()?.opticalRadius)
       assertThat(updatedPixels.diff(activeMerged, 40f, 55f, 90f, 110f)).isGreaterThan(0f)
-      assertThat((updatedRuntime.delegate as RuntimeShaderGlassDelegate).lastSuccessfulStageInputs?.optical)
+      assertThat((updatedRuntime.delegate as FusedGlassDelegate).lastSuccessfulStageInputs?.optical)
         .isEqualTo(updatedRender.opticalKey)
-      assertThat((updatedRuntime.delegate as RuntimeShaderGlassDelegate).opticalRecordCount).isGreaterThan(0)
+      assertThat((updatedRuntime.delegate as FusedGlassDelegate).opticalRecordCount).isGreaterThan(0)
       assertThat(owner.model.surfaces.size).isEqualTo(1)
       assertThat(owner.renderer.runtimeSurfaces.size).isEqualTo(1)
     }
@@ -344,7 +344,7 @@ class GlassContainerOpticalInteractionAndroidHostTest : ScreenshotTest() {
     }
     if (detailIntensity == 0f) {
       assertThat(mergedPreparedRender.refractionDetailKey).isNull()
-      assertThat((mergedRuntime.delegate as RuntimeShaderGlassDelegate).fusedShader).isNotNull()
+      assertThat((mergedRuntime.delegate as FusedGlassDelegate).fusedShader).isNotNull()
     }
     assertThat(mergedMembers.first().refractionMultiplier).isEqualTo(if (refractionMultiplier) 1.8f else 1f)
     assertThat(mergedMembers.first().whitePointDelta).isEqualTo(if (refractionMultiplier) 0f else 0.3f)
@@ -487,7 +487,7 @@ class GlassContainerOpticalInteractionAndroidHostTest : ScreenshotTest() {
     assertThat(cancelled.diff(idle, 160f, 260f)).isLessThan(1f / 255f)
     assertThat(owner.renderer.runtimeSurfaces.size).isEqualTo(1)
     val runtime = owner.renderer.runtimeSurfaces.single()
-    val delegate = runtime.delegate as RuntimeShaderGlassDelegate
+    val delegate = runtime.delegate as FusedGlassDelegate
     assertThat(delegate.fusedShader).isNotNull()
     assertThat(checkNotNull(runtime.preparedRender).params.mergedField?.members?.size).isEqualTo(2)
   }
@@ -531,7 +531,7 @@ class GlassContainerOpticalInteractionAndroidHostTest : ScreenshotTest() {
     val owner = checkNotNull(effect.memberBindingForTest?.node?.container)
     assertThat(owner.renderer.runtimeSurfaces.size).isEqualTo(1)
     val runtime = owner.renderer.runtimeSurfaces.single()
-    val delegate = runtime.delegate as RuntimeShaderGlassDelegate
+    val delegate = runtime.delegate as FusedGlassDelegate
     val initialOpticalKey = checkNotNull(runtime.preparedRender).opticalKey
     val initialPlan = checkNotNull(runtime.preparedRender).plan
     val press = PressInteraction.Press(Offset(50f, 40f))
@@ -545,7 +545,7 @@ class GlassContainerOpticalInteractionAndroidHostTest : ScreenshotTest() {
     assertThat(activePreparedRender.opticalKey).isNotEqualTo(initialOpticalKey)
     val activeRuntime = owner.renderer.runtimeSurfaces.single()
     assertThat(activeRuntime).isSameInstanceAs(runtime)
-    val activeDelegate = activeRuntime.delegate as RuntimeShaderGlassDelegate
+    val activeDelegate = activeRuntime.delegate as FusedGlassDelegate
     assertThat(activeDelegate.lastSuccessfulStageInputs?.optical).isEqualTo(activePreparedRender.opticalKey)
     assertThat(activeDelegate.opticalRecordCount).isGreaterThan(0)
     assertThat(activePreparedRender.plan).isEqualTo(initialPlan)
@@ -599,7 +599,7 @@ class GlassContainerOpticalInteractionAndroidHostTest : ScreenshotTest() {
     waitForIdle()
     captureRootPixels()
 
-    val delegate = owner.renderer.runtimeSurfaces.single().delegate as RuntimeShaderGlassDelegate
+    val delegate = owner.renderer.runtimeSurfaces.single().delegate as FusedGlassDelegate
     assertThat(checkNotNull(delegate.interactionLighting.key).mergedField).isNotNull()
     assertThat(delegate.interactionLighting.buildCount).isEqualTo(1)
   }

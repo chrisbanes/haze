@@ -1440,7 +1440,7 @@ internal fun GlassRuntimeEffect.updateDelegate(): GlassRuntimeEffect.Delegate {
         delegate !is RuntimeShaderGlassDelegate ||
           GlassDirtyFields.RuntimeEffectFactory in dirtyTracker
         ) ->
-      RuntimeShaderGlassDelegate(this, runtimeEffectFactory)
+      createRuntimeShaderGlassDelegate(this, runtimeEffectFactory)
     !wantsRuntime && delegate !is FallbackGlassDelegate -> FallbackGlassDelegate(this)
     else -> delegate
   }

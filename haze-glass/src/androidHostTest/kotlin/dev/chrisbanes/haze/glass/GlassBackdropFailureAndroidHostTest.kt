@@ -114,7 +114,7 @@ class GlassBackdropFailureAndroidHostTest : ContextTest() {
       val nativePixel = captureCenter()
       assertThat(nativePixel.green).isGreaterThan(0.15f)
       val nativeDelegate = effect.delegate
-      assertThat(nativeDelegate).isInstanceOf<RuntimeShaderGlassDelegate>()
+      assertThat(nativeDelegate).isInstanceOf<FusedGlassDelegate>()
       assertThat(effect.lastDrawDelegateForTest).isNull()
       runOnIdle {
         rejectShader = true
@@ -177,7 +177,7 @@ class GlassBackdropFailureAndroidHostTest : ContextTest() {
         override fun requireGraphicsContext(): GraphicsContext = graphics
       }
       val failure = IllegalStateException("Injected rim recording failure")
-      val delegate = RuntimeShaderGlassDelegate(effect)
+      val delegate = FusedGlassDelegate(effect)
       try {
         // This idle effect allocates the declared lighting layer but has no active lighting patch.
         effect.prepareRenderBudget(context, runtimeShaderSupported = true, backdrop = true)

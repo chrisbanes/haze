@@ -69,8 +69,8 @@ class GlassInteractionRemovalHardwareTest : ScreenshotTest() {
     }
     composeTestRule.runOnIdle { composeTestRule.activity.window.decorView.invalidate() }
     waitForIdle()
-    assertThat(effect.delegate).isInstanceOf<RuntimeShaderGlassDelegate>()
-    val delegate = effect.delegate as RuntimeShaderGlassDelegate
+    assertThat(effect.delegate).isInstanceOf<FusedGlassDelegate>()
+    val delegate = effect.delegate as FusedGlassDelegate
     assertThat(delegate.layers.source).isNotNull()
     assertThat(delegate.layers.optical).isNotNull()
     assertThat(delegate.lastSuccessfulSourceSnapshot).isNotNull()
@@ -162,7 +162,7 @@ class GlassInteractionRemovalHardwareTest : ScreenshotTest() {
     scope.launch { source.emit(PressInteraction.Press(Offset(40f, 40f))) }
     scope.testScheduler.runCurrent()
     waitForIdle()
-    val delegate = effect.delegate as RuntimeShaderGlassDelegate
+    val delegate = effect.delegate as FusedGlassDelegate
     fun assertFusedGraph() {
       assertThat(delegate.layers.source).isNotNull()
       assertThat(delegate.layers.optical).isNotNull()

@@ -79,7 +79,7 @@ class GlassRuntimeEffectAndroidCapabilityTest {
     effect.delegate = effect.updateDelegate()
 
     assertThat(effect.preparedRender).isNotNull()
-    assertThat(effect.delegate is RuntimeShaderGlassDelegate).isTrue()
+    assertThat(effect.delegate is FusedGlassDelegate).isTrue()
   }
 
   @Test
@@ -235,7 +235,7 @@ class GlassRuntimeEffectAndroidCapabilityTest {
     assertFailure { context.prepareDraw(effect, configuration, hardware) }
       .hasMessage(LAYER_REJECTED)
 
-    assertThat(effect.delegate).isInstanceOf<RuntimeShaderGlassDelegate>()
+    assertThat(effect.delegate).isInstanceOf<FusedGlassDelegate>()
     assertThat(effect.preparedRender).isNotNull()
   }
 
