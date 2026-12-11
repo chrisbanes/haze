@@ -6,6 +6,10 @@ JVM. CI uses Xvfb with Skiko's software renderer.
 
 ## Prerequisites and commands
 
+The regular `:haze:jvmTest` suite also needs a display for tests that use AWT frames as window
+identities. On Linux without a display, run `:haze:jvmTest` and preflight under `xvfb-run -a`.
+The Linux checks shard supplies Xvfb for these tests.
+
 Use Java 21, Python 3, `xvfb`, and `xauth` on Linux. Run commands from the repository root. The
 raw task is useful when developing the fixture:
 

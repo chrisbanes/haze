@@ -80,7 +80,6 @@ import assertk.assertions.isSameInstanceAs
 import assertk.assertions.isTrue
 import dev.chrisbanes.haze.test.createTestWindow
 import dev.chrisbanes.haze.test.registeredSnapshotApplyObservers
-import java.awt.Frame
 import kotlin.coroutines.CoroutineContext
 import kotlin.test.Test
 import kotlinx.coroutines.CoroutineDispatcher
@@ -2376,8 +2375,8 @@ class HazeEffectSurfaceDrawTest {
       assertThat(owner.draws).isGreaterThan(before)
       assertThat(onNodeWithTag("root").captureToImage().toPixelMap()[30, 30]).isEqualTo(Color.Blue)
     } finally {
-      (sourceWindow as? Frame)?.dispose()
-      (effectWindow as? Frame)?.dispose()
+      sourceWindow.dispose()
+      effectWindow.dispose()
     }
   }
 
@@ -2494,8 +2493,8 @@ class HazeEffectSurfaceDrawTest {
         configured?.dispose()
         owner.resolveSurfaces = null
       }
-      (sourceWindow as? Frame)?.dispose()
-      (effectWindow as? Frame)?.dispose()
+      sourceWindow.dispose()
+      effectWindow.dispose()
     }
   }
 

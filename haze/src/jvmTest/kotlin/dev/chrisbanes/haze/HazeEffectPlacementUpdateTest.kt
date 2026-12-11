@@ -43,7 +43,6 @@ import assertk.assertions.isNotSameInstanceAs
 import assertk.assertions.isSameInstanceAs
 import dev.chrisbanes.haze.test.ContextTest
 import dev.chrisbanes.haze.test.createTestWindow
-import java.awt.Frame
 import kotlin.test.Test
 
 @OptIn(ExperimentalTestApi::class, InternalHazeApi::class, ExperimentalComposeUiApi::class)
@@ -421,8 +420,8 @@ class HazeEffectPlacementUpdateTest : ContextTest() {
       assertThat(node.sourceTransformInEffect(area).map(Offset.Zero))
         .isEqualTo(initialOffset - Offset(40f, 0f))
     } finally {
-      (sourceWindow as? Frame)?.dispose()
-      (effectWindow as? Frame)?.dispose()
+      sourceWindow.dispose()
+      effectWindow.dispose()
     }
   }
 
@@ -480,8 +479,8 @@ class HazeEffectPlacementUpdateTest : ContextTest() {
       assertThat(node.sourceTransformInEffect(area).map(Offset.Zero))
         .isEqualTo(initialOffset + Offset(40f, 0f))
     } finally {
-      (sourceWindow as? Frame)?.dispose()
-      (effectWindow as? Frame)?.dispose()
+      sourceWindow.dispose()
+      effectWindow.dispose()
     }
   }
 }
