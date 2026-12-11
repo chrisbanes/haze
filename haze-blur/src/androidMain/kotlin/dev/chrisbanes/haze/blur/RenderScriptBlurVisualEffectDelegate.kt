@@ -408,8 +408,8 @@ internal class RenderScriptBlurVisualEffectDelegate(
             rs.awaitSurfaceWritten()
             true
           } finally {
-            // A received buffer means the new Surface's renderer has synced the capture, so the
-            // replaced context can go. Also release it if the write or the wait failed.
+            // Only the current update can release the retired context here. Lifecycle cleanup
+            // already released the contexts belonging to any outdated update.
             if (isUpdateCurrent(generationAtStart, retainedOutputGenerationAtStart)) {
               releaseRetiredRenderScriptContext()
             }

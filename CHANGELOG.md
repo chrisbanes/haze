@@ -43,7 +43,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Android falls back to a scrim after a RenderScript blur initialization failure and waits until
   the effect reattaches to retry. Enable `HazeLogger` to see the failure
   ([#2021](https://github.com/chrisbanes/haze/issues/2021)).
-- Fixed blank output and input-wait exceptions when a cancelled Android RenderScript blur fails
+- Android RenderScript blur no longer shows blank output or crashes when a cancelled update fails
   after its replacement starts ([#2034](https://github.com/chrisbanes/haze/issues/2034)).
 - Typed `hazeEffect` modifiers include the effect factory in their hash code
   ([#2021](https://github.com/chrisbanes/haze/issues/2021)).
