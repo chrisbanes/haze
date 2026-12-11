@@ -70,9 +70,9 @@ class OverlappingContinuousCornerShaderTest {
   @Test
   fun reference_circularCasesMatchAnalyticArcs() {
     OVERLAP_CASES.filter { c -> c.smoothing.all { it == 0.0 } }.forEach { case ->
-      val reference = OverlapReference(case)
+      val references = nearest(case)
       forEachProbe(case) { x, y ->
-        val actual = reference.nearest(x, y).signedDistance
+        val actual = references.getValue(x, y).signedDistance
         assertThat(abs(actual - analyticCircularSd(case, x, y)), "${case.name} at ($x, $y)")
           .isLessThan(OverlapThresholds.REFERENCE_PX)
       }
@@ -159,7 +159,7 @@ class OverlappingContinuousCornerShaderTest {
       val references = nearest(case)
       val reference = OverlapReference(case)
       fun smooth(px: Double, py: Double): Boolean {
-        val ref = references[px to py] ?: return false
+        val ref = references[px, py] ?: return false
         // A medial axis: another boundary point nearly as near, with a different normal. An arc's
         // tangent join with its edge is not one.
         val medial = ref.minima.any {
@@ -318,7 +318,7 @@ class OverlappingContinuousCornerShaderTest {
     val references = nearest(case)
     forEachProbe(case) { px, py ->
       val sd = image.at((px - 0.5).toInt(), (py - 0.5).toInt()).first
-      val ref = references.getValue(px to py).signedDistance
+      val ref = references.getValue(px, py).signedDistance
       if (ref < 0) {
         interior++
         if (sd < 0) covered++
@@ -344,7 +344,7 @@ class OverlappingContinuousCornerShaderTest {
     val reference = OverlapReference(case)
     val failures = mutableListOf<String>()
     forEachProbe(case) { px, py ->
-      val ref = references.getValue(px to py)
+      val ref = references.getValue(px, py)
       if (ref.signedDistance < -OPTICAL_BAND_PX || ref.signedDistance > OverlapThresholds.DISTANCE_BAND_PX) return@forEachProbe
       if (reference.sharpCorners.any { (cx, cy) -> hypot(px - cx, py - cy) < OverlapThresholds.JOIN_EXCLUSION_PX }) return@forEachProbe
       val (sd, nx, ny) = image.at((px - 0.5).toInt(), (py - 0.5).toInt())
@@ -370,9 +370,23 @@ class OverlappingContinuousCornerShaderTest {
   }
 
   /** The reference at every probe of [case], shared by every test in this JVM. */
-  private fun nearest(case: OverlapCase): Map<Pair<Double, Double>, OverlapNearest> = NEAREST.getOrPut(case.name) {
+  private fun nearest(case: OverlapCase): ProbeReferences = NEAREST.getOrPut(case.name) {
     val reference = OverlapReference(case)
-    buildMap { forEachProbe(case) { x, y -> put(x to y, reference.nearest(x, y)) } }
+    val values = ArrayList<OverlapNearest>()
+    forEachProbe(case) { x, y -> values += reference.nearest(x, y) }
+    ProbeReferences(case.width.toInt() + 2 * PAD, case.height.toInt() + 2 * PAD, values)
+  }
+
+  /** The reference at each probe of the padded area, indexed by pixel rather than hashed by centre. */
+  private class ProbeReferences(val width: Int, val height: Int, val values: List<OverlapNearest>) {
+    /** The reference at the probe centred on ([px], [py]), or null outside the probe area. */
+    operator fun get(px: Double, py: Double): OverlapNearest? {
+      val x = (px - 0.5).toInt() + PAD
+      val y = (py - 0.5).toInt() + PAD
+      return if (px < 0.5 - PAD || py < 0.5 - PAD || x >= width || y >= height) null else values[y * width + x]
+    }
+
+    fun getValue(px: Double, py: Double): OverlapNearest = checkNotNull(get(px, py)) { "no probe at ($px, $py)" }
   }
 
   /**
@@ -392,7 +406,7 @@ class OverlappingContinuousCornerShaderTest {
       if (case.extents[corner] <= 0.0) continue
       val alone = render(case, normal, only = corner)
       forEachProbe(case) { px, py ->
-        val ref = references.getValue(px to py)
+        val ref = references.getValue(px, py)
         if (ref.piece != corner || ref.signedDistance > 0.0 || ref.signedDistance < -OPTICAL_BAND_PX) return@forEachProbe
         if (ref.otherDistance + ref.signedDistance < CORNER_MARGIN_PX) return@forEachProbe
         if (requireRectangleMargin) {
@@ -446,7 +460,7 @@ class OverlappingContinuousCornerShaderTest {
      */
     val OVERLAPPING_CASES = OVERLAP_CASES.filter { it.geometry != "control200x100r16" && it.geometry != "capsule200x80" }
 
-    val NEAREST = java.util.concurrent.ConcurrentHashMap<String, Map<Pair<Double, Double>, OverlapNearest>>()
+    val NEAREST = java.util.concurrent.ConcurrentHashMap<String, ProbeReferences>()
 
     const val PAD = 8
     const val SD_SCALE = 256.0

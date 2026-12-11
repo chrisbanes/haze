@@ -69,7 +69,7 @@ class GlassNodeBoundEdgeCoverageTest {
     for (performanceMode in listOf(HazePerformanceMode.Default, HazePerformanceMode.Quality)) {
       for (expandLayerBounds in listOf(false, true)) {
         for (optics in listOf(GlassOptics.clear, GlassOptics.clear.copy(refractionStrength = 0f))) {
-          assertNodeBoundEdgesCovered(performanceMode, expandLayerBounds, listOf(Rounded, Continuous), optics)
+          assertNodeBoundEdgesCovered(performanceMode, expandLayerBounds, listOf(Rounded, Continuous), optics, TAP_BLUR_EDGES)
         }
       }
     }
@@ -83,33 +83,32 @@ class GlassNodeBoundEdgeCoverageTest {
     )
     for (performanceMode in listOf(HazePerformanceMode.Default, HazePerformanceMode.Quality)) {
       for (expandLayerBounds in listOf(false, true)) {
-        assertNodeBoundEdgesCovered(performanceMode, expandLayerBounds, listOf(Rounded, Continuous), progressive)
+        assertNodeBoundEdgesCovered(performanceMode, expandLayerBounds, listOf(Rounded, Continuous), progressive, TAP_BLUR_EDGES)
       }
     }
   }
 
   /**
-   * For every bar, outlined or not and at each edge softness: the node-bound edge pixels do not
-   * depend on what lies beneath the bar, and coverage only falls from an edge into its corner.
+   * For every bar and each (outlined, edge softness) pair in [edges]: the node-bound edge pixels do
+   * not depend on what lies beneath the bar, and coverage only falls from an edge into its corner.
    */
   private fun assertNodeBoundEdgesCovered(
     performanceMode: HazePerformanceMode,
     expandLayerBounds: Boolean,
     bars: List<Bar> = listOf(Square, BottomRounded, Rounded, Continuous, Capsule),
     optics: GlassOptics? = null,
+    edges: List<Pair<Boolean, Dp>> = listOf(false, true).flatMap { outlined -> listOf(0.dp, 1.dp, 4.dp).map { outlined to it } },
   ) {
     for (bar in bars) {
-      for (outlined in listOf(false, true)) {
-        for (softness in listOf(0.dp, 1.dp, 4.dp)) {
-          val overMagenta = capture(bar, performanceMode, expandLayerBounds, softness, Color.Magenta, outlined = outlined, optics = optics)
-          val overGreen = capture(bar, performanceMode, expandLayerBounds, softness, Color.Green, outlined = outlined, optics = optics)
-          val variant = "bar=$bar outlined=$outlined mode=$performanceMode expand=$expandLayerBounds softness=$softness optics=$optics"
-          for ((x, y) in overMagenta.nodeBoundEdgePixels(bar)) {
-            assertThat(underlayDifference(overMagenta, overGreen, x, y), "$variant underlay shows at ($x, $y)")
-              .isLessThan(4f / 255f)
-          }
-          assertCoverageFallsMonotonicallyIntoCorners(bar, overMagenta, overGreen, variant)
+      for ((outlined, softness) in edges) {
+        val overMagenta = capture(bar, performanceMode, expandLayerBounds, softness, Color.Magenta, outlined = outlined, optics = optics)
+        val overGreen = capture(bar, performanceMode, expandLayerBounds, softness, Color.Green, outlined = outlined, optics = optics)
+        val variant = "bar=$bar outlined=$outlined mode=$performanceMode expand=$expandLayerBounds softness=$softness optics=$optics"
+        for ((x, y) in overMagenta.nodeBoundEdgePixels(bar)) {
+          assertThat(underlayDifference(overMagenta, overGreen, x, y), "$variant underlay shows at ($x, $y)")
+            .isLessThan(4f / 255f)
         }
+        assertCoverageFallsMonotonicallyIntoCorners(bar, overMagenta, overGreen, variant)
       }
     }
   }
@@ -179,7 +178,7 @@ class GlassNodeBoundEdgeCoverageTest {
     lateinit var pixels: PixelMap
     runComposeUiTest {
       setContent {
-        Box(Modifier.size(BAR_WIDTH, 300.dp).testTag("root")) {
+        Box(Modifier.size(400.dp, 300.dp).testTag("root")) {
           val state = HazeState()
           StripedSource(state)
           if (bar != null) {
@@ -351,7 +350,15 @@ class GlassNodeBoundEdgeCoverageTest {
   }
 
   private companion object {
-    val BAR_WIDTH = 400.dp
+    // Wide enough for every corner and a straight run between them; each capture rasterizes it all.
+    val BAR_WIDTH = 200.dp
+
+    /**
+     * Softness and an outline change the material's edge mask, the outline pass and, in whole
+     * pixels, the capture padding the tap blur clamps to. The tap-blur tests keep the bare hard
+     * edge and the outlined soft edge, which span those; every pair runs with the default blur.
+     */
+    val TAP_BLUR_EDGES = listOf(false to 0.dp, true to 4.dp)
     val SOURCE_STRIPES = listOf(Color.Green, Color.Blue, Color.Yellow, Color.Cyan, Color.Green)
     val Square = Bar("square", RoundedCornerShape(0.dp), 0.dp, 0.dp)
     val BottomRounded = Bar("bottomRounded", RoundedCornerShape(bottomStart = 16.dp, bottomEnd = 16.dp), 0.dp, 16.dp)

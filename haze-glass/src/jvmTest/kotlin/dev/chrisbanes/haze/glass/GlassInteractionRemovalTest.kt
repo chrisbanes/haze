@@ -738,10 +738,10 @@ class GlassInteractionRemovalTest : ContextTest() {
     val delegate get() = effect.delegate as RuntimeShaderGlassDelegate
 
     fun assertMaterialPixels(test: ComposeUiTest): Color {
-      val controlPixels = test.onNodeWithTag("control").captureToImage().toPixelMap()
-      val materialPixels = test.onNodeWithTag("material").captureToImage().toPixelMap()
-      val control = controlPixels[controlPixels.width / 2, controlPixels.height / 2]
-      val material = materialPixels[materialPixels.width / 2, materialPixels.height / 2]
+      // One capture of the 384dp root: a control point over the bare source, and the centred material.
+      val pixels = test.onNodeWithTag("root").captureToImage().toPixelMap()
+      val control = pixels[pixels.width * 40 / 384, pixels.height * 40 / 384]
+      val material = pixels[pixels.width / 2, pixels.height / 2]
       assertThat(control.red).isGreaterThan(0.9f)
       assertThat(control.blue).isLessThan(0.1f)
       assertThat(material.blue).isGreaterThan(control.blue + 0.2f)
@@ -758,9 +758,8 @@ class GlassInteractionRemovalTest : ContextTest() {
     val fixture = Fixture(style, observeInput, runtimeEffectFactory)
     val state = HazeState()
     setContent {
-      Box(Modifier.size(384.dp)) {
+      Box(Modifier.size(384.dp).testTag("root")) {
         Box(Modifier.fillMaxSize().then(if (fixture.sourceEnabled.value) Modifier.hazeSource(state) else Modifier).background(Color.Red))
-        Box(Modifier.align(Alignment.TopStart).size(80.dp).testTag("control"))
         Box(
           Modifier.align(Alignment.Center).size(120.dp).testTag("material").hazeGlass(
             factory = fixture.factory,
@@ -790,7 +789,7 @@ class GlassInteractionRemovalTest : ContextTest() {
       GlassStyle.regular.then {
         pressed {
           lightingIntensity(0.5f)
-          animate(tween(1), tween(5000)) { whitePointDelta(0.2f) }
+          animate(tween(1), tween(1000)) { whitePointDelta(0.2f) }
         }
       },
     )
@@ -820,7 +819,7 @@ class GlassInteractionRemovalTest : ContextTest() {
     assertThat(delegate.canDrawRetainedOutput()).isTrue()
     mainClock.autoAdvance = false
     runOnIdle { style.value = GlassStyle.regular.then { pressed { lightingIntensity(0.5f) } } }
-    repeat(49) {
+    repeat(9) {
       mainClock.advanceTimeBy(100, ignoreFrameDuration = true)
       waitForIdle()
       assertThat(effect.currentInteractionState.hasOptics, "optics at ${it + 1}00ms").isTrue()
