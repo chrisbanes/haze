@@ -45,6 +45,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   ([#2021](https://github.com/chrisbanes/haze/issues/2021)).
 - Android RenderScript blur no longer shows blank output or crashes when a cancelled update fails
   after its replacement starts ([#2034](https://github.com/chrisbanes/haze/issues/2034)).
+- Android RenderScript blur draws tints while the first capture is pending. Unmasked, full-opacity
+  styles also draw grain over the backdrop
+  ([#2074](https://github.com/chrisbanes/haze/issues/2074), reported by
+  [@sean-brown-dev](https://github.com/sean-brown-dev)).
 - Typed `hazeEffect` modifiers include the effect factory in their hash code
   ([#2021](https://github.com/chrisbanes/haze/issues/2021)).
 
