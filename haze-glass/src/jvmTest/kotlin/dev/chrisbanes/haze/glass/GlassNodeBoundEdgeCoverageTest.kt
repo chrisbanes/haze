@@ -179,7 +179,7 @@ class GlassNodeBoundEdgeCoverageTest {
     lateinit var pixels: PixelMap
     runComposeUiTest {
       setContent {
-        Box(Modifier.size(BAR_WIDTH, 300.dp).testTag("root")) {
+        Box(Modifier.size(400.dp, 300.dp).testTag("root")) {
           val state = HazeState()
           StripedSource(state)
           if (bar != null) {
@@ -351,7 +351,8 @@ class GlassNodeBoundEdgeCoverageTest {
   }
 
   private companion object {
-    val BAR_WIDTH = 400.dp
+    // Wide enough for every corner and a straight run between them; each capture rasterizes it all.
+    val BAR_WIDTH = 200.dp
     val SOURCE_STRIPES = listOf(Color.Green, Color.Blue, Color.Yellow, Color.Cyan, Color.Green)
     val Square = Bar("square", RoundedCornerShape(0.dp), 0.dp, 0.dp)
     val BottomRounded = Bar("bottomRounded", RoundedCornerShape(bottomStart = 16.dp, bottomEnd = 16.dp), 0.dp, 16.dp)
