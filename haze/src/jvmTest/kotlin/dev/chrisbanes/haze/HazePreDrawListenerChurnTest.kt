@@ -24,7 +24,6 @@ import assertk.assertions.isEqualTo
 import assertk.assertions.isNotEmpty
 import dev.chrisbanes.haze.test.ContextTest
 import dev.chrisbanes.haze.test.createTestWindow
-import java.awt.Frame
 import kotlin.test.Test
 
 @OptIn(ExperimentalTestApi::class, InternalHazeApi::class, ExperimentalComposeUiApi::class)
@@ -78,8 +77,8 @@ class HazePreDrawListenerChurnTest : ContextTest() {
 
       assertThat(area.preDrawListeners).isNotEmpty()
     } finally {
-      (sourceWindow as? Frame)?.dispose()
-      (effectWindow as? Frame)?.dispose()
+      sourceWindow.dispose()
+      effectWindow.dispose()
     }
   }
 
@@ -128,8 +127,8 @@ class HazePreDrawListenerChurnTest : ContextTest() {
       assertThat(preDrawListenerWrites).isEqualTo(0)
       assertThat(area.preDrawListeners).isNotEmpty()
     } finally {
-      (sourceWindow as? Frame)?.dispose()
-      (effectWindow as? Frame)?.dispose()
+      sourceWindow.dispose()
+      effectWindow.dispose()
     }
   }
 
@@ -169,8 +168,8 @@ class HazePreDrawListenerChurnTest : ContextTest() {
 
       assertThat(area.preDrawListeners).isEmpty()
     } finally {
-      (sourceWindow as? Frame)?.dispose()
-      (effectWindow as? Frame)?.dispose()
+      sourceWindow.dispose()
+      effectWindow.dispose()
     }
   }
 }

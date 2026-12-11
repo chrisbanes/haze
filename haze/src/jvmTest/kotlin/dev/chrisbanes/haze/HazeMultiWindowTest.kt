@@ -28,7 +28,6 @@ import assertk.assertions.isNotNull
 import assertk.assertions.isSameInstanceAs
 import dev.chrisbanes.haze.test.ContextTest
 import dev.chrisbanes.haze.test.createTestWindow
-import java.awt.Frame
 import kotlin.test.Test
 
 @OptIn(ExperimentalTestApi::class, InternalHazeApi::class, ExperimentalComposeUiApi::class)
@@ -73,8 +72,8 @@ class HazeMultiWindowTest : ContextTest() {
       assertThat(capturedEffectNode?.windowId).isSameInstanceAs(effectWindow)
       assertThat(capturedEffectNode?.resolvedPositionStrategy).isEqualTo(HazePositionStrategy.Screen)
     } finally {
-      (sourceWindow as? Frame)?.dispose()
-      (effectWindow as? Frame)?.dispose()
+      sourceWindow.dispose()
+      effectWindow.dispose()
     }
   }
 
@@ -111,8 +110,8 @@ class HazeMultiWindowTest : ContextTest() {
       assertThat(hazeState.areas.single().windowId).isSameInstanceAs(otherWindow)
       assertThat(node.resolvedPositionStrategy).isEqualTo(HazePositionStrategy.Screen)
     } finally {
-      (effectWindow as? Frame)?.dispose()
-      (otherWindow as? Frame)?.dispose()
+      effectWindow.dispose()
+      otherWindow.dispose()
     }
   }
 
@@ -152,7 +151,7 @@ class HazeMultiWindowTest : ContextTest() {
       assertThat(capturedEffectNode?.windowId).isSameInstanceAs(window)
       assertThat(capturedEffectNode?.resolvedPositionStrategy).isEqualTo(HazePositionStrategy.Local)
     } finally {
-      (window as? Frame)?.dispose()
+      window.dispose()
     }
   }
 }
