@@ -162,7 +162,7 @@ class GlassLifecycleSimulatorTest {
       val configured = container().renderer.runtimeSurfaces
       val runtimes = configured + renderers.filterNotNull()
       val sourceLayers = runtimes.mapNotNull { runtime ->
-        (runtime.delegate as? RuntimeShaderGlassDelegate)?.layers?.source?.let { runtime to it }
+        (runtime.delegate as? RetainedStageGlassDelegate)?.layers?.source?.let { runtime to it }
       }.toMap()
       owner.lifecycle.handleLifecycleEvent(Lifecycle.Event.ON_STOP)
       verifyLifecycleInvariant("Glass lifecycle stop releases retained runtime source layers") {
@@ -176,7 +176,7 @@ class GlassLifecycleSimulatorTest {
     fun verifyTrimRecovery(trimmed: Map<GlassRuntimeEffect, GraphicsLayer>) {
       verifyLifecycleInvariant("Glass redraw rebuilds trimmed runtime source layers") {
         for ((runtime, previous) in trimmed) {
-          val restored = (runtime.delegate as? RuntimeShaderGlassDelegate)?.layers?.source
+          val restored = (runtime.delegate as? RetainedStageGlassDelegate)?.layers?.source
           assertThat(restored != null && restored !== previous && !restored.isReleased).isTrue()
         }
       }

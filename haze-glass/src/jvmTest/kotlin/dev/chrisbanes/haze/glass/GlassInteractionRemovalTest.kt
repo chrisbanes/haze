@@ -342,7 +342,7 @@ class GlassInteractionRemovalTest : ContextTest() {
     assertThat(uniforms.lightingIntensity).isEqualTo(0f)
   }
 
-  private fun assertObsoleteInteractionLayersNull(delegate: RuntimeShaderGlassDelegate) {
+  private fun assertObsoleteInteractionLayersNull(delegate: RetainedStageGlassDelegate) {
     assertThat(delegate.layers.interactionOptical).isNull()
     assertThat(delegate.layers.interactionRefractionDetail).isNull()
     assertThat(delegate.layers.interactionRefractionDetailCoverage).isNull()
@@ -625,7 +625,7 @@ class GlassInteractionRemovalTest : ContextTest() {
     val detail = checkNotNull(delegate.layers.refractionDetail)
     val records = delegate.sourceRecordCount
 
-    fun assertPreserved(delegate: RuntimeShaderGlassDelegate) {
+    fun assertPreserved(delegate: RetainedStageGlassDelegate) {
       assertThat(fixture.observer.layerSize, "unchanged actual capture geometry").isEqualTo(layerSize)
       assertThat(delegate.canDrawRetainedOutput()).isTrue()
       assertThat(delegate.lastSuccessfulSourceSnapshot).isSameInstanceAs(snapshot)
@@ -735,7 +735,7 @@ class GlassInteractionRemovalTest : ContextTest() {
     val observer = InputObservingGlassRenderer(effect)
     val sourceEnabled = mutableStateOf(true)
     val factory = HazeEffectFactory<GlassNodeConfiguration> { if (observeInput) observer else effect }
-    val delegate get() = effect.delegate as RuntimeShaderGlassDelegate
+    val delegate get() = effect.delegate as RetainedStageGlassDelegate
 
     fun assertMaterialPixels(test: ComposeUiTest): Color {
       // One capture of the 384dp root, read at a control point over the bare source and at the
@@ -815,7 +815,7 @@ class GlassInteractionRemovalTest : ContextTest() {
     scope.launch { source.emit(PressInteraction.Press(Offset(40f, 40f))) }
     scope.testScheduler.runCurrent()
     waitForIdle()
-    val delegate = effect.delegate as RuntimeShaderGlassDelegate
+    val delegate = effect.delegate as RetainedStageGlassDelegate
     val optical = checkNotNull(delegate.layers.interactionOptical)
     assertThat(effect.currentInteractionState.hasOptics).isTrue()
     assertThat(delegate.canDrawRetainedOutput()).isTrue()

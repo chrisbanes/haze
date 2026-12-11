@@ -121,7 +121,7 @@ class RuntimeShaderGlassDelegateSourceAndroidRegressionTest : ScreenshotTest() {
     }
     waitForIdle()
     captureMaterial(factory)
-    val delegate = effect.delegate as RuntimeShaderGlassDelegate
+    val delegate = effect.delegate as FusedGlassDelegate
     val source = checkNotNull(delegate.layers.source)
     val optical = checkNotNull(delegate.layers.optical)
     val shader = checkNotNull(delegate.fusedShader)
@@ -153,7 +153,7 @@ class RuntimeShaderGlassDelegateSourceAndroidRegressionTest : ScreenshotTest() {
     val style = hardwareStyle().then { ambientResponse(0.5f) }
     setContent { SourceGlassContent(factory, color.value, size.value, style) }
     val initialPixels = captureHardware(factory)
-    val delegate = effect.delegate as RuntimeShaderGlassDelegate
+    val delegate = effect.delegate as FusedGlassDelegate
     var before = delegate.stageRecordCounts
     composeTestRule.runOnIdle { color.value = Color.Green }
     waitForIdle()
@@ -292,7 +292,7 @@ class RuntimeShaderGlassDelegateSourceAndroidRegressionTest : ScreenshotTest() {
   private fun prepareAndDraw(
     context: HazeEffectRuntimeDrawScope,
     effect: GlassRuntimeEffect,
-    delegate: RuntimeShaderGlassDelegate,
+    delegate: FusedGlassDelegate,
   ) {
     effect.prepareRenderBudget(context, runtimeShaderSupported = true)
     with(context) {
@@ -358,7 +358,7 @@ private class StableSourceGlassRuntimeRenderer(
   var measureReuse = false
   var completedBatches = 0
   var measuredBatches = 0
-  var pendingAction: ((HazeEffectRuntimeDrawScope, GlassRuntimeEffect, RuntimeShaderGlassDelegate) -> Unit)? = null
+  var pendingAction: ((HazeEffectRuntimeDrawScope, GlassRuntimeEffect, FusedGlassDelegate) -> Unit)? = null
   var completedActions = 0
 
   override fun attach(scope: HazeEffectLifecycleScope) = effect.attach(scope)
@@ -376,7 +376,7 @@ private class StableSourceGlassRuntimeRenderer(
     val context = this as HazeEffectRuntimeDrawScope
     assertThat(drawContext.canvas.nativeCanvas.isHardwareAccelerated).isTrue()
     with(effect) { draw(style) }
-    val delegate = effect.delegate as RuntimeShaderGlassDelegate
+    val delegate = effect.delegate as FusedGlassDelegate
     pendingAction?.also { action ->
       pendingAction = null
       action(context, effect, delegate)

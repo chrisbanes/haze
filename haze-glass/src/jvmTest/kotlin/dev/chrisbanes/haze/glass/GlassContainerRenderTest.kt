@@ -129,7 +129,7 @@ class GlassContainerRenderTest : ContextTest() {
     if (fallback) {
       assertThat(runtime.delegate).isInstanceOf<FallbackGlassDelegate>()
     } else {
-      assertThat(runtime.delegate).isInstanceOf<RuntimeShaderGlassDelegate>()
+      assertThat(runtime.delegate).isInstanceOf<RetainedStageGlassDelegate>()
     }
     val light = onNodeWithTag("root").captureToImage().toPixelMap()
     fun assertSame(actual: androidx.compose.ui.graphics.PixelMap) {
@@ -235,7 +235,7 @@ class GlassContainerRenderTest : ContextTest() {
     waitForIdle()
     val runtime = checkNotNull(first.memberBindingForTest?.node?.container).renderer.runtimeSurfaces.single()
     val coordinates = checkNotNull(runtime.preparedRender).params.coordinates
-    val source = checkNotNull((runtime.delegate as RuntimeShaderGlassDelegate).layers.source)
+    val source = checkNotNull((runtime.delegate as RetainedStageGlassDelegate).layers.source)
     val pixels = runBlocking { source.toImageBitmap().toPixelMap() }
     // Material starts at owner(0,20): full merge distance padding precedes both member captures.
     val firstX = (80f * coordinates.scaleFactor + coordinates.materialOrigin.x).toInt()
@@ -267,7 +267,7 @@ class GlassContainerRenderTest : ContextTest() {
     waitForIdle()
     val renderer = checkNotNull(first.memberBindingForTest?.node?.container).renderer
     val runtime = renderer.runtimeSurfaces.single()
-    val delegate = runtime.delegate as RuntimeShaderGlassDelegate
+    val delegate = runtime.delegate as RetainedStageGlassDelegate
     val before = checkNotNull(delegate.layers.source)
     assertThat(before.isReleased).isFalse()
 
@@ -278,7 +278,7 @@ class GlassContainerRenderTest : ContextTest() {
     assertThat(delegate.layers.isEmpty).isTrue()
     waitForIdle()
     assertThat(renderer.runtimeSurfaces.single()).isSameInstanceAs(runtime)
-    val after = checkNotNull((runtime.delegate as RuntimeShaderGlassDelegate).layers.source)
+    val after = checkNotNull((runtime.delegate as RetainedStageGlassDelegate).layers.source)
     assertThat(after).isNotSameInstanceAs(before)
     assertThat(after.isReleased).isFalse()
     assertThat(onNodeWithTag("root").captureToImage().toPixelMap()[80, 100]).isEqualTo(Color.Red)
@@ -354,7 +354,7 @@ class GlassContainerRenderTest : ContextTest() {
     waitForIdle()
     assertThat(fixture.owner().renderer.runtimeSurfaces.single()).isSameInstanceAs(runtime)
     assertThat(runtime.preparedRenderBudget).isInstanceOf<GlassRenderBudgetDecision.Runtime>()
-    assertThat(runtime.delegate).isInstanceOf<RuntimeShaderGlassDelegate>()
+    assertThat(runtime.delegate).isInstanceOf<RetainedStageGlassDelegate>()
     assertThat(onNodeWithTag("root").captureToImage().toPixelMap()[145, 100].green).isLessThan(0.2f)
   }
 
@@ -415,7 +415,7 @@ class GlassContainerRenderTest : ContextTest() {
     val runtime = owner.renderer.runtimeSurfaces.single()
     assertThat(runtime).isInstanceOf<GlassRuntimeEffect>()
     assertThat(runtime === fixture.first).isFalse()
-    val delegate = runtime.delegate as RuntimeShaderGlassDelegate
+    val delegate = runtime.delegate as RetainedStageGlassDelegate
     assertThat(delegate.layers.source).isNotNull()
     val pixels = onNodeWithTag("root").captureToImage().toPixelMap()
     assertThat(pixels[80, 100].red).isGreaterThan(0.9f)
@@ -450,7 +450,7 @@ class GlassContainerRenderTest : ContextTest() {
     val fixture = pair(gapState = gap, enabled = enabled)
     val owner = fixture.owner()
     val firstRuntime = owner.renderer.runtimeSurfaces.single()
-    val source = checkNotNull((firstRuntime.delegate as RuntimeShaderGlassDelegate).layers.source)
+    val source = checkNotNull((firstRuntime.delegate as RetainedStageGlassDelegate).layers.source)
     runOnIdle { gap.value = 45 }
     waitForIdle()
     assertThat(owner.renderer.surfaceCount).isEqualTo(2)
@@ -463,7 +463,7 @@ class GlassContainerRenderTest : ContextTest() {
     runOnIdle { gap.value = 10 }
     waitForIdle()
     assertThat(owner.renderer.runtimeSurfaces.single()).isSameInstanceAs(retainedRuntime)
-    val retainedSource = checkNotNull((retainedRuntime.delegate as RuntimeShaderGlassDelegate).layers.source)
+    val retainedSource = checkNotNull((retainedRuntime.delegate as RetainedStageGlassDelegate).layers.source)
     runOnIdle { enabled.value = false }
     waitForIdle()
     assertThat(retainedSource.isReleased).isTrue()

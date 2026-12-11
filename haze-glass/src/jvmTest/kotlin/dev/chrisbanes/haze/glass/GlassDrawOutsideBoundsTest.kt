@@ -152,7 +152,7 @@ class GlassDrawOutsideBoundsTest {
     runComposeUiTest {
       val fixture = surface(unlit, fallback = false)
       fixture.capture()
-      assertThat((fixture.effect.lastDrawDelegateForTest as RuntimeShaderGlassDelegate).rimRecordCount).isEqualTo(0)
+      assertThat((fixture.effect.lastDrawDelegateForTest as RetainedStageGlassDelegate).rimRecordCount).isEqualTo(0)
     }
     runComposeUiTest {
       val capture = surface(unlit.then { edgeOutline(Color.Green, 4.dp) }, fallback = false).capture()
@@ -379,7 +379,7 @@ class GlassDrawOutsideBoundsTest {
     fun assertCapture(expected: Rect, clipsToNode: Boolean) {
       assertThat(effect.shouldClipToNodeBounds()).isEqualTo(clipsToNode)
       assertThat(effect.shouldPreferClipToInputBounds()).isEqualTo(!clipsToNode)
-      assertThat((effect.lastDrawDelegateForTest as RuntimeShaderGlassDelegate).sourceRecordCount).isGreaterThan(0)
+      assertThat((effect.lastDrawDelegateForTest as RetainedStageGlassDelegate).sourceRecordCount).isGreaterThan(0)
       val coordinates = checkNotNull(effect.preparedRender).params.coordinates
       val size = sizePx.value.toFloat()
       assertThat(coordinates.materialSize).isEqualTo(Size(size, size))

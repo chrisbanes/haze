@@ -161,7 +161,7 @@ class MergedGlassFusedAndroidHostTest : ContextTest() {
       }
       waitForIdle()
       onNodeWithTag(TAG).captureToImage()
-      val delegate = effect.delegate as? RuntimeShaderGlassDelegate
+      val delegate = effect.delegate as? FusedGlassDelegate
       assertThat(delegate?.fusedShader).isNotNull()
       assertThat(delegate?.fusedInputKey?.cornerShader?.isContinuous).isEqualTo(continuous)
       assertThat(delegate?.fusedInputKey?.circularOptics)

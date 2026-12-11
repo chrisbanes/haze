@@ -75,7 +75,7 @@ class GlassCachePixelParityTest : ContextTest() {
 
     val capture = { onNodeWithTag("glass-scene").captureToImage().toPixelMap().buffer }
     val original = capture()
-    val delegate = warm.delegate as RuntimeShaderGlassDelegate
+    val delegate = warm.delegate as RetainedStageGlassDelegate
     val stages = delegate.stageRecordCounts
     assertThat(stages.source).isGreaterThan(0)
     assertThat(stages.blur).isGreaterThan(0)
@@ -95,7 +95,7 @@ class GlassCachePixelParityTest : ContextTest() {
         effect.value = fresh
       }
       val expected = capture()
-      assertThat((fresh.delegate as RuntimeShaderGlassDelegate).stageRecordCounts.optical).isGreaterThan(0)
+      assertThat((fresh.delegate as RetainedStageGlassDelegate).stageRecordCounts.optical).isGreaterThan(0)
       assertThat(warmed[index].indices.count { warmed[index][it] != expected[it] }, "Stale Glass pixels for $target")
         .isEqualTo(0)
       if (index > 0) {

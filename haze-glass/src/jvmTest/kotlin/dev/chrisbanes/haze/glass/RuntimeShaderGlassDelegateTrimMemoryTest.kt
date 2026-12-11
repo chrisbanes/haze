@@ -109,7 +109,7 @@ class RuntimeShaderGlassDelegateTrimMemoryTest : ContextTest() {
   @Test
   fun fractionalAlpha_reusesGroupLayerAndZeroReleasesIt() {
     val effect = GlassRuntimeEffect().apply { style = style.then { alpha(0.5f) } }
-    val delegate = RuntimeShaderGlassDelegate(effect)
+    val delegate = RetainedStageGlassDelegate(effect)
     val context = RecordingVisualEffectContext(
       size = Size(100f, 100f),
       layerSize = Size(100f, 100f),
@@ -130,7 +130,7 @@ class RuntimeShaderGlassDelegateTrimMemoryTest : ContextTest() {
   @Test
   fun draw_sourceRecordingThrows_releasesCreatedSourceLayer() {
     val effect = GlassRuntimeEffect()
-    val delegate = RuntimeShaderGlassDelegate(effect)
+    val delegate = RetainedStageGlassDelegate(effect)
     val graphicsContext = testGraphicsContext()
     val context = RecordingVisualEffectContext(
       size = Size(100f, 100f),
@@ -180,7 +180,7 @@ class RuntimeShaderGlassDelegateTrimMemoryTest : ContextTest() {
     val effect = GlassRuntimeEffect().apply {
       style = style.then { optics(GlassOptics(depth = OpticalSizeValue.Fixed(0f))) }
     }
-    val delegate = RuntimeShaderGlassDelegate(effect)
+    val delegate = RetainedStageGlassDelegate(effect)
     val context = RecordingVisualEffectContext(
       size = Size(100f, 100f),
       layerSize = Size(100f, 100f),
@@ -208,7 +208,7 @@ class RuntimeShaderGlassDelegateTrimMemoryTest : ContextTest() {
         )
       }
     }
-    val delegate = RuntimeShaderGlassDelegate(effect)
+    val delegate = RetainedStageGlassDelegate(effect)
     val graphicsContext = testGraphicsContext()
     val initialContext = RecordingVisualEffectContext(
       size = Size(100f, 100f),
@@ -251,7 +251,7 @@ class RuntimeShaderGlassDelegateTrimMemoryTest : ContextTest() {
         specularIntensity(1f)
       }
     }
-    val delegate = RuntimeShaderGlassDelegate(effect)
+    val delegate = RetainedStageGlassDelegate(effect)
     val graphicsContext = testGraphicsContext()
     val context = RecordingVisualEffectContext(
       size = Size(100f, 100f),
@@ -308,7 +308,7 @@ class RuntimeShaderGlassDelegateTrimMemoryTest : ContextTest() {
 
     effect.attach(safeContext)
     effect.prepareDrawForTest(safeContext)
-    val firstRuntime = effect.delegate as RuntimeShaderGlassDelegate
+    val firstRuntime = effect.delegate as RetainedStageGlassDelegate
     val firstLayers = firstRuntime.layers.allLayers()
 
     effect.prepareDrawForTest(
@@ -322,7 +322,7 @@ class RuntimeShaderGlassDelegateTrimMemoryTest : ContextTest() {
     assertThat(firstLayers.all { it in graphicsContext.releasedLayers }).isTrue()
 
     effect.prepareDrawForTest(safeContext)
-    val secondRuntime = effect.delegate as RuntimeShaderGlassDelegate
+    val secondRuntime = effect.delegate as RetainedStageGlassDelegate
     assertThat(secondRuntime !== firstRuntime).isTrue()
     assertThat(secondRuntime.layers.hasSource).isTrue()
     assertThat(secondRuntime.layers.hasOptical).isTrue()
@@ -357,7 +357,7 @@ class RuntimeShaderGlassDelegateTrimMemoryTest : ContextTest() {
       size = Size(100f, 100f),
       layerSize = Size(100f, 100f),
     )
-    val runtimeDelegate = RuntimeShaderGlassDelegate(effect, failingFactory)
+    val runtimeDelegate = RetainedStageGlassDelegate(effect, failingFactory)
     effect.delegate = runtimeDelegate
     runtimeDelegate.layers.populate(context.graphicsContext)
     val partialLayers = runtimeDelegate.layers.allLayers()
@@ -390,7 +390,7 @@ class RuntimeShaderGlassDelegateTrimMemoryTest : ContextTest() {
 
   @Test
   fun runtimeShaderDelegate_declaresItsCapabilities() {
-    val delegate = RuntimeShaderGlassDelegate(GlassRuntimeEffect(), GlassRuntimeEffectFactory { create -> create() })
+    val delegate = RetainedStageGlassDelegate(GlassRuntimeEffect(), GlassRuntimeEffectFactory { create -> create() })
 
     assertThat(delegate.usesRuntimeShader).isTrue()
     assertThat(delegate.drawsContentBehind).isFalse()
@@ -487,13 +487,13 @@ class RuntimeShaderGlassDelegateTrimMemoryTest : ContextTest() {
       size = Size(100f, 100f),
       layerSize = Size(100f, 100f),
     )
-    effect.delegate = RuntimeShaderGlassDelegate(effect, failingFactory)
+    effect.delegate = RetainedStageGlassDelegate(effect, failingFactory)
     effect.attach(context)
 
     assertFailure {
       effect.prepareDrawForTest(context)
     }.isInstanceOf<IllegalStateException>()
-    assertThat(effect.delegate).isInstanceOf<RuntimeShaderGlassDelegate>()
+    assertThat(effect.delegate).isInstanceOf<RetainedStageGlassDelegate>()
     effect.detach()
   }
 
@@ -568,7 +568,7 @@ class RuntimeShaderGlassDelegateTrimMemoryTest : ContextTest() {
         interactionSource = null,
       ),
     )
-    val delegate = RuntimeShaderGlassDelegate(effect)
+    val delegate = RetainedStageGlassDelegate(effect)
     val graphicsContext = testGraphicsContext()
     val context = RecordingVisualEffectContext(
       size = Size(120f, 120f),
@@ -650,7 +650,7 @@ class RuntimeShaderGlassDelegateTrimMemoryTest : ContextTest() {
 
   @Test
   fun onTrimMemory_uiHiddenReleasesAllLayersAndInvalidatesDraw() {
-    val delegate = RuntimeShaderGlassDelegate(GlassRuntimeEffect())
+    val delegate = RetainedStageGlassDelegate(GlassRuntimeEffect())
     val context = RecordingVisualEffectContext(size = Size(100f, 100f), layerSize = Size(100f, 100f))
     delegate.layers.populate(context.graphicsContext)
     val retainedLayers = delegate.layers.allLayers()
@@ -828,7 +828,7 @@ class RuntimeShaderGlassDelegateTrimMemoryTest : ContextTest() {
       ),
     ).forEach { context ->
       val effect = GlassRuntimeEffect()
-      val delegate = RuntimeShaderGlassDelegate(effect)
+      val delegate = RetainedStageGlassDelegate(effect)
       val retainedLayers = delegate.prepareDrawWithRetainedLayers(context, effect)
 
       assertThat(retainedLayers.size).isEqualTo(15)
@@ -841,7 +841,7 @@ class RuntimeShaderGlassDelegateTrimMemoryTest : ContextTest() {
   @Test
   fun onTrimMemory_uiHiddenRecreatesSafeGraphWithFreshSourceAndOpticalLayers() {
     val effect = GlassRuntimeEffect()
-    val delegate = RuntimeShaderGlassDelegate(effect)
+    val delegate = RetainedStageGlassDelegate(effect)
     val context = RecordingVisualEffectContext(size = Size(100f, 100f), layerSize = Size(100f, 100f))
 
     delegate.prepareDrawForTest(context, effect)
@@ -865,7 +865,7 @@ class RuntimeShaderGlassDelegateTrimMemoryTest : ContextTest() {
 
 /** Records real output before adding any layers the trim test needs to cover. */
 @OptIn(ExperimentalHazeApi::class)
-private fun renderedGlass(detailIntensity: Float = 0.76f): Pair<RuntimeShaderGlassDelegate, RecordingVisualEffectContext> {
+private fun renderedGlass(detailIntensity: Float = 0.76f): Pair<RetainedStageGlassDelegate, RecordingVisualEffectContext> {
   val effect = GlassRuntimeEffect().apply {
     style = style.then {
       optics(
@@ -880,7 +880,7 @@ private fun renderedGlass(detailIntensity: Float = 0.76f): Pair<RuntimeShaderGla
     }
   }
   val context = RecordingVisualEffectContext(size = Size(100f, 100f), layerSize = Size(100f, 100f))
-  val delegate = RuntimeShaderGlassDelegate(effect)
+  val delegate = RetainedStageGlassDelegate(effect)
   effect.prepareRenderBudget(context, runtimeShaderSupported = true)
   CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, Canvas(ImageBitmap(100, 100)), context.size) {
     with(delegate) {
@@ -928,7 +928,7 @@ private fun GlassLayers.allLayers(): List<GraphicsLayer> = listOfNotNull(
   rim,
 )
 
-private fun RuntimeShaderGlassDelegate.prepareDrawWithRetainedLayers(
+private fun RetainedStageGlassDelegate.prepareDrawWithRetainedLayers(
   context: RecordingVisualEffectContext,
   effect: GlassRuntimeEffect,
 ): List<GraphicsLayer> {
@@ -942,7 +942,7 @@ private fun RuntimeShaderGlassDelegate.prepareDrawWithRetainedLayers(
   return retainedLayers
 }
 
-private fun RuntimeShaderGlassDelegate.prepareDrawForTest(
+private fun RetainedStageGlassDelegate.prepareDrawForTest(
   context: RecordingVisualEffectContext,
   effect: GlassRuntimeEffect,
 ) {
@@ -952,7 +952,7 @@ private fun RuntimeShaderGlassDelegate.prepareDrawForTest(
   }
 }
 
-private fun RuntimeShaderGlassDelegate.drawForTest(context: RecordingVisualEffectContext) {
+private fun RetainedStageGlassDelegate.drawForTest(context: RecordingVisualEffectContext) {
   with(CanvasDrawScope()) {
     with(this@drawForTest) { draw(context) }
   }

@@ -87,7 +87,7 @@ class RuntimeShaderGlassDelegateIntegrationTest : ContextTest() {
     setContent { SourceBackedGlassTestContent(effect, style = style) }
     waitForIdle()
 
-    val delegate = runtime(effect).delegate as RuntimeShaderGlassDelegate
+    val delegate = runtime(effect).delegate as RetainedStageGlassDelegate
 
     val before = delegate.stageRecordCounts
     assertThat(before.source).isGreaterThan(0)
@@ -106,7 +106,7 @@ class RuntimeShaderGlassDelegateIntegrationTest : ContextTest() {
     setContent { SourceBackedGlassTestContent(effect, style = GlassStyle.regular) }
     waitForIdle()
 
-    val delegate = runtime(effect).delegate as RuntimeShaderGlassDelegate
+    val delegate = runtime(effect).delegate as RetainedStageGlassDelegate
     val stageInputs = checkNotNull(delegate.lastSuccessfulStageInputs)
     val sourceSnapshot = checkNotNull(delegate.lastSuccessfulSourceSnapshot)
     repeat(3) {
@@ -164,7 +164,7 @@ class RuntimeShaderGlassDelegateIntegrationTest : ContextTest() {
     }
     runOnIdle { displayedEffect.value = reused }
     waitForIdle()
-    val delegate = runtime(reused).delegate as RuntimeShaderGlassDelegate
+    val delegate = runtime(reused).delegate as RetainedStageGlassDelegate
     val source = checkNotNull(delegate.layers.source)
     val optical = checkNotNull(delegate.layers.optical)
     val groupAlpha = checkNotNull(delegate.layers.groupAlpha.layer)
@@ -289,7 +289,7 @@ class RuntimeShaderGlassDelegateIntegrationTest : ContextTest() {
     }
     waitForIdle()
     settleInteraction()
-    val delegate = runtime(reused).delegate as RuntimeShaderGlassDelegate
+    val delegate = runtime(reused).delegate as RetainedStageGlassDelegate
     val activeLayers = delegate.layers.activeLayersForResize()
     assertThat(delegate.layers.blurred).isNotNull()
     assertThat(delegate.layers.depthMixed).isNotNull()
@@ -368,7 +368,7 @@ class RuntimeShaderGlassDelegateIntegrationTest : ContextTest() {
       showSource.value = true
     }
     waitForIdle()
-    val delegate = runtime(reused).delegate as RuntimeShaderGlassDelegate
+    val delegate = runtime(reused).delegate as RetainedStageGlassDelegate
     val recorded = delegate.stageRecordCounts
     assertThat(delegate.canDrawRetainedOutput()).isTrue()
     runOnIdle { showSource.value = false }
@@ -388,7 +388,7 @@ class RuntimeShaderGlassDelegateIntegrationTest : ContextTest() {
     runOnIdle { showSource.value = true }
     waitForIdle()
     assertThat(reused.canDrawRetainedOutput()).isTrue()
-    assertThat((runtime(reused).delegate as RuntimeShaderGlassDelegate).stageRecordCounts.source).isGreaterThan(recorded.source)
+    assertThat((runtime(reused).delegate as RetainedStageGlassDelegate).stageRecordCounts.source).isGreaterThan(recorded.source)
   }
 
   private fun assertExactResizePixels(actual: PixelMap, expected: PixelMap) {
@@ -462,7 +462,7 @@ class RuntimeShaderGlassDelegateIntegrationTest : ContextTest() {
     val style = mutableStateOf(effect.style.then { optics(effect.optics.copy(refractionDetailIntensity = 0f)) })
     setContent { SourceBackedGlassTestContent(effect, color.value, size.value, style.value) }
     waitForIdle()
-    val delegate = runtime(effect).delegate as RuntimeShaderGlassDelegate
+    val delegate = runtime(effect).delegate as RetainedStageGlassDelegate
     assertThat(effect.preparedRender?.refractionDetailKey).isNull()
     assertThat(delegate.layers.refractionDetail).isNull()
     assertThat(delegate.stageRecordCounts.detail).isEqualTo(0)
@@ -510,7 +510,7 @@ class RuntimeShaderGlassDelegateIntegrationTest : ContextTest() {
     val style = mutableStateOf(effect.style.then { optics(optics) })
     setContent { SourceBackedGlassTestContent(effect, style = style.value) }
     waitForIdle()
-    val delegate = runtime(effect).delegate as RuntimeShaderGlassDelegate
+    val delegate = runtime(effect).delegate as RetainedStageGlassDelegate
     val initialDetail = checkNotNull(delegate.layers.refractionDetail)
     val initialCount = delegate.stageRecordCounts.detail
     for (width in listOf(0.dp, 14.dp)) {
@@ -540,7 +540,7 @@ class RuntimeShaderGlassDelegateIntegrationTest : ContextTest() {
         val effect = GlassRuntimeEffect()
         setContent { SourceBackedGlassTestContent(effect, style = GlassStyle.regular) }
         waitForIdle()
-        val delegate = runtime(effect).delegate as RuntimeShaderGlassDelegate
+        val delegate = runtime(effect).delegate as RetainedStageGlassDelegate
         val source = checkNotNull(delegate.layers.source)
         val optical = checkNotNull(delegate.layers.optical)
         val before = delegate.stageRecordCounts
@@ -576,7 +576,7 @@ class RuntimeShaderGlassDelegateIntegrationTest : ContextTest() {
     val style = mutableStateOf(circular)
     setContent { RuntimeGlassTestContent(effect, tag = "glass", style = style.value) }
     waitForIdle()
-    val delegate = runtime(effect).delegate as RuntimeShaderGlassDelegate
+    val delegate = runtime(effect).delegate as RetainedStageGlassDelegate
     fun capture(expectContinuous: Boolean): PixelMap {
       val params = checkNotNull(runtime(effect).preparedRender).params
       assertThat(continuousCorners(params.cornerRadii, params.mergedField)).isEqualTo(expectContinuous)
@@ -648,7 +648,7 @@ class RuntimeShaderGlassDelegateIntegrationTest : ContextTest() {
     )
     setContent { RuntimeGlassTestContent(effect, tag = "glass") }
     waitForIdle()
-    val delegate = runtime(effect).delegate as RuntimeShaderGlassDelegate
+    val delegate = runtime(effect).delegate as RetainedStageGlassDelegate
     val single = checkNotNull(runtime(effect).preparedRender)
 
     runOnIdle { effect.mergedField = field }
@@ -687,7 +687,7 @@ class RuntimeShaderGlassDelegateIntegrationTest : ContextTest() {
     mainClock.advanceTimeBy(500)
     waitForIdle()
 
-    val delegate = runtime(effect).delegate as RuntimeShaderGlassDelegate
+    val delegate = runtime(effect).delegate as RetainedStageGlassDelegate
     val before = checkNotNull(runtime(effect).preparedRender)
     val interactionRecords = delegate.interactionDetailRecordCount
     style.value = effect.style.then { optics(optics.copy(refractionProfile = RefractionProfile.Edge(14.dp))) }
@@ -730,7 +730,7 @@ class RuntimeShaderGlassDelegateIntegrationTest : ContextTest() {
     style.value = style.value.then { alpha(0.5f) }
     waitForIdle()
 
-    val delegate = runtime(effect).delegate as RuntimeShaderGlassDelegate
+    val delegate = runtime(effect).delegate as RetainedStageGlassDelegate
     assertThat(creationAttempts).isGreaterThan(0)
     assertThat(delegate.sourceRecordCount).isGreaterThan(0)
   }
@@ -759,7 +759,7 @@ class RuntimeShaderGlassDelegateIntegrationTest : ContextTest() {
     }
     waitForIdle()
 
-    val delegate = runtime(effect).delegate as RuntimeShaderGlassDelegate
+    val delegate = runtime(effect).delegate as RetainedStageGlassDelegate
     val recordsBeforeZero = delegate.stageRecordCounts
     val sourceSnapshotBeforeZero = checkNotNull(delegate.lastSuccessfulSourceSnapshot)
 
@@ -803,7 +803,7 @@ class RuntimeShaderGlassDelegateIntegrationTest : ContextTest() {
     }
     waitForIdle()
 
-    assertThat(runtime(effect).delegate is RuntimeShaderGlassDelegate).isTrue()
+    assertThat(runtime(effect).delegate is RetainedStageGlassDelegate).isTrue()
     val radii = checkNotNull(runtime(effect).preparedRender).params.cornerRadii
     assertThat(radii.values().all { it.isFinite() && it >= 0f }).isTrue()
   }
@@ -838,7 +838,7 @@ class RuntimeShaderGlassDelegateIntegrationTest : ContextTest() {
     setContent { RuntimeGlassTestContent(effect, tag = "glass") }
     waitForIdle()
 
-    val delegate = runtime(effect).delegate as RuntimeShaderGlassDelegate
+    val delegate = runtime(effect).delegate as RetainedStageGlassDelegate
     assertThat(delegate.layers.hasInteractionOptical).isTrue()
     assertThat(delegate.layers.hasInteractionRefractionDetail).isTrue()
     assertThat(delegate.layers.hasInteractionRefractionDetailCoverage).isTrue()
@@ -883,7 +883,7 @@ class RuntimeShaderGlassDelegateIntegrationTest : ContextTest() {
     val effect = runtimeInteractiveEffect()
     setContent { RuntimeGlassTestContent(effect, tag = "glass") }
     waitForIdle()
-    val delegate = runtime(effect).delegate as RuntimeShaderGlassDelegate
+    val delegate = runtime(effect).delegate as RetainedStageGlassDelegate
     val opticalEffect = checkNotNull(delegate.opticalEffect)
 
     onNodeWithTag("glass").performTouchInput {
@@ -908,7 +908,7 @@ class RuntimeShaderGlassDelegateIntegrationTest : ContextTest() {
     }
     setContent { RuntimeGlassTestContent(effect, tag = "glass") }
     waitForIdle()
-    val delegate = runtime(effect).delegate as RuntimeShaderGlassDelegate
+    val delegate = runtime(effect).delegate as RetainedStageGlassDelegate
 
     onNodeWithTag("glass").performTouchInput { down(Offset(20f, 20f)) }
     mainClock.advanceTimeBy(100)
@@ -1002,7 +1002,7 @@ class RuntimeShaderGlassDelegateIntegrationTest : ContextTest() {
     runtime(effect).setPressedForTest(Offset(60f, 60f))
     waitForIdle()
 
-    val delegate = runtime(effect).delegate as RuntimeShaderGlassDelegate
+    val delegate = runtime(effect).delegate as RetainedStageGlassDelegate
     val layer = checkNotNull(delegate.layers.interactionOptical)
     val stableEffect = checkNotNull(layer.renderEffect)
 
@@ -1045,7 +1045,7 @@ class RuntimeShaderGlassDelegateIntegrationTest : ContextTest() {
     waitForIdle()
     mainClock.autoAdvance = false
 
-    val delegate = runtime(effect).delegate as RuntimeShaderGlassDelegate
+    val delegate = runtime(effect).delegate as RetainedStageGlassDelegate
     val source = checkNotNull(delegate.layers.source)
     val optical = checkNotNull(delegate.layers.optical)
     val detail = checkNotNull(delegate.layers.refractionDetail)
@@ -1133,7 +1133,7 @@ class RuntimeShaderGlassDelegateIntegrationTest : ContextTest() {
     runtime(effect).setPressedForTest(Offset(300f, 240f))
     waitForIdle()
 
-    val delegate = runtime(effect).delegate as RuntimeShaderGlassDelegate
+    val delegate = runtime(effect).delegate as RetainedStageGlassDelegate
     val recordsAfterPress = delegate.interactionLightingRecordCount
 
     runtime(effect).setPressedForTest(Offset(500f, 320f))
@@ -1157,7 +1157,7 @@ class RuntimeShaderGlassDelegateIntegrationTest : ContextTest() {
     runtime(effect).setPressedForTest(Offset(300f, 240f))
     waitForIdle()
 
-    val delegate = runtime(effect).delegate as RuntimeShaderGlassDelegate
+    val delegate = runtime(effect).delegate as RetainedStageGlassDelegate
     val source = checkNotNull(delegate.layers.source)
     val optical = checkNotNull(delegate.layers.optical)
     val interactionOpticalRecords = delegate.interactionOpticalRecordCount
@@ -1186,7 +1186,7 @@ class RuntimeShaderGlassDelegateIntegrationTest : ContextTest() {
     runtime(effect).setPressedForTest(Offset(60f, 60f))
     waitForIdle()
 
-    val delegate = runtime(effect).delegate as RuntimeShaderGlassDelegate
+    val delegate = runtime(effect).delegate as RetainedStageGlassDelegate
     val optical = checkNotNull(delegate.layers.interactionOptical)
     val outputEffect = checkNotNull(optical.renderEffect)
 
@@ -1225,7 +1225,7 @@ class RuntimeShaderGlassDelegateIntegrationTest : ContextTest() {
 
     runOnIdle {
       val runtime = runtime(effect)
-      val delegate = runtime.delegate as RuntimeShaderGlassDelegate
+      val delegate = runtime.delegate as RetainedStageGlassDelegate
       val uniforms = checkNotNull(runtime.preparedRender).interactionUniforms
       assertThat(uniforms.hasOptics).isTrue()
       assertThat(uniforms.hasLighting).isTrue()
@@ -1253,7 +1253,7 @@ class RuntimeShaderGlassDelegateIntegrationTest : ContextTest() {
       mainClock.advanceTimeBy(500)
       waitForIdle()
 
-      val delegate = runtime(effect).delegate as RuntimeShaderGlassDelegate
+      val delegate = runtime(effect).delegate as RetainedStageGlassDelegate
       val opticalEffect = checkNotNull(delegate.interactionOptical.shader)
       val detailEffect = checkNotNull(delegate.interactionDetail.shader)
       val lightingEffect = checkNotNull(delegate.interactionLighting.shader)
@@ -1289,7 +1289,7 @@ class RuntimeShaderGlassDelegateIntegrationTest : ContextTest() {
     mainClock.advanceTimeBy(500)
     waitForIdle()
 
-    val delegate = runtime(effect).delegate as RuntimeShaderGlassDelegate
+    val delegate = runtime(effect).delegate as RetainedStageGlassDelegate
     val slots = listOf(
       delegate.interactionOptical,
       delegate.interactionDetail,
@@ -1362,7 +1362,7 @@ class RuntimeShaderGlassDelegateIntegrationTest : ContextTest() {
     waitForIdle()
 
     val runtime = runtime(effect)
-    assertThat(runtime.delegate).isInstanceOf<RuntimeShaderGlassDelegate>()
+    assertThat(runtime.delegate).isInstanceOf<RetainedStageGlassDelegate>()
     runtime.delegate = FailingRuntimeShaderGlassDelegate()
     checkNotNull(runtime.attachedContextForTest).invalidateDraw()
     waitForIdle()
@@ -1380,7 +1380,7 @@ class RuntimeShaderGlassDelegateIntegrationTest : ContextTest() {
     waitForIdle()
 
     val runtime = runtime(effect)
-    assertThat(runtime.delegate).isInstanceOf<RuntimeShaderGlassDelegate>()
+    assertThat(runtime.delegate).isInstanceOf<RetainedStageGlassDelegate>()
     runtime.delegate = FailingRuntimeShaderGlassDelegate()
     checkNotNull(runtime.attachedContextForTest).invalidateDraw()
     waitForIdle()
@@ -1408,7 +1408,7 @@ class RuntimeShaderGlassDelegateIntegrationTest : ContextTest() {
     mainClock.advanceTimeBy(500)
     waitForIdle()
 
-    assertThat(runtime(effect).delegate).isInstanceOf<RuntimeShaderGlassDelegate>()
+    assertThat(runtime(effect).delegate).isInstanceOf<RetainedStageGlassDelegate>()
     assertThat(creationAttempts).isEqualTo(attemptsAfterPreparation)
   }
 
@@ -1449,7 +1449,7 @@ class RuntimeShaderGlassDelegateIntegrationTest : ContextTest() {
     }
     mainClock.advanceTimeBy(500)
     waitForIdle()
-    val delegate = runtime(effect).delegate as RuntimeShaderGlassDelegate
+    val delegate = runtime(effect).delegate as RetainedStageGlassDelegate
     assertThat(delegate.interactionOpticalRecordCount).isGreaterThan(0)
     assertThat(delegate.interactionDetailRecordCount).isGreaterThan(0)
     assertThat(delegate.interactionCompositeRecordCount).isGreaterThan(0)
@@ -1481,7 +1481,7 @@ class RuntimeShaderGlassDelegateIntegrationTest : ContextTest() {
     setContent { RuntimeGlassTestContent(effect, tag = "glass", style = style.value) }
     waitForIdle()
 
-    val delegate = runtime(effect).delegate as RuntimeShaderGlassDelegate
+    val delegate = runtime(effect).delegate as RetainedStageGlassDelegate
     val sourceRecordsBeforeChange = delegate.sourceRecordCount
     val snapshotBeforeChange = checkNotNull(delegate.lastSuccessfulSourceSnapshot)
 
@@ -1525,7 +1525,7 @@ class RuntimeShaderGlassDelegateIntegrationTest : ContextTest() {
     }
 
     waitForIdle()
-    val delegate = runtime(effect).delegate as RuntimeShaderGlassDelegate
+    val delegate = runtime(effect).delegate as RetainedStageGlassDelegate
 
     showSource.value = false
     waitForIdle()
@@ -1570,7 +1570,7 @@ class RuntimeShaderGlassDelegateIntegrationTest : ContextTest() {
     }
 
     waitForIdle()
-    val delegate = runtime(effect).delegate as RuntimeShaderGlassDelegate
+    val delegate = runtime(effect).delegate as RetainedStageGlassDelegate
     val detailLayer = checkNotNull(delegate.layers.refractionDetail)
     val detailKey = checkNotNull(delegate.lastSuccessfulStageInputs?.detail)
     val sourceSnapshot = checkNotNull(delegate.lastSuccessfulSourceSnapshot)
@@ -1596,7 +1596,7 @@ class RuntimeShaderGlassDelegateIntegrationTest : ContextTest() {
     setContent { RuntimeGlassTestContent(effect, tag = "glass", style = style.value) }
     waitForIdle()
 
-    val delegate = runtime(effect).delegate as RuntimeShaderGlassDelegate
+    val delegate = runtime(effect).delegate as RetainedStageGlassDelegate
     val beforeDetail = delegate.detailRecordCount
 
     style.value = style.value.then { optics(effect.optics.copy(refractionDisplacement = 18.dp)) }
@@ -1629,7 +1629,7 @@ class RuntimeShaderGlassDelegateIntegrationTest : ContextTest() {
     }
 
     waitForIdle()
-    val delegate = runtime(effect).delegate as RuntimeShaderGlassDelegate
+    val delegate = runtime(effect).delegate as RetainedStageGlassDelegate
     assertThat(delegate.lastSuccessfulStageInputs?.detail).isNull()
     assertThat(delegate.layers.hasRefractionDetail).isFalse()
     assertThat(delegate.canDrawRetainedOutput()).isTrue()
@@ -1652,7 +1652,7 @@ class RuntimeShaderGlassDelegateIntegrationTest : ContextTest() {
     }
 
     waitForIdle()
-    val delegate = runtime(effect).delegate as RuntimeShaderGlassDelegate
+    val delegate = runtime(effect).delegate as RetainedStageGlassDelegate
     assertThat(delegate.lastSuccessfulStageInputs?.detail).isNull()
     assertThat(delegate.layers.hasRefractionDetail).isFalse()
     assertThat(delegate.canDrawRetainedOutput()).isTrue()
@@ -1675,7 +1675,7 @@ class RuntimeShaderGlassDelegateIntegrationTest : ContextTest() {
     }
 
     waitForIdle()
-    val delegate = runtime(effect).delegate as RuntimeShaderGlassDelegate
+    val delegate = runtime(effect).delegate as RetainedStageGlassDelegate
     assertThat(delegate.lastSuccessfulStageInputs?.detail).isNotNull()
     assertThat(delegate.layers.hasRefractionDetail).isTrue()
     assertThat(delegate.canDrawRetainedOutput()).isTrue()
@@ -1703,7 +1703,7 @@ class RuntimeShaderGlassDelegateIntegrationTest : ContextTest() {
     }
 
     waitForIdle()
-    val delegate = runtime(effect).delegate as RuntimeShaderGlassDelegate
+    val delegate = runtime(effect).delegate as RetainedStageGlassDelegate
     assertThat(checkNotNull(delegate.layers.optical).alpha).isEqualTo(1f)
     assertThat(checkNotNull(delegate.layers.refractionDetail).alpha).isEqualTo(1f)
   }
@@ -1730,7 +1730,7 @@ class RuntimeShaderGlassDelegateIntegrationTest : ContextTest() {
     val outputSize = checkNotNull(runtime(effect).attachedContextForTest)
       .modifierSize
       .roundToIntSize()
-    val groupLayer = checkNotNull((runtime(effect).delegate as RuntimeShaderGlassDelegate).layers.groupAlpha.layer)
+    val groupLayer = checkNotNull((runtime(effect).delegate as RetainedStageGlassDelegate).layers.groupAlpha.layer)
     val groupPlan = checkNotNull(runtime(effect).preparedRender).plan.layers.single {
       it.kind == GlassRetainedLayerKind.GroupComposite
     }
@@ -1745,7 +1745,7 @@ class RuntimeShaderGlassDelegateIntegrationTest : ContextTest() {
     val style = mutableStateOf(effect.style)
     setContent { RuntimeForegroundGlassTestContent(effect, style = style.value) }
     waitForIdle()
-    val delegate = runtime(effect).delegate as RuntimeShaderGlassDelegate
+    val delegate = runtime(effect).delegate as RetainedStageGlassDelegate
 
     val beforeAlpha = delegate.stageRecordCounts
     style.value = style.value.then { alpha(0.5f) }
@@ -1780,7 +1780,7 @@ class RuntimeShaderGlassDelegateIntegrationTest : ContextTest() {
     val effect = animatedStageEffect()
     setContent { RuntimeForegroundGlassTestContent(effect, style = effect.style) }
     waitForIdle()
-    val delegate = runtime(effect).delegate as RuntimeShaderGlassDelegate
+    val delegate = runtime(effect).delegate as RetainedStageGlassDelegate
     val released = checkNotNull(delegate.rimBrushProvider)
     assertThat(released).isInstanceOf<SkiaGlassRimBrushProvider>()
     val compiled = (released as SkiaGlassRimBrushProvider).effect
@@ -1804,7 +1804,7 @@ class RuntimeShaderGlassDelegateIntegrationTest : ContextTest() {
     val style = mutableStateOf(effect.style)
     setContent { RuntimeForegroundGlassTestContent(effect, style = style.value) }
     waitForIdle()
-    val delegate = runtime(effect).delegate as RuntimeShaderGlassDelegate
+    val delegate = runtime(effect).delegate as RetainedStageGlassDelegate
 
     val detailShader = checkNotNull(delegate.refractionDetailShader)
     val nativeBlurEffect = checkNotNull(delegate.layers.blurred?.renderEffect)
@@ -1849,7 +1849,7 @@ class RuntimeShaderGlassDelegateIntegrationTest : ContextTest() {
     val style = mutableStateOf(effect.style)
     setContent { RuntimeForegroundGlassTestContent(effect, style = style.value) }
     waitForIdle()
-    val delegate = runtime(effect).delegate as RuntimeShaderGlassDelegate
+    val delegate = runtime(effect).delegate as RetainedStageGlassDelegate
 
     val horizontalShader = checkNotNull(delegate.progressiveBlurHorizontalShader)
     val verticalShader = checkNotNull(delegate.progressiveBlurVerticalShader)
@@ -1953,7 +1953,7 @@ class RuntimeShaderGlassDelegateIntegrationTest : ContextTest() {
     val pixels = onNodeWithTag("glass").captureToImage().toPixelMap()
 
     val runtime = runtime(effect)
-    val delegate = runtime.delegate as RuntimeShaderGlassDelegate
+    val delegate = runtime.delegate as RetainedStageGlassDelegate
     assertThat(delegate.layers.hasBlurHorizontal).isFalse()
     assertThat(delegate.layers.blurred?.renderEffect).isNotNull()
     val prepared = checkNotNull(runtime.preparedRender)
