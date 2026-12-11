@@ -7,6 +7,7 @@
 package dev.chrisbanes.haze.blur
 
 import android.content.Context
+import android.graphics.Color
 import android.renderscript.Allocation
 import android.renderscript.BaseObj
 import android.renderscript.RSRuntimeException
@@ -47,9 +48,12 @@ import dev.chrisbanes.haze.hazeEffect
 import dev.chrisbanes.haze.test.ScreenshotTest
 import dev.chrisbanes.haze.test.ScreenshotUiTest
 import dev.chrisbanes.haze.test.runScreenshotTest
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlin.test.Test
 import org.junit.After
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowTrace
 
 /**
  * Full delegate draws with injected native failures and zero-radius updates. The host has no input
@@ -208,6 +212,58 @@ class RenderScriptUpdateLifecycleAndroidHostTest : ScreenshotTest() {
     assertThat(ctx.outputBitmap.generationId).isEqualTo(generation)
     assertThat(h.invalidations).isEqualTo(1)
     assertThat(h.delegate.canDrawRetainedOutput()).isTrue()
+  }
+
+  @Test
+  fun updateSurface_cancelledBlurFailsAfterInvalidation_replacementPublishesItsBitmap() = runScreenshotTest {
+    val h = Harness()
+    val oldBlurStarted = CountDownLatch(1)
+    val failOldBlur = CountDownLatch(1)
+    val replacementBlurStarted = CountDownLatch(1)
+    val finishReplacementBlur = CountDownLatch(1)
+    h.onDelegate = { delegate ->
+      delegate.applyBlur = { _, _ ->
+        oldBlurStarted.countDown()
+        check(failOldBlur.await(10, TimeUnit.SECONDS))
+        throw RSRuntimeException("injected")
+      }
+    }
+
+    try {
+      // The two updates overlap and share the async trace name and cookie.
+      ShadowTrace.doNotUseSetCrashOnIncorrectUsage(false)
+      setContent { h.Content() }
+      frame()
+      assertThat(oldBlurStarted.await(10, TimeUnit.SECONDS)).isTrue()
+      val oldJob = composeTestRule.runOnIdle {
+        val job = checkNotNull(h.delegate.currentJob)
+        h.delegate.invalidateRetainedOutput()
+        h.delegate.applyBlur = { _, _ ->
+          replacementBlurStarted.countDown()
+          check(finishReplacementBlur.await(10, TimeUnit.SECONDS))
+        }
+        h.layerSize = Size(108f, 100f)
+        job
+      }
+      frame()
+      assertThat(replacementBlurStarted.await(10, TimeUnit.SECONDS)).isTrue()
+      val replacement = composeTestRule.runOnIdle {
+        checkNotNull(h.delegate.renderScriptContext).also { it.outputBitmap.eraseColor(Color.RED) }
+      }
+
+      // Deliver the cancellation-era failure only after the replacement passed the Surface wait.
+      oldJob.invokeOnCompletion { finishReplacementBlur.countDown() }
+      failOldBlur.countDown()
+      h.settle(this)
+
+      assertThat(h.delegate.canDrawRetainedOutput()).isTrue()
+      // The host's simulated blur leaves zeroes in staging, so publication clears the test marker.
+      assertThat(replacement.outputBitmap.getPixel(0, 0)).isEqualTo(Color.TRANSPARENT)
+    } finally {
+      failOldBlur.countDown()
+      finishReplacementBlur.countDown()
+      ShadowTrace.doNotUseSetCrashOnIncorrectUsage(true)
+    }
   }
 
   @Test
