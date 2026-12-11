@@ -218,11 +218,7 @@ internal class GlassRuntimeEffect() :
     val binding = memberBinding ?: return
     val context = attachedContext ?: return
 
-    @Suppress("DEPRECATION")
-    val quality = when (val mode = performanceMode) {
-      is HazePerformanceMode.Fixed -> mode.qualityFraction
-      HazePerformanceMode.Adaptive -> (HazePerformanceMode.Default as HazePerformanceMode.Fixed).qualityFraction
-    }
+    val quality = performanceMode.glassQualityFraction()
     binding.publish(
       this,
       context.surface,
