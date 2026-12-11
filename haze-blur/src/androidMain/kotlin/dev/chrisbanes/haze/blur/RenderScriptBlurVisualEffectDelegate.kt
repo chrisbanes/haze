@@ -98,8 +98,8 @@ internal class RenderScriptBlurVisualEffectDelegate(
   // Test seam: host tests inject native allocation failures.
   internal var createRenderScriptContext: (RenderScript, IntSize) -> RenderScriptContext = ::RenderScriptContext
 
-  // Test seam: tests compare each presented scale with the capture scale this draw resolves, which
-  // is the scale the capture was recorded at whenever this draw starts an update.
+  // Test seam: tests compare each presented output's scale with the capture scale this draw
+  // resolves, which is the scale used to record any capture this draw starts.
   internal var onPresentForTest: ((presented: ScaleFactor, captured: ScaleFactor) -> Unit)? = null
 
   // Internal so host tests can wait for the update to finish.
@@ -216,9 +216,14 @@ internal class RenderScriptBlurVisualEffectDelegate(
       return
     }
 
-    val outputScale = completedCaptureScale ?: return
-    onPresentForTest?.invoke(outputScale, captureScale)
-    drawPresentation(context, contentLayer, offset, outputScale)
+    val outputScale = completedCaptureScale
+    if (outputScale != null) onPresentForTest?.invoke(outputScale, captureScale)
+    drawPresentation(
+      context = context,
+      output = if (outputScale != null) contentLayer else null,
+      offset = offset,
+      captureScale = outputScale ?: ScaleFactor(1f, 1f),
+    )
   }
 
   internal fun DrawScope.drawPresentation(
@@ -247,12 +252,14 @@ internal class RenderScriptBlurVisualEffectDelegate(
 
       // The blurred output, then the noise on top...
       fun DrawScope.drawOutputAndNoise() {
+        // SrcAtop noise needs an output to draw over.
+        if (output == null) return
         drawScaledContent(
           offset = -offset,
           captureScale = captureScale,
           clip = blurVisualEffect.shouldClipToNodeBounds(),
         ) {
-          output?.let(::drawLayer)
+          drawLayer(output)
         }
 
         val noiseFactor = blurVisualEffect.noiseFactor

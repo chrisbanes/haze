@@ -312,6 +312,29 @@ class RenderScriptLayerReuseAndroidHostTest : ScreenshotTest() {
 
   @Test
   @Config(sdk = [35])
+  fun draw_firstCaptureIsPending_presentsTint() = runScreenshotTest {
+    val h = Harness(
+      HazeBlurStyle {
+        blurRadius(24.dp)
+        noiseFactor(0f)
+        colorEffects(listOf(HazeColorEffect.tint(Color.Red.copy(alpha = 0.5f))))
+      },
+    )
+    h.factory.fullDrawSize = Size(100f, 100f)
+    h.factory.onDelegate = { delegate ->
+      // Keep the job suspended until disposal by leaving the Surface buffer undelivered.
+      delegate.writeToSurface = { _, _, _ -> }
+    }
+    setContent { h.Content() }
+    val pixels = frame()
+
+    assertThat(h.delegate.currentJob?.isActive).isNotNull().isTrue()
+    assertThat(h.delegate.canDrawRetainedOutput()).isFalse()
+    assertThat(pixels[50, 50].green).isCloseTo(0.5f, 0.01f)
+  }
+
+  @Test
+  @Config(sdk = [35])
   fun draw_zeroRadiusTo40Dp_presentsTheLiveCaptureAtItsRecordedScale() = runScreenshotTest {
     val h = Harness(redCapture(0.dp))
     h.factory.fullDrawSize = Size(100f, 100f)
@@ -485,6 +508,7 @@ class RenderScriptLayerReuseAndroidHostTest : ScreenshotTest() {
 
     /** When set, runs the delegate's whole draw over a layer of this size instead of only its presentation. */
     var fullDrawSize: Size? = null
+    var onDelegate: (RenderScriptBlurVisualEffectDelegate) -> Unit = {}
     var draws = 0
       private set
 
@@ -510,6 +534,7 @@ class RenderScriptLayerReuseAndroidHostTest : ScreenshotTest() {
           graphicsContext,
           runtime.requirePlatformContext(),
         ).also {
+          onDelegate(it)
           own = it
           delegate = it
         }
