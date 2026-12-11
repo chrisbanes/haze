@@ -69,7 +69,7 @@ class GlassNodeBoundEdgeCoverageTest {
     for (performanceMode in listOf(HazePerformanceMode.Default, HazePerformanceMode.Quality)) {
       for (expandLayerBounds in listOf(false, true)) {
         for (optics in listOf(GlassOptics.clear, GlassOptics.clear.copy(refractionStrength = 0f))) {
-          assertNodeBoundEdgesCovered(performanceMode, expandLayerBounds, listOf(Rounded, Continuous), optics, TAP_BLUR_EDGES)
+          assertNodeBoundEdgesCovered(performanceMode, expandLayerBounds, listOf(Rounded, Continuous), optics)
         }
       }
     }
@@ -83,32 +83,33 @@ class GlassNodeBoundEdgeCoverageTest {
     )
     for (performanceMode in listOf(HazePerformanceMode.Default, HazePerformanceMode.Quality)) {
       for (expandLayerBounds in listOf(false, true)) {
-        assertNodeBoundEdgesCovered(performanceMode, expandLayerBounds, listOf(Rounded, Continuous), progressive, TAP_BLUR_EDGES)
+        assertNodeBoundEdgesCovered(performanceMode, expandLayerBounds, listOf(Rounded, Continuous), progressive)
       }
     }
   }
 
   /**
-   * For every bar and each (outlined, edge softness) pair in [edges]: the node-bound edge pixels do
-   * not depend on what lies beneath the bar, and coverage only falls from an edge into its corner.
+   * For every bar, outlined or not and at each edge softness: the node-bound edge pixels do not
+   * depend on what lies beneath the bar, and coverage only falls from an edge into its corner.
    */
   private fun assertNodeBoundEdgesCovered(
     performanceMode: HazePerformanceMode,
     expandLayerBounds: Boolean,
     bars: List<Bar> = listOf(Square, BottomRounded, Rounded, Continuous, Capsule),
     optics: GlassOptics? = null,
-    edges: List<Pair<Boolean, Dp>> = listOf(false, true).flatMap { outlined -> listOf(0.dp, 1.dp, 4.dp).map { outlined to it } },
   ) {
     for (bar in bars) {
-      for ((outlined, softness) in edges) {
-        val overMagenta = capture(bar, performanceMode, expandLayerBounds, softness, Color.Magenta, outlined = outlined, optics = optics)
-        val overGreen = capture(bar, performanceMode, expandLayerBounds, softness, Color.Green, outlined = outlined, optics = optics)
-        val variant = "bar=$bar outlined=$outlined mode=$performanceMode expand=$expandLayerBounds softness=$softness optics=$optics"
-        for ((x, y) in overMagenta.nodeBoundEdgePixels(bar)) {
-          assertThat(underlayDifference(overMagenta, overGreen, x, y), "$variant underlay shows at ($x, $y)")
-            .isLessThan(4f / 255f)
+      for (outlined in listOf(false, true)) {
+        for (softness in listOf(0.dp, 1.dp, 4.dp)) {
+          val overMagenta = capture(bar, performanceMode, expandLayerBounds, softness, Color.Magenta, outlined = outlined, optics = optics)
+          val overGreen = capture(bar, performanceMode, expandLayerBounds, softness, Color.Green, outlined = outlined, optics = optics)
+          val variant = "bar=$bar outlined=$outlined mode=$performanceMode expand=$expandLayerBounds softness=$softness optics=$optics"
+          for ((x, y) in overMagenta.nodeBoundEdgePixels(bar)) {
+            assertThat(underlayDifference(overMagenta, overGreen, x, y), "$variant underlay shows at ($x, $y)")
+              .isLessThan(4f / 255f)
+          }
+          assertCoverageFallsMonotonicallyIntoCorners(bar, overMagenta, overGreen, variant)
         }
-        assertCoverageFallsMonotonicallyIntoCorners(bar, overMagenta, overGreen, variant)
       }
     }
   }
@@ -352,13 +353,6 @@ class GlassNodeBoundEdgeCoverageTest {
   private companion object {
     // Wide enough for every corner and a straight run between them; each capture rasterizes it all.
     val BAR_WIDTH = 200.dp
-
-    /**
-     * Every pair draws an outline: Regular's directionally weighted dark one, or a uniform white
-     * one when outlined. The tap-blur tests run both with the hard and the soft edge mask. 1dp
-     * takes 4dp's smootherstep branch and differs only in padding; it runs with the default blur.
-     */
-    val TAP_BLUR_EDGES = listOf(false, true).flatMap { outlined -> listOf(0.dp, 4.dp).map { outlined to it } }
     val SOURCE_STRIPES = listOf(Color.Green, Color.Blue, Color.Yellow, Color.Cyan, Color.Green)
     val Square = Bar("square", RoundedCornerShape(0.dp), 0.dp, 0.dp)
     val BottomRounded = Bar("bottomRounded", RoundedCornerShape(bottomStart = 16.dp, bottomEnd = 16.dp), 0.dp, 16.dp)
