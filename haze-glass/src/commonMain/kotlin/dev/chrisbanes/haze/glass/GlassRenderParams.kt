@@ -26,6 +26,7 @@ import androidx.compose.ui.util.lerp
 import dev.chrisbanes.haze.HazePerformanceMode
 import dev.chrisbanes.haze.HazeProgressive
 import dev.chrisbanes.haze.InternalHazeApi
+import dev.chrisbanes.haze.Poko
 import dev.chrisbanes.haze.scaledContentScale
 import kotlin.math.abs
 import kotlin.math.ceil
@@ -217,7 +218,9 @@ internal sealed interface ResolvedRefractionProfile {
   data object Surface : ResolvedRefractionProfile
 
   /** A zero width disables edge refraction. */
-  data class Edge(val widthPx: Float) : ResolvedRefractionProfile
+  @OptIn(InternalHazeApi::class)
+  @Poko
+  class Edge(val widthPx: Float) : ResolvedRefractionProfile
 }
 
 internal data class ResolvedGlassOptics(
