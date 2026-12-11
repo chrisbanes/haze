@@ -25,23 +25,23 @@ class PreflightPlanTest(unittest.TestCase):
         tasks, _, _ = self.plan("CHANGELOG.md", "docs/performance.md")
         self.assertEqual(tasks, [":checkRepositoryConventions"])
 
-    def test_glass_change_runs_dependent_screenshot_suites(self):
+    def test_glass_change_leaves_dependent_screenshot_suites_to_ci(self):
         tasks, _, _ = self.plan("haze-glass/src/commonMain/kotlin/dev/chrisbanes/haze/glass/GlassOptics.kt")
         self.assertIn(":haze-glass:check", tasks)
-        # haze-glass -> sample:shared -> sample:screenshot-tests caught GlassRefreshAndroidScreenshotTest.
-        self.assertIn(":sample:screenshot-tests:allTests", tasks)
-        self.assertIn(":haze-screenshot-tests:verifyScreenshotMatrixPr", tasks)
-        self.assertIn(":haze-blur:allTests", tasks)
+        self.assertIn(":haze-blur:jvmTest", tasks)
+        for task in tasks:
+            with self.subTest(task=task):
+                self.assertNotIn("screenshot-tests:", task)
         self.assertNotIn(":sample:android:check", tasks)
-        self.assertNotIn(":sample:shared:allTests", tasks)
+        self.assertNotIn(":sample:shared:jvmTest", tasks)
 
-    def test_blur_change_runs_its_checks_and_dependents(self):
+    def test_blur_change_runs_its_checks_and_dependent_jvm_tests(self):
         tasks, _, _ = self.plan("haze-blur/src/androidMain/kotlin/Foo.kt", "haze-blur/api/api.txt")
         self.assertEqual(tasks.count(":haze-blur:check"), 1)
-        self.assertIn(":haze-materials:allTests", tasks)
-        self.assertIn(":sample:screenshot-tests:allTests", tasks)
-        self.assertNotIn(":haze-glass:allTests", tasks)
-        self.assertNotIn(":haze:allTests", tasks)
+        self.assertIn(":haze-materials:jvmTest", tasks)
+        self.assertFalse(any(task.endswith(":allTests") for task in tasks))
+        self.assertNotIn(":haze-glass:jvmTest", tasks)
+        self.assertNotIn(":haze:jvmTest", tasks)
 
     def test_materials_browser_tests_run_only_when_affected(self):
         for module in ("haze-materials", "haze-blur", "haze", "haze-utils"):

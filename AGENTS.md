@@ -12,8 +12,10 @@ in `sample/`; library screenshots in `haze-screenshot-tests`, sample screenshots
 - Pass `-Phaze.useMavenLocal=true` to resolve locally published artifacts during development.
 - Use Java 21. Agent-invoked Gradle commands must use `--no-scan` unless a Build Scan is explicitly
   authorized. Preserve the repository's configured CI Build Scan behaviour.
-  Before the first push of a PR, run `scripts/preflight.sh`; it picks CI's checks for the changed
-  modules and their dependents. Put its command and result in the PR's Validation section. If your
+  Before the first push of a PR, run `scripts/preflight.sh` once: it runs the changed modules'
+  checks and their dependents' JVM tests, and leaves screenshot suites, other targets and device
+  tests to CI. While fixing, rerun only the failing tests (`--tests`); rerun preflight only when a
+  fix touches another module. Put its command and result in the PR's Validation section. If your
   Gradle runner accepts only Gradle commands, run `scripts/preflight.sh --print-commands`, run the
   `python3` lines directly and each `./gradlew` line through your runner, and paste the printed
   commands into the Validation section. Batch
