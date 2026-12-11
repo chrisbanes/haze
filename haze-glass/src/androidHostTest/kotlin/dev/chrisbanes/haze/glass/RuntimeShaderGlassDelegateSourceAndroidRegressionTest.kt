@@ -269,6 +269,48 @@ class RuntimeShaderGlassDelegateSourceAndroidRegressionTest : ScreenshotTest() {
     assertThat(factory.renderer.completedActions).isEqualTo(1)
   }
 
+  @Test
+  fun invalidateRetainedOutput_keepsLayersAndShadersThenRecordsFreshOutput() = runScreenshotTest {
+    val effect = GlassRuntimeEffect()
+    val factory = StableSourceGlassRuntimeFactory(effect)
+    setContent { SourceGlassContent(factory) }
+    composeTestRule.runOnIdle {
+      factory.renderer.pendingAction = { context, runtime, delegate ->
+        val source = checkNotNull(delegate.layers.source)
+        val optical = checkNotNull(delegate.layers.optical)
+        val fusedShader = checkNotNull(delegate.fusedShader)
+        val counts = delegate.stageRecordCounts
+        val input = checkNotNull(context.inputSnapshot)
+        assertThat(runtime.canDrawRetainedOutput()).isTrue()
+
+        runtime.invalidateRetainedOutput()
+
+        // Logical invalidation forgets what the layers hold but keeps the layers and shaders.
+        assertThat(runtime.canDrawRetainedOutput()).isFalse()
+        assertThat(delegate.lastSuccessfulSourceSnapshot).isNull()
+        assertThat(delegate.lastSuccessfulStageInputs).isNull()
+        assertThat(delegate.layers.source).isSameInstanceAs(source)
+        assertThat(delegate.layers.optical).isSameInstanceAs(optical)
+        assertThat(source.isReleased).isFalse()
+        assertThat(optical.isReleased).isFalse()
+        assertThat(delegate.fusedShader).isSameInstanceAs(fusedShader)
+
+        prepareAndDraw(context, runtime, delegate)
+
+        // Unchanged input still records fresh output, into the same layers with the same shader.
+        assertThat(context.inputSnapshot).isSameInstanceAs(input)
+        assertThat(delegate.stageRecordCounts.source).isGreaterThan(counts.source)
+        assertThat(delegate.stageRecordCounts.optical).isGreaterThan(counts.optical)
+        assertThat(delegate.layers.source).isSameInstanceAs(source)
+        assertThat(delegate.layers.optical).isSameInstanceAs(optical)
+        assertThat(delegate.fusedShader).isSameInstanceAs(fusedShader)
+        assertThat(runtime.canDrawRetainedOutput()).isTrue()
+      }
+    }
+    captureHardware(factory)
+    assertThat(factory.renderer.completedActions).isEqualTo(1)
+  }
+
   private fun ScreenshotUiTest.captureHardware(factory: StableSourceGlassRuntimeFactory): Color {
     val before = factory.renderer.measuredBatches
     composeTestRule.runOnIdle {

@@ -197,17 +197,6 @@ internal expect val supportsFusedGlassRenderEffect: Boolean
 /** Whether an offscreen [GraphicsLayer] keeps its pixels between frames until it is re-recorded. */
 internal expect val retainsOffscreenGlassLayers: Boolean
 
-internal fun createRetainedGlassOpticalRenderEffect(
-  merged: Boolean = false,
-  cornerShader: GlassCornerShader = GlassCornerShader.Circular,
-  coverageOutset: Boolean = false,
-): MutableRuntimeShaderRenderEffect =
-  createMutableRuntimeShaderRenderEffect(
-    effect = (if (merged) GLASS_MERGED_OPTICAL_EFFECT else GLASS_OPTICAL_EFFECT)[cornerShader, coverageOutset],
-    shaderNames = arrayOf(GLASS_CONTENT_SHADER_NAME),
-    inputs = arrayOf(null),
-  )
-
 internal fun createRefractionDetailRenderEffect(
   interactive: Boolean,
   coverageOnly: Boolean,
@@ -356,8 +345,6 @@ private val GLASS_FUSED_EFFECT = fusedProgram()
 private val GLASS_INTERACTION_OPTICS_FUSED_EFFECT = fusedProgram(interactionOptics = true)
 private val GLASS_NO_DETAIL_FUSED_EFFECT = fusedProgram(sharpDetail = false)
 private val GLASS_INTERACTION_OPTICS_NO_DETAIL_FUSED_EFFECT = fusedProgram(interactionOptics = true, sharpDetail = false)
-private val GLASS_OPTICAL_EFFECT = GlassProgram { corners, outset -> GlassShaders.buildOptical(continuous = corners.isContinuous, coverageOutset = outset, overlapping = corners.isOverlapping) }
-internal val GLASS_INTERACTION_OPTICAL_EFFECT = GlassProgram { corners, outset -> GlassShaders.buildOptical(interactive = true, continuous = corners.isContinuous, coverageOutset = outset, overlapping = corners.isOverlapping) }
 private val GLASS_REFRACTION_DETAIL_EFFECT = GlassProgram({ overlapping, outset -> GlassShaders.buildRefractionDetailWithCircularOptics(coverageOutset = outset, overlapping = overlapping) }) { corners, outset ->
   GlassShaders.buildRefractionDetail(continuous = corners.isContinuous, coverageOutset = outset, overlapping = corners.isOverlapping)
 }
@@ -367,13 +354,9 @@ internal val GLASS_INTERACTION_REFRACTION_DETAIL_EFFECT = GlassProgram({ overlap
 }
 internal val GLASS_INTERACTION_REFRACTION_DETAIL_COVERAGE_EFFECT = GlassProgram { corners, outset -> GlassShaders.buildRefractionDetail(interactive = true, coverageOnly = true, continuous = corners.isContinuous, coverageOutset = outset, overlapping = corners.isOverlapping) }
 internal val GLASS_INTERACTION_LIGHTING_EFFECT = GlassProgram { corners, _ -> GlassShaders.buildInteractionLighting(continuous = corners.isContinuous, overlapping = corners.isOverlapping) }
-internal val GLASS_INTERACTION_OUTPUT_EFFECT by lazy(LazyThreadSafetyMode.NONE) {
-  createRuntimeEffect(GlassShaders.buildInteractionOutputComposite())
-}
 private val GLASS_RIM_EFFECT = GlassProgram { corners, _ -> GlassShaders.buildRim(continuous = corners.isContinuous, overlapping = corners.isOverlapping) }
 private val GLASS_MERGED_FUSED_EFFECT = fusedProgram(merged = true)
 private val GLASS_MERGED_NO_DETAIL_FUSED_EFFECT = fusedProgram(sharpDetail = false, merged = true)
-private val GLASS_MERGED_OPTICAL_EFFECT = GlassProgram { corners, outset -> GlassShaders.buildOptical(merged = true, continuous = corners.isContinuous, coverageOutset = outset, overlapping = corners.isOverlapping) }
 private val GLASS_MERGED_REFRACTION_DETAIL_EFFECT = GlassProgram({ overlapping, outset -> GlassShaders.buildRefractionDetailWithCircularOptics(merged = true, coverageOutset = outset, overlapping = overlapping) }) { corners, outset ->
   GlassShaders.buildRefractionDetail(merged = true, continuous = corners.isContinuous, coverageOutset = outset, overlapping = corners.isOverlapping)
 }

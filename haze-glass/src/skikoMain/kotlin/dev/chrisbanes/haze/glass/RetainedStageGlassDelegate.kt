@@ -25,6 +25,7 @@ import dev.chrisbanes.haze.TrimMemoryLevel
 import dev.chrisbanes.haze.asComposeRenderEffect
 import dev.chrisbanes.haze.createBlurRenderEffect
 import dev.chrisbanes.haze.createMutableRuntimeShaderRenderEffect
+import dev.chrisbanes.haze.createRuntimeEffect
 import dev.chrisbanes.haze.trace
 import dev.chrisbanes.haze.translate
 import dev.chrisbanes.haze.wrapRuntimeShaderConstruction
@@ -1453,3 +1454,21 @@ private fun depthPassThrough(
   depth >= 1f -> blurred
   else -> null
 }
+
+internal fun createRetainedGlassOpticalRenderEffect(
+  merged: Boolean = false,
+  cornerShader: GlassCornerShader = GlassCornerShader.Circular,
+  coverageOutset: Boolean = false,
+): MutableRuntimeShaderRenderEffect =
+  createMutableRuntimeShaderRenderEffect(
+    effect = (if (merged) GLASS_MERGED_OPTICAL_EFFECT else GLASS_OPTICAL_EFFECT)[cornerShader, coverageOutset],
+    shaderNames = arrayOf(GLASS_CONTENT_SHADER_NAME),
+    inputs = arrayOf(null),
+  )
+
+private val GLASS_OPTICAL_EFFECT = GlassProgram { corners, outset -> GlassShaders.buildOptical(continuous = corners.isContinuous, coverageOutset = outset, overlapping = corners.isOverlapping) }
+private val GLASS_INTERACTION_OPTICAL_EFFECT = GlassProgram { corners, outset -> GlassShaders.buildOptical(interactive = true, continuous = corners.isContinuous, coverageOutset = outset, overlapping = corners.isOverlapping) }
+private val GLASS_INTERACTION_OUTPUT_EFFECT by lazy(LazyThreadSafetyMode.NONE) {
+  createRuntimeEffect(GlassShaders.buildInteractionOutputComposite())
+}
+private val GLASS_MERGED_OPTICAL_EFFECT = GlassProgram { corners, outset -> GlassShaders.buildOptical(merged = true, continuous = corners.isContinuous, coverageOutset = outset, overlapping = corners.isOverlapping) }
