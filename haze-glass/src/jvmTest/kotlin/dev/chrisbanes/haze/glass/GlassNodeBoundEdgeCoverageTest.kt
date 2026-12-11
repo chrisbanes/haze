@@ -354,11 +354,11 @@ class GlassNodeBoundEdgeCoverageTest {
     val BAR_WIDTH = 200.dp
 
     /**
-     * Softness and an outline change the material's edge mask, the outline pass and, in whole
-     * pixels, the capture padding the tap blur clamps to. The tap-blur tests keep the bare hard
-     * edge and the outlined soft edge, which span those; every pair runs with the default blur.
+     * Every pair draws an outline: Regular's directionally weighted dark one, or a uniform white
+     * one when outlined. The tap-blur tests run both with the hard and the soft edge mask. 1dp
+     * takes 4dp's smootherstep branch and differs only in padding; it runs with the default blur.
      */
-    val TAP_BLUR_EDGES = listOf(false to 0.dp, true to 4.dp)
+    val TAP_BLUR_EDGES = listOf(false, true).flatMap { outlined -> listOf(0.dp, 4.dp).map { outlined to it } }
     val SOURCE_STRIPES = listOf(Color.Green, Color.Blue, Color.Yellow, Color.Cyan, Color.Green)
     val Square = Bar("square", RoundedCornerShape(0.dp), 0.dp, 0.dp)
     val BottomRounded = Bar("bottomRounded", RoundedCornerShape(bottomStart = 16.dp, bottomEnd = 16.dp), 0.dp, 16.dp)

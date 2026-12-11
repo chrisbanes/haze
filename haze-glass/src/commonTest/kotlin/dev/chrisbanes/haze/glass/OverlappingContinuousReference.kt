@@ -150,23 +150,28 @@ internal class OverlapReference(val case: OverlapCase) {
     return true
   }
 
-  // Boundary samples while building: x, y, outward normal x/y, piece id (0-3 corners, 4-7 edges).
-  private val sampled = ArrayList<DoubleArray>()
+  // Boundary samples: x, y, outward normal x/y, piece id (0-3 corners, 4-7 top/right/bottom/left),
+  // in primitive arrays: the nearest-point loops read them millions of times.
+  private val sx: DoubleArray
+  private val sy: DoubleArray
+  private val snx: DoubleArray
+  private val sny: DoubleArray
+  private val spiece: IntArray
 
   init {
-    for (i in 0 until 4) sampleCorner(i)
-    sampleEdge(4, 0.0, 0.0, w, 0.0, 0.0, -1.0)
-    sampleEdge(5, w, 0.0, w, h, 1.0, 0.0)
-    sampleEdge(6, w, h, 0.0, h, 0.0, 1.0)
-    sampleEdge(7, 0.0, h, 0.0, 0.0, -1.0, 0.0)
+    val sampled = ArrayList<DoubleArray>()
+    for (i in 0 until 4) sampleCorner(sampled, i)
+    sampleEdge(sampled, 4, 0.0, 0.0, w, 0.0, 0.0, -1.0)
+    sampleEdge(sampled, 5, w, 0.0, w, h, 1.0, 0.0)
+    sampleEdge(sampled, 6, w, h, 0.0, h, 0.0, 1.0)
+    sampleEdge(sampled, 7, 0.0, h, 0.0, 0.0, -1.0, 0.0)
+    sx = DoubleArray(sampled.size) { sampled[it][0] }
+    sy = DoubleArray(sampled.size) { sampled[it][1] }
+    snx = DoubleArray(sampled.size) { sampled[it][2] }
+    sny = DoubleArray(sampled.size) { sampled[it][3] }
+    spiece = IntArray(sampled.size) { sampled[it][4].toInt() }
   }
 
-  // The same samples in primitive arrays: the nearest-point loops read them millions of times.
-  private val sx = DoubleArray(sampled.size) { sampled[it][0] }
-  private val sy = DoubleArray(sampled.size) { sampled[it][1] }
-  private val snx = DoubleArray(sampled.size) { sampled[it][2] }
-  private val sny = DoubleArray(sampled.size) { sampled[it][3] }
-  private val spiece = IntArray(sampled.size) { sampled[it][4].toInt() }
   private val coarse = (sx.indices step COARSE_STRIDE).toList().toIntArray()
 
   // Visited samples of one nearest() call, in first-visit order; a sample is visited when its
@@ -175,13 +180,13 @@ internal class OverlapReference(val case: OverlapCase) {
   private val visitedStamp = IntArray(sx.size)
   private var stamp = 0
 
-  private fun add(x: Double, y: Double, nx: Double, ny: Double, piece: Int) {
+  private fun add(sampled: MutableList<DoubleArray>, x: Double, y: Double, nx: Double, ny: Double, piece: Int) {
     if (!inside(x, y, 1e-9)) return
     sampled += doubleArrayOf(x, y, nx, ny, piece.toDouble())
   }
 
   /** Samples one corner in two halves, each parameterized by its smaller coordinate. */
-  private fun sampleCorner(i: Int) {
+  private fun sampleCorner(sampled: MutableList<DoubleArray>, i: Int) {
     val e = case.extents[i]
     if (e <= 0.0) return
     val n = case.exponents[i]
@@ -206,16 +211,16 @@ internal class OverlapReference(val case: OverlapCase) {
       val gx = ax.pow(n - 1.0)
       val gy = ay.pow(n - 1.0)
       val len = hypot(gx, gy)
-      add(cx + signX * ax * e, cy + signY * ay * e, signX * gx / len, signY * gy / len, i)
+      add(sampled, cx + signX * ax * e, cy + signY * ay * e, signX * gx / len, signY * gy / len, i)
     }
   }
 
-  private fun sampleEdge(piece: Int, x0: Double, y0: Double, x1: Double, y1: Double, nx: Double, ny: Double) {
+  private fun sampleEdge(sampled: MutableList<DoubleArray>, piece: Int, x0: Double, y0: Double, x1: Double, y1: Double, nx: Double, ny: Double) {
     val length = hypot(x1 - x0, y1 - y0)
     val count = (length / EDGE_SPACING).toInt().coerceAtLeast(1)
     for (k in 0..count) {
       val t = k.toDouble() / count
-      add(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, nx, ny, piece)
+      add(sampled, x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, nx, ny, piece)
     }
   }
 

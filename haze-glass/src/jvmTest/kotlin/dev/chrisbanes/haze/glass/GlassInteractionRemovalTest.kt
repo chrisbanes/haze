@@ -738,10 +738,12 @@ class GlassInteractionRemovalTest : ContextTest() {
     val delegate get() = effect.delegate as RuntimeShaderGlassDelegate
 
     fun assertMaterialPixels(test: ComposeUiTest): Color {
-      // One capture of the 384dp root: a control point over the bare source, and the centred material.
-      val pixels = test.onNodeWithTag("root").captureToImage().toPixelMap()
-      val control = pixels[pixels.width * 40 / 384, pixels.height * 40 / 384]
-      val material = pixels[pixels.width / 2, pixels.height / 2]
+      // One capture of the 384dp root, read at a control point over the bare source and at the
+      // centred material.
+      val image = test.onNodeWithTag("root").captureToImage()
+      fun pixel(x: Int, y: Int) = image.toPixelMap(startX = x, startY = y, width = 1, height = 1)[0, 0]
+      val control = pixel(image.width * 40 / 384, image.height * 40 / 384)
+      val material = pixel(image.width / 2, image.height / 2)
       assertThat(control.red).isGreaterThan(0.9f)
       assertThat(control.blue).isLessThan(0.1f)
       assertThat(material.blue).isGreaterThan(control.blue + 0.2f)
