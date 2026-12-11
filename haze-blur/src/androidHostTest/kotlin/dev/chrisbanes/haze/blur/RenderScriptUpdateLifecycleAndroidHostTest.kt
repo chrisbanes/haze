@@ -242,6 +242,7 @@ class RenderScriptUpdateLifecycleAndroidHostTest : ScreenshotTest() {
           replacementBlurStarted.countDown()
           check(finishReplacementBlur.await(10, TimeUnit.SECONDS))
         }
+        // Changing the observed size forces the draw that starts the replacement.
         h.layerSize = Size(108f, 100f)
         job
       }
@@ -262,6 +263,53 @@ class RenderScriptUpdateLifecycleAndroidHostTest : ScreenshotTest() {
     } finally {
       failOldBlur.countDown()
       finishReplacementBlur.countDown()
+      ShadowTrace.doNotUseSetCrashOnIncorrectUsage(true)
+    }
+  }
+
+  @Test
+  fun updateSurface_cancelledBlurFailsDuringReplacementSurfaceWait_replacementReceivesItsBuffer() = runScreenshotTest {
+    val h = Harness()
+    val oldBlurStarted = CountDownLatch(1)
+    val failOldBlur = CountDownLatch(1)
+    h.onDelegate = { delegate ->
+      delegate.applyBlur = { _, _ ->
+        oldBlurStarted.countDown()
+        check(failOldBlur.await(10, TimeUnit.SECONDS))
+        throw RSRuntimeException("injected")
+      }
+    }
+
+    try {
+      // The two updates overlap and share the async trace name and cookie.
+      ShadowTrace.doNotUseSetCrashOnIncorrectUsage(false)
+      setContent { h.Content() }
+      frame()
+      assertThat(oldBlurStarted.await(10, TimeUnit.SECONDS)).isTrue()
+      var replacement: RenderScriptContext? = null
+      val oldJob = composeTestRule.runOnIdle {
+        val job = checkNotNull(h.delegate.currentJob)
+        h.delegate.invalidateRetainedOutput()
+        h.delegate.writeToSurface = { rs, _, _ -> replacement = rs }
+        h.delegate.applyBlur = { _, _ -> }
+        // Force another draw while the cancelled job is still running.
+        h.layerSize = Size(108f, 100f)
+        job
+      }
+      frame()
+      composeTestRule.runOnIdle {
+        val waiting = checkNotNull(replacement)
+        assertThat(h.delegate.shouldDrawRetainedOutput()).isTrue()
+        assertThat(h.delegate.canDrawRetainedOutput()).isFalse()
+        // Delay the replacement's notification until the old failure handler has run.
+        oldJob.invokeOnCompletion { waiting.receiveInputBuffer {} }
+      }
+      failOldBlur.countDown()
+      h.settle(this)
+
+      assertThat(h.delegate.canDrawRetainedOutput()).isTrue()
+    } finally {
+      failOldBlur.countDown()
       ShadowTrace.doNotUseSetCrashOnIncorrectUsage(true)
     }
   }
