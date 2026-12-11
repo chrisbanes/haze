@@ -36,11 +36,12 @@ class MergedGlassFieldShaderTest {
     val key = glassMergeKey(HazeInput.Content, true, 1f, effect, material, LayoutDirection.Ltr)
     fun edgeDistance(gap: Float): Float {
       val members = listOf(mergedMember(0f, 0f, 100f, 40f, radius = 20f), mergedMember(100f + gap, 0f, 100f, 40f, radius = 20f))
-      val snapshots = members.mapIndexed { index, member ->
-        GlassMemberSnapshot(index, member.rect, key, material, translationOnly = true, layoutRect = member.rect)
+      val membersByIdentity = members.associateBy<_, GlassContainerParticipant> { glassTestMemberNode() }
+      val snapshots = membersByIdentity.map { (identity, member) ->
+        GlassMemberSnapshot(identity, member.rect, key, material, translationOnly = true, layoutRect = member.rect)
       }
       val cluster = clusterGlassMembers(snapshots, 40f).surfaces.first()
-      val field = mergedField(*cluster.members.map { members[it.identity as Int] }.toTypedArray(), mergeDistancePx = 40f)
+      val field = mergedField(*cluster.members.map { membersByIdentity.getValue(it.identity) }.toTypedArray(), mergeDistancePx = 40f)
       return probe(field, Offset(100f, 20f), "shapeSd(probe)", scale = 16f)
     }
     for (threshold in listOf(40f, 20f)) {

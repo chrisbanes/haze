@@ -160,7 +160,7 @@ internal class GlassContainerNode(
     private set
 
   /** Live members in layout order (see [orderRegistrationsByLayout]), and ghosts in the position of the member that left. */
-  private val registrations = mutableListOf<Any>()
+  private val registrations = mutableListOf<GlassContainerParticipant>()
   private val members: List<GlassMemberNode> get() = registrations.filterIsInstance<GlassMemberNode>()
 
   /** Members whose glass has not appeared yet; their transition starts with their first snapshot. */
@@ -171,7 +171,7 @@ internal class GlassContainerNode(
   private val attaching = mutableMapOf<GlassMemberNode, GlassMemberAttach>()
 
   /** Each registration's last drawn snapshot; a leaving member's surface may already be released. */
-  private val latest = mutableMapOf<Any, GlassMemberSnapshot>()
+  private val latest = mutableMapOf<GlassContainerParticipant, GlassMemberSnapshot>()
 
   /**
    * Members that attach or detach while this is true appear or disappear without a transition:
@@ -254,7 +254,7 @@ internal class GlassContainerNode(
       // Claim members that were placed before this container: an unchanged member is not re-placed
       // or re-published, so nothing else reconnects it.
       traverseDescendants(GlassMemberTraversalKey) {
-        (it as GlassMemberNode).connect()
+        if (it is GlassMemberNode) it.connect()
         TraverseDescendantsAction.ContinueTraversal
       }
     }
@@ -327,7 +327,7 @@ internal class GlassContainerNode(
     var changed = false
     traverseDescendants(GlassMemberTraversalKey) { node ->
       // Members of a nested container register with that container.
-      if ((node as GlassMemberNode).container !== this@GlassContainerNode) {
+      if (node !is GlassMemberNode || node.container !== this@GlassContainerNode) {
         return@traverseDescendants TraverseDescendantsAction.ContinueTraversal
       }
       var index = previous + 1
@@ -353,7 +353,7 @@ internal class GlassContainerNode(
     val ordered = mutableListOf<GlassMemberNode>()
     traverseDescendants(GlassMemberTraversalKey) {
       // Members of a nested container register with that container.
-      if ((it as GlassMemberNode).container === this@GlassContainerNode) ordered += it
+      if (it is GlassMemberNode && it.container === this@GlassContainerNode) ordered += it
       TraverseDescendantsAction.ContinueTraversal
     }
     // A removed member can still be in the layout, with its slot held by a ghost or gone.
@@ -411,7 +411,7 @@ internal class GlassContainerNode(
     val neighbour = if (member.transition == GlassMemberTransition.MatchedGeometry) resolveGlassNeighbour(last, ordered, mergeDistancePx) else null
     // A detached member has released its own renderer, so a live member with the same input draws it.
     val anchor = neighbour ?: resolveGlassBorrowedAnchor(last, ordered.filter { it.drawsSourcesOf(last) }) ?: return null
-    val ghost = GlassMemberGhost(last, neighbour?.identity as GlassMemberNode?, anchor.identity as GlassMemberNode)
+    val ghost = GlassMemberGhost(last, neighbour, anchor)
     ghost.job = animate(ghost.progress, 0f) {
       registrations.remove(ghost)
       latest.remove(ghost)
@@ -524,7 +524,7 @@ internal class GlassContainerNode(
         // Such a transition ends, like any other broken start condition, and the pass reclusters.
         while (true) {
           // Morphs follow what their neighbour draws now, which may itself still be growing.
-          val drawn = mutableMapOf<Any, GlassMemberSnapshot>()
+          val drawn = mutableMapOf<GlassContainerParticipant, GlassMemberSnapshot>()
           val snapshots = registrations.mapNotNull { registration ->
             when (registration) {
               is GlassMemberNode -> live[registration]?.let { snapshot ->
@@ -540,7 +540,6 @@ internal class GlassContainerNode(
               }
               // A ghost's neighbour is its anchor, which is live after the pruning above.
               is GlassMemberGhost -> registration.snapshot(registration.neighbour?.let { drawn[it] ?: checkNotNull(drawnSnapshot(it, live)) })
-              else -> null
             }?.also { drawn[registration] = it }
           }
           snapshots.forEach { latest[it.identity] = it }
@@ -588,7 +587,10 @@ internal class GlassContainerNode(
     if (!canReusePlacement || mergeDistancePx != clusteredMergeDistance) return false
     val snapshots = ArrayList<GlassMemberSnapshot>(clustered.size)
     for (before in clustered) {
-      val member = before.identity as GlassMemberNode
+      val member = when (val identity = before.identity) {
+        is GlassMemberNode -> identity
+        is GlassMemberGhost -> return false
+      }
       val bounds = member.binding.surface?.ownerBounds()?.takeIf { it.isValidGlassMember() } ?: return false
       snapshots += before.copy(rect = bounds, layoutRect = bounds, sampleLayoutRect = bounds)
     }
@@ -655,7 +657,6 @@ internal class GlassContainerNode(
   private fun opticalSizes(nodes: Collection<GlassMemberNode>): List<Size> {
     val owner = surfaceCoordinates
     val sizes = mutableListOf<Size>()
-    var runKey: Any? = null
     var runFirst: GlassMemberNode? = null
     var runBounds: Rect? = null
     for (node in nodes) {
@@ -665,16 +666,14 @@ internal class GlassContainerNode(
       val bounds = if (key != null && owner != null && node.hasTranslationOnlyTransform(owner)) node.binding.surface?.ownerBounds() else null
       val current = runBounds
       if (bounds == null) {
-        runKey = null
         runFirst = null
         runBounds = null
         sizes += size
-      } else if (current != null && key == runKey && node.drawsWithGroupOf(checkNotNull(runFirst))) {
+      } else if (current != null && runFirst != null && key == runFirst.groupKey && node.drawsWithGroupOf(runFirst)) {
         val union = listOf(current, bounds).union()
         runBounds = union
         sizes[sizes.lastIndex] = union.size
       } else {
-        runKey = key
         runFirst = node
         runBounds = bounds
         sizes += size
@@ -704,7 +703,7 @@ internal class GlassContainerNode(
   }.toMap()
 
   /** [layoutRect] is the member's layout rect, or its transition rect while it animates. */
-  private fun GlassMemberNode.snapshot(layoutRect: Rect, key: GlassMergeKey, material: ResolvedGlassStyle, link: Any? = null): GlassMemberSnapshot {
+  private fun GlassMemberNode.snapshot(layoutRect: Rect, key: GlassMergeKey, material: ResolvedGlassStyle, link: GlassContainerParticipant? = null): GlassMemberSnapshot {
     val owner = checkNotNull(surfaceCoordinates)
     // Interaction transforms are draw-time scales, applied after the transition rect.
     val transform = binding.runtime?.passInteractionTransform(layoutRect.size)
@@ -724,7 +723,7 @@ internal class GlassContainerNode(
   private fun GlassMemberSnapshot.isWithinMergeDistanceOf(
     neighbour: GlassMemberNode,
     live: Map<GlassMemberNode, GlassMemberSnapshot>,
-    unitBounds: Map<Any, Rect>,
+    unitBounds: Map<GlassContainerParticipant, Rect>,
   ): Boolean {
     val drawn = drawnSnapshot(neighbour, live) ?: return false
     if (isGroupedWith(drawn)) return true
@@ -751,7 +750,7 @@ internal class GlassContainerNode(
       pending -= member
       if (suppressTransitions || transitionsOff || member.transition == GlassMemberTransition.None) continue
       val neighbour = if (member.transition == GlassMemberTransition.MatchedGeometry) resolveGlassNeighbour(snapshot, ordered, mergeDistancePx, excluded = appearing) else null
-      val attach = GlassMemberAttach(neighbour?.identity as GlassMemberNode?)
+      val attach = GlassMemberAttach(neighbour)
       attaching[member] = attach
       attach.job = animate(attach.progress, 1f) { attaching.remove(member) }
     }

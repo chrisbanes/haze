@@ -21,6 +21,8 @@ import dev.chrisbanes.haze.HazeEffectSurface
 import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.Poko
 
+internal sealed interface GlassContainerParticipant
+
 /**
  * Connects the adjacent traversal and effect nodes without giving Glass a core node handle.
  * Equal by [input] and [expandLayerBounds] only: a re-created modifier hands over the live connection instead of reconnecting.
@@ -125,7 +127,7 @@ internal class GlassMemberNode(
   var binding: GlassMemberBinding,
   var transition: GlassMemberTransition,
   var groupKey: Any? = null,
-) : Modifier.Node(), LayoutAwareModifierNode, UnplacedAwareModifierNode, TraversableNode {
+) : Modifier.Node(), LayoutAwareModifierNode, UnplacedAwareModifierNode, TraversableNode, GlassContainerParticipant {
   override val traverseKey: Any get() = GlassMemberTraversalKey
 
   var container: GlassContainerNode? = null

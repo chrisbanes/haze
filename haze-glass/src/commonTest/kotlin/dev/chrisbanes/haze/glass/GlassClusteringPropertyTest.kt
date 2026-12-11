@@ -27,7 +27,7 @@ class GlassClusteringPropertyTest {
       val members = List(nextInt(6, 14)) { index ->
         val origin = Offset(nextInt(-40, 41).toFloat(), nextInt(-40, 41).toFloat())
         val size = Size(nextInt(0, 31).toFloat(), nextInt(0, 31).toFloat())
-        member(index, Rect(origin, size)).copy(
+        member(Rect(origin, size)).copy(
           key = if (scenario == 2 && nextBoolean()) key.copy(alpha = 0.75f) else key,
           fading = scenario == 2 && nextInt(5) == 0,
           groupKey = when (scenario) {
@@ -79,8 +79,8 @@ class GlassClusteringPropertyTest {
   fun clusterGlassMembers_diagonalThresholdAndEquivalentKeysAreSymmetric() {
     seededCases({ Triple(nextInt(1, 16), nextInt(-1, 2), nextBoolean()) }) { (scale, delta, equivalent) ->
       // A 3-4-5 triangle puts the pair exactly on either side of the strict threshold.
-      val first = member(0, Rect(-5f, -5f, 0f, 0f))
-      val second = member(1, Rect(3f * scale, 4f * scale, 3f * scale + 5f, 4f * scale + 5f)).copy(
+      val first = member(Rect(-5f, -5f, 0f, 0f))
+      val second = member(Rect(3f * scale, 4f * scale, 3f * scale + 5f, 4f * scale + 5f)).copy(
         key = if (equivalent) key.copy() else key.copy(alpha = 0.75f),
       )
       val distance = 5f * scale + delta
@@ -93,8 +93,8 @@ class GlassClusteringPropertyTest {
   @Test
   fun glassGroupRect_scalesAboutThePressedMembersPivotAndTranslatesWithTheGroup() {
     seededCases({ Triple(nextInt(1, 32), nextInt(2, 13) / 4f, nextInt(-40, 41).toFloat()) }) { (gap, scale, shift) ->
-      val first = member(0, Rect(0f, 0f, 8f, 8f))
-      val second = member(1, Rect(gap + 8f, 2f, gap + 16f, 10f)).copy(
+      val first = member(Rect(0f, 0f, 8f, 8f))
+      val second = member(Rect(gap + 8f, 2f, gap + 16f, 10f)).copy(
         interactionTransform = HazeEffectContentTransform(scale, scale, Offset.Zero),
       )
       val pivot = second.layoutRect.topLeft
@@ -108,7 +108,7 @@ class GlassClusteringPropertyTest {
     }
   }
 
-  private fun member(identity: Int, rect: Rect) = GlassMemberSnapshot(identity, rect, key, material, true, rect)
+  private fun member(rect: Rect) = GlassMemberSnapshot(glassTestMemberNode(), rect, key, material, true, rect)
 
   private fun List<GlassCluster>.identities() = map { cluster -> cluster.groups.map { unit -> unit.map { it.identity } } }
 }

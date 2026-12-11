@@ -84,13 +84,13 @@ internal fun glassMergeKey(
  * and [transformPivot] its pivot; a group scales with them (see [glassGroupTransform]).
  */
 internal data class GlassMemberSnapshot(
-  val identity: Any,
+  val identity: GlassContainerParticipant,
   val rect: Rect,
   val key: GlassMergeKey,
   val material: ResolvedGlassStyle,
   val translationOnly: Boolean,
   val layoutRect: Rect,
-  val link: Any? = null,
+  val link: GlassContainerParticipant? = null,
   val fading: Boolean = false,
   val sourceSelection: Set<Any> = emptySet(),
   val sampleLayoutRect: Rect = layoutRect,
@@ -116,7 +116,7 @@ internal class GlassCluster(val groups: List<List<GlassMemberSnapshot>>) {
 }
 
 @Poko
-internal class GlassClusterOverflow(val members: List<Any>, val excessCount: Int)
+internal class GlassClusterOverflow(val members: List<GlassContainerParticipant>, val excessCount: Int)
 
 @Poko
 internal class GlassClusterModel(
@@ -200,7 +200,7 @@ internal fun formGlassGroupUnits(members: List<GlassMemberSnapshot>): List<List<
  * still take their place in the order, but their rects are left out of the bounds: they are not
  * visible yet, so they do not stretch their unit.
  */
-internal fun glassUnitLayoutBounds(ordered: List<GlassMemberSnapshot>, excluded: Set<Any> = emptySet()): Map<Any, Rect> =
+internal fun glassUnitLayoutBounds(ordered: List<GlassMemberSnapshot>, excluded: Set<GlassContainerParticipant> = emptySet()): Map<GlassContainerParticipant, Rect> =
   formGlassGroupUnits(ordered.filter { it.rect.isValidGlassMember() }).flatMap { unit ->
     val bounds = unit.filter { it.identity !in excluded }.map { it.layoutRect }.takeIf { it.isNotEmpty() }?.union()
     unit.mapNotNull { member -> bounds?.let { member.identity to it } }
@@ -302,7 +302,7 @@ internal fun GlassClusterModel.translatedTo(
   if (members.size != previous.size || members.isEmpty()) return null
   val offset = members.first().rect.topLeft - previous.first().rect.topLeft
   if (!offset.x.isExactPixel() || !offset.y.isExactPixel()) return null
-  val placed = HashMap<Any, GlassMemberSnapshot>(members.size)
+  val placed = HashMap<GlassContainerParticipant, GlassMemberSnapshot>(members.size)
   for (i in members.indices) {
     val member = members[i]
     val before = previous[i]
