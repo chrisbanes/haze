@@ -54,7 +54,6 @@ import assertk.assertions.isNotSameInstanceAs
 import assertk.assertions.isNull
 import assertk.assertions.isSameInstanceAs
 import assertk.assertions.isTrue
-import dev.chrisbanes.haze.Bitmask
 import dev.chrisbanes.haze.ExperimentalHazeApi
 import dev.chrisbanes.haze.HazeEffectFactory
 import dev.chrisbanes.haze.HazeEffectRuntimeDrawScope
@@ -708,6 +707,26 @@ class RuntimeShaderGlassDelegateIntegrationTest : ContextTest() {
   }
 
   @Test
+  fun alphaChange_keepsRuntimeDelegateWithoutReselecting() = runComposeUiTest {
+    val effect = activeDetailEffect()
+    val style = mutableStateOf(effect.style)
+    setContent { RuntimeGlassTestContent(effect, tag = "glass", style = style.value) }
+    waitForIdle()
+
+    val runtime = runtime(effect)
+    val delegate = runtime.delegate
+    assertThat(delegate).isInstanceOf<RetainedStageGlassDelegate>()
+    val selections = runtime.delegateSelectionCountForTest
+
+    style.value = style.value.then { alpha(0.5f) }
+    waitForIdle()
+
+    assertThat(runtime.alpha).isEqualTo(0.5f)
+    assertThat(runtime.delegate).isSameInstanceAs(delegate)
+    assertThat(runtime.delegateSelectionCountForTest).isEqualTo(selections)
+  }
+
+  @Test
   fun firstAlphaZeroFrame_skipsRuntimeShaderAndLayerGraphPreparation() = runComposeUiTest {
     var creationAttempts = 0
     val effect = activeDetailEffect().apply {
@@ -724,7 +743,7 @@ class RuntimeShaderGlassDelegateIntegrationTest : ContextTest() {
 
     assertThat(runtime(effect).preparedRender).isNull()
     assertThat(runtime(effect).delegate).isInstanceOf<FallbackGlassDelegate>()
-    assertThat(runtime(effect).dirtyTracker).isEqualTo(Bitmask())
+    assertThat(runtime(effect).dirtyTracker).isEqualTo(GlassDirtyMask())
     assertThat(creationAttempts).isEqualTo(0)
 
     style.value = style.value.then { alpha(0.5f) }

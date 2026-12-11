@@ -53,7 +53,7 @@ class GlassStyleTest {
     var color = Color.Red
     val style = GlassStyle { fallbackColor(color) }
     val effect = GlassRuntimeEffect().apply { this.style = style }
-    var dirty = 0
+    var dirty = 0L
     effect.onConfigurationChanged = { dirty = dirty or it }
     color = Color.Blue
     effect.compositionLocalStyle = GlassStyle
@@ -621,7 +621,7 @@ class GlassStyleTest {
     var strength = 1f
     val style = GlassStyle { edgeOutline(Color.Black, 1.dp, strength) }
     val effect = GlassRuntimeEffect().apply { this.style = style }
-    var dirty = 0
+    var dirty = 0L
     effect.onConfigurationChanged = { dirty = dirty or it }
     strength = 0.25f
     effect.compositionLocalStyle = GlassStyle

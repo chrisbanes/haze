@@ -911,6 +911,7 @@ class GlassContainerInteractionTest : ContextTest() {
     fixture.capture()
     val runtime = fixture.owner().renderer.runtimeSurfaces.single()
     val delegate = runtime.delegate
+    val selections = runtime.delegateSelectionCountForTest
     var creations = 0
     // Change the factory and the snapshot together, so no draw clears the dirty bit before the update.
     runOnIdle {
@@ -927,6 +928,7 @@ class GlassContainerInteractionTest : ContextTest() {
       isNotSameInstanceAs(delegate)
     }
     assertThat(creations).isGreaterThan(0)
+    assertThat(runtime.delegateSelectionCountForTest).isGreaterThan(selections)
   }
 
   private val linear300 = tween<Float>(300, easing = LinearEasing)

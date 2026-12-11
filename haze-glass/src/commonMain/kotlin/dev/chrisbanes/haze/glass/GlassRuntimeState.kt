@@ -24,7 +24,7 @@ import dev.chrisbanes.haze.InternalHazeApi
 internal abstract class GlassRuntimeState {
   protected constructor()
 
-  internal var onConfigurationChanged: ((Int) -> Unit)? = null
+  internal var onConfigurationChanged: ((Long) -> Unit)? = null
 
   internal var runtimeEffectFactory: GlassRuntimeEffectFactory = PlatformGlassRuntimeEffectFactory
     set(value) {
@@ -287,7 +287,7 @@ internal abstract class GlassRuntimeState {
     onStyleChanged(old = previous, new = resolved)
   }
 
-  private fun markDirty(fields: Int) {
+  private fun markDirty(fields: Long) {
     onConfigurationChanged?.invoke(fields)
   }
 
