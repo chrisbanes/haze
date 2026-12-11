@@ -63,9 +63,11 @@ DIRECT_TASKS = {
 }
 
 # Tasks for a module that depends, directly or transitively, on a changed module.
-# Default: `allTests`. Apps and doc/benchmark modules are left to CI.
+# Default: `jvmTest`, the fast inner loop; CI runs every target. Screenshot suites, apps and
+# doc/benchmark modules are left to CI, which runs them on every non-docs PR.
 DEPENDENT_TASKS = {
-    ":haze-screenshot-tests": ["verifyScreenshotMatrixPr"],
+    ":haze-screenshot-tests": [],
+    ":sample:screenshot-tests": [],
     ":internal:layoutlib-smoke": ["validateDebugScreenshotTest"],
     ":sample:shared": [],
     ":sample:android": [],
@@ -197,7 +199,7 @@ def plan(paths, root=ROOT):
     for project in sorted(changed):
         tasks += [f"{project}:{t}" for t in DIRECT_TASKS.get(project, ["check"])]
     for project in sorted(affected):
-        tasks += [f"{project}:{t}" for t in DEPENDENT_TASKS.get(project, ["allTests"])]
+        tasks += [f"{project}:{t}" for t in DEPENDENT_TASKS.get(project, ["jvmTest"])]
     if ":haze-materials" in changed | affected:
         tasks += MATERIALS_BROWSER_TASKS
     tasks = [t for t in tasks if not t.startswith(":sample:macos:")]
