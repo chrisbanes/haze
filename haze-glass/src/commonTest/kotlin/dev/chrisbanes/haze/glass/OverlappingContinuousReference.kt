@@ -9,6 +9,7 @@ import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.pow
 import kotlin.math.sin
+import kotlin.math.sqrt
 
 /*
  * An independent CPU reference for continuous corners whose boxes overlap (#1749): analytic
@@ -123,6 +124,7 @@ internal data class OverlapNearest(
 /**
  * Independent CPU reference: analytic membership, dense boundary sampling with segment projection,
  * and ray bisection. It never uses candidate shader code or `addContinuousRoundRect` polylines.
+ * [nearest] reuses per-instance scratch arrays, so an instance is not thread-safe.
  */
 internal class OverlapReference(val case: OverlapCase) {
   private val w = case.width
@@ -148,13 +150,8 @@ internal class OverlapReference(val case: OverlapCase) {
     return true
   }
 
-  // Boundary samples: x, y, outward normal x/y, piece id (0-3 corners, 4-7 top/right/bottom/left).
-  private val sx = ArrayList<Double>()
-  private val sy = ArrayList<Double>()
-  private val snx = ArrayList<Double>()
-  private val sny = ArrayList<Double>()
-  private val spiece = ArrayList<Int>()
-  private val coarse = ArrayList<Int>()
+  // Boundary samples while building: x, y, outward normal x/y, piece id (0-3 corners, 4-7 edges).
+  private val sampled = ArrayList<DoubleArray>()
 
   init {
     for (i in 0 until 4) sampleCorner(i)
@@ -162,16 +159,25 @@ internal class OverlapReference(val case: OverlapCase) {
     sampleEdge(5, w, 0.0, w, h, 1.0, 0.0)
     sampleEdge(6, w, h, 0.0, h, 0.0, 1.0)
     sampleEdge(7, 0.0, h, 0.0, 0.0, -1.0, 0.0)
-    for (k in sx.indices step COARSE_STRIDE) coarse += k
   }
+
+  // The same samples in primitive arrays: the nearest-point loops read them millions of times.
+  private val sx = DoubleArray(sampled.size) { sampled[it][0] }
+  private val sy = DoubleArray(sampled.size) { sampled[it][1] }
+  private val snx = DoubleArray(sampled.size) { sampled[it][2] }
+  private val sny = DoubleArray(sampled.size) { sampled[it][3] }
+  private val spiece = IntArray(sampled.size) { sampled[it][4].toInt() }
+  private val coarse = (sx.indices step COARSE_STRIDE).toList().toIntArray()
+
+  // Visited samples of one nearest() call, in first-visit order; a sample is visited when its
+  // stamp is the call's.
+  private val visitedOrder = IntArray(sx.size)
+  private val visitedStamp = IntArray(sx.size)
+  private var stamp = 0
 
   private fun add(x: Double, y: Double, nx: Double, ny: Double, piece: Int) {
     if (!inside(x, y, 1e-9)) return
-    sx += x
-    sy += y
-    snx += nx
-    sny += ny
-    spiece += piece
+    sampled += doubleArrayOf(x, y, nx, ny, piece.toDouble())
   }
 
   /** Samples one corner in two halves, each parameterized by its smaller coordinate. */
@@ -216,15 +222,20 @@ internal class OverlapReference(val case: OverlapCase) {
   fun nearest(x: Double, y: Double): OverlapNearest {
     // Coarse candidates within a generous margin of the coarse minimum, then a local refine.
     var coarseMin = Double.MAX_VALUE
-    for (k in coarse) coarseMin = minOf(coarseMin, hypot(sx[k] - x, sy[k] - y))
+    for (k in coarse) coarseMin = minOf(coarseMin, distance(sx[k] - x, sy[k] - y))
     val bestPerPiece = DoubleArray(8) { Double.MAX_VALUE }
     val pointPerPiece = Array(8) { DoubleArray(4) }
-    val visited = mutableSetOf<Int>()
+    val visit = ++stamp
+    var visitedCount = 0
     for (k in coarse) {
-      if (hypot(sx[k] - x, sy[k] - y) > coarseMin + COARSE_MARGIN) continue
+      if (distance(sx[k] - x, sy[k] - y) > coarseMin + COARSE_MARGIN) continue
       val from = (k - COARSE_STRIDE).coerceAtLeast(0)
       val to = (k + COARSE_STRIDE).coerceAtMost(sx.size - 1)
-      for (j in from..to) visited += j
+      for (j in from..to) {
+        if (visitedStamp[j] == visit) continue
+        visitedStamp[j] = visit
+        visitedOrder[visitedCount++] = j
+      }
       for (j in from until to) {
         if (spiece[j] != spiece[j + 1]) continue
         // Project onto the segment between adjacent samples of the same piece.
@@ -240,7 +251,7 @@ internal class OverlapReference(val case: OverlapCase) {
         val t = if (l2 > 0.0) (((x - ax) * lx + (y - ay) * ly) / l2).coerceIn(0.0, 1.0) else 0.0
         val qx = ax + lx * t
         val qy = ay + ly * t
-        val d = hypot(x - qx, y - qy)
+        val d = distance(x - qx, y - qy)
         val piece = spiece[j]
         if (d < bestPerPiece[piece]) {
           bestPerPiece[piece] = d
@@ -265,19 +276,20 @@ internal class OverlapReference(val case: OverlapCase) {
       }
     }
     val (nx, ny) = normal(best)
-    return OverlapNearest(sign * bestPerPiece[best], nx, ny, best, bestPerPiece[other], localMinima(x, y, sign, visited))
+    return OverlapNearest(sign * bestPerPiece[best], nx, ny, best, bestPerPiece[other], localMinima(x, y, sign, visit, visitedCount))
   }
 
   /**
-   * Local minima of the distance from (x, y) over [visited] samples, compared with neighbours on the
+   * Local minima of the distance from (x, y) over the call's visited samples, compared with neighbours on the
    * same piece and refined onto adjacent segments; minima within 1 px of a nearer one are merged.
    */
-  private fun localMinima(x: Double, y: Double, sign: Double, visited: Set<Int>): List<DoubleArray> {
-    fun d(j: Int) = hypot(sx[j] - x, sy[j] - y)
-    fun neighbour(j: Int, k: Int) = k in visited && spiece[k] == spiece[j] &&
-      hypot(sx[k] - sx[j], sy[k] - sy[j]) <= MAX_SEGMENT
+  private fun localMinima(x: Double, y: Double, sign: Double, visit: Int, visitedCount: Int): List<DoubleArray> {
+    fun d(j: Int) = distance(sx[j] - x, sy[j] - y)
+    fun neighbour(j: Int, k: Int) = k in sx.indices && visitedStamp[k] == visit && spiece[k] == spiece[j] &&
+      distance(sx[k] - sx[j], sy[k] - sy[j]) <= MAX_SEGMENT
     val found = mutableListOf<DoubleArray>()
-    for (j in visited) {
+    for (v in 0 until visitedCount) {
+      val j = visitedOrder[v]
       val here = d(j)
       if (neighbour(j, j - 1) && d(j - 1) < here) continue
       if (neighbour(j, j + 1) && d(j + 1) < here) continue
@@ -291,7 +303,7 @@ internal class OverlapReference(val case: OverlapCase) {
         val t = if (l2 > 0.0) (((x - sx[j]) * lx + (y - sy[j]) * ly) / l2).coerceIn(0.0, 1.0) else 0.0
         val qx = sx[j] + lx * t
         val qy = sy[j] + ly * t
-        val dq = hypot(x - qx, y - qy)
+        val dq = distance(x - qx, y - qy)
         if (dq < best[0]) best = doubleArrayOf(dq, qx, qy, snx[j] + (snx[k] - snx[j]) * t, sny[j] + (sny[k] - sny[j]) * t)
       }
       found += best
@@ -310,6 +322,9 @@ internal class OverlapReference(val case: OverlapCase) {
       doubleArrayOf(dist, nx, ny, qx, qy)
     }
   }
+
+  // hypot without its overflow scaling: these are pixel offsets, far from overflow or underflow.
+  private fun distance(dx: Double, dy: Double): Double = sqrt(dx * dx + dy * dy)
 
   /** The zero contour along [rays] rays from the rectangle centre, bisected to 1e-4 px. */
   fun contour(rays: Int = 720): List<Pair<Double, Double>> {
