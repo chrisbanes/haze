@@ -847,9 +847,10 @@ directory before skipping that row. If an older directory fails verification, mo
 ### Collect and report
 
 `collect.py` uses the trace filename's `_iterNNN_` index for window rows, frame rows and memory
-readings. Before writing rows for an invocation, it checks that the indices start at zero with
-no gaps or duplicates and that every memory metric has a reading for each index. A failed check
-stops collection. The script appends to its output directory, so use a fresh one. Each argument is
+readings. It checks that indices start at zero with no gaps or duplicates and that each memory
+metric has exactly one reading per trace. A failed check or trace query stops collection before
+the script appends any rows for that invocation. Earlier invocations remain in the output
+directory, so use a fresh one when rerunning collection. Each argument is
 `<label>/<method>=<directory>`, and the label must be `<variant>-r<round>`:
 
 ```bash
@@ -878,13 +879,17 @@ measurements still count. GPU wait requires both the sum and count. A recorded c
 means no waits occurred and contributes 0 ms. A metric with no samples prints as `n/a`.
 
 `iters` counts all windows in the row. A window metric with partial coverage shows its sample
-count next to the value, for example `100.00 (n=1)`. `pairs` counts rounds with the variant and `ctl` out
-of all rounds observed for that method. A non-control cell shows the mean over available rounds,
-then the mean change against the same round's control, with individual changes in brackets.
-Warnings name missing rounds. A delta marked `incomplete` shows how many pairs contributed to
-that metric. Missing readings and zero control denominators cannot contribute. The
-`A/A control gpu_mW` line shows control values and spread when two or more rounds all have
-non-zero control power.
+count next to the value, for example `100.00 (n=1)`. A missing CPU P50 produces a warning on
+stderr. Its sample count refers to rounds with a P50, since the benchmark reports one per round.
+
+`pairs` counts complete variant and `ctl` pairs out of all rounds observed for that method.
+Each invocation needs exactly one window for each index from 0 to 7. Missing or duplicated
+indices trigger a warning on stderr and flag the round as incomplete in the table. The row
+still shows the mean of available round values. Only complete pairs contribute to the mean
+change and the individual changes in brackets. A delta marked `incomplete` shows how many pairs
+contributed to that metric. Missing readings and zero control denominators cannot contribute.
+The `A/A control gpu_mW` line shows control values and spread when two or more rounds all have
+complete control windows and non-zero control power.
 
 In the data this workflow came from, the control varied by up to about 6% between rounds for
 containers and about 16% for two separate surfaces. A delta inside the control's spread is not a

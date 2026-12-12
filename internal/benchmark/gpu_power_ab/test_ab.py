@@ -131,8 +131,12 @@ class AbTest(unittest.TestCase):
         self.benchmark["sampledMetrics"]["frameDurationCpuMs"]["runs"] = [[]] * 8
         self.assert_rejected()
 
-    def test_rejectsUnrelatedTraces(self):
+    def test_rejectsMissingReferencedTrace(self):
         self.benchmark["profilerOutputs"][0]["filename"] = "missing.perfetto-trace"
+        self.assert_rejected()
+
+    def test_rejectsUnreferencedTraceOnDisk(self):
+        (self.fixture / "extra_iter008_x.perfetto-trace").write_bytes(b"extra")
         self.assert_rejected()
 
     def test_rejectsDuplicateTrace(self):

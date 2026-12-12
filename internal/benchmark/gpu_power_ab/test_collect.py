@@ -14,7 +14,7 @@ from gpu_power_ab.collect import parse_window
 
 
 class CollectTest(unittest.TestCase):
-    def collect(self, indices, memory):
+    def collect(self, indices, memory, fail_last=False):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         root = Path(tmp.name)
@@ -25,11 +25,18 @@ class CollectTest(unittest.TestCase):
         for pos, i in enumerate(indices):
             (directory / f"m_iter{i:03}_{pos}.perfetto-trace").touch()
         processor = root / "processor"
-        processor.write_text("#!/bin/sh\necho kind,key,value\necho rail_uW,gpu,1000\n")
+        processor.write_text("""#!/bin/sh
+case "$2:$3" in
+  *frames.sql:*_iter001_*) if [ "$FAIL_LAST" = "True" ]; then exit 1; fi ;;
+esac
+echo kind,key,value
+echo rail_uW,gpu,1000
+""")
         processor.chmod(0o755)
         result = subprocess.run(
             [sys.executable, Path(__file__).with_name("collect.py"), root, f"ctl-r1/m={directory}"],
-            env=dict(os.environ, TRACE_PROCESSOR=str(processor)), capture_output=True, text=True,
+            env=dict(os.environ, TRACE_PROCESSOR=str(processor), FAIL_LAST=str(fail_last)),
+            capture_output=True, text=True,
         )
         windows = [json.loads(line) for line in (root / "windows.jsonl").read_text().splitlines()]
         frames = list(csv.reader((root / "frames.csv").read_text().splitlines()))
@@ -53,6 +60,20 @@ class CollectTest(unittest.TestCase):
         result, windows, frames = self.collect([0, 1], [10])
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("memoryGpu", result.stderr)
+        self.assertEqual(windows, [])
+        self.assertEqual(frames, [])
+
+    def test_collect_rejectsExtraMemoryRun(self):
+        result, windows, frames = self.collect(range(8), list(range(9)))
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("memoryGpu", result.stderr)
+        self.assertEqual(windows, [])
+        self.assertEqual(frames, [])
+
+    def test_collect_discardsInvocationWhenLastFrameQueryFails(self):
+        result, windows, frames = self.collect([0, 1], [10, 20], fail_last=True)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("frames.sql", result.stderr)
         self.assertEqual(windows, [])
         self.assertEqual(frames, [])
 

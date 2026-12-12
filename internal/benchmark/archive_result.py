@@ -31,10 +31,8 @@ def archive_result(
     ):
         shutil.copytree(source, destination / target)
 
-    reports = list((destination / "additional").rglob("*-benchmarkData.json"))
-    if len(reports) != 1:
-        raise ValueError(f"Expected one device JSON report, found {len(reports)}")
-    verify_benchmark(reports[0], method, iterations, per_frame, positive, min_frames)
+    report = find_report(destination / "additional")
+    verify_benchmark(report, method, iterations, per_frame, positive, min_frames)
 
     cases = [
         case
@@ -47,6 +45,13 @@ def archive_result(
         raise ValueError(f"Expected exactly one XML testcase for {method}")
     if any(cases[0].find(tag) is not None for tag in ("failure", "error", "skipped")):
         raise ValueError("XML testcase failed or was skipped")
+
+
+def find_report(directory: Path) -> Path:
+    reports = list(directory.rglob("*-benchmarkData.json"))
+    if len(reports) != 1:
+        raise ValueError(f"Expected one device JSON report, found {len(reports)}")
+    return reports[0]
 
 
 def verify_benchmark(

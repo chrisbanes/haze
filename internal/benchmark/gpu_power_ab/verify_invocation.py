@@ -6,16 +6,13 @@ from pathlib import Path
 
 # ab.sh runs this script in isolated mode. Import only from the benchmark tooling directory.
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from archive_result import verify_benchmark
+from archive_result import find_report, verify_benchmark
 
 ITERATIONS = 8
 
 
 def verify(directory: Path, method: str) -> None:
-    reports = list(directory.rglob("*-benchmarkData.json"))
-    if len(reports) != 1:
-        raise ValueError(f"Expected one device JSON report, found {len(reports)}")
-    benchmark, referenced = verify_benchmark(reports[0], method, ITERATIONS)
+    benchmark, referenced = verify_benchmark(find_report(directory), method, ITERATIONS)
     sampled = benchmark["sampledMetrics"]
     if "frameDurationCpuMs" not in sampled:
         raise ValueError("Missing frameDurationCpuMs")
