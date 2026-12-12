@@ -99,6 +99,7 @@ class CiScopeTest(unittest.TestCase):
             "haze-materials/src/commonTest/kotlin/CupertinoMaterialsTest.kt",
             "haze-utils/src/commonMain/kotlin/Foo.kt",
             ".github/workflows/build.yml",
+            "scripts/verify_browser_tests.py",
         ):
             with self.subTest(path=path):
                 self.before = self.git("rev-parse", "HEAD").stdout.strip()

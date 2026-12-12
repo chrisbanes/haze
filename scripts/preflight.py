@@ -225,7 +225,13 @@ def main(argv):
     if len(argv) == 3 and argv[0] == "--materials-browser":
         paths = git("diff", "--name-only", "--no-renames", "-z", *argv[1:], "--", cwd=Path.cwd()).split("\0")[:-1]
         runs, _, _ = plan(paths)
-        check_wiring = {".github/workflows/build.yml", "scripts/ci_scope.sh", "scripts/preflight.py", "scripts/preflight.sh"}
+        check_wiring = {
+            ".github/workflows/build.yml",
+            "scripts/ci_scope.sh",
+            "scripts/preflight.py",
+            "scripts/preflight.sh",
+            "scripts/verify_browser_tests.py",
+        }
         selected = bool(check_wiring.intersection(paths)) or any(
             all(task in run for task in MATERIALS_BROWSER_TASKS) for run in runs
         )
