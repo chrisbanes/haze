@@ -11,6 +11,7 @@ import assertk.assertThat
 import assertk.assertions.isEqualTo
 import assertk.assertions.isFalse
 import assertk.assertions.isTrue
+import dev.chrisbanes.haze.test.seededCases
 import kotlin.random.Random
 import kotlin.test.Test
 

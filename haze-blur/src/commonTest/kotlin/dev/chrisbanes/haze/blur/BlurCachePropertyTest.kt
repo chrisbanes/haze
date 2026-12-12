@@ -19,6 +19,7 @@ import assertk.assertions.isSameInstanceAs
 import dev.chrisbanes.haze.HazeProgressive
 import dev.chrisbanes.haze.createOffsetRenderEffect
 import dev.chrisbanes.haze.test.ContextTest
+import dev.chrisbanes.haze.test.seededCases
 import kotlin.test.Test
 
 class BlurCachePropertyTest : ContextTest() {

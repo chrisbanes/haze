@@ -18,6 +18,7 @@ import assertk.assertions.isNotSameInstanceAs
 import assertk.assertions.isSameInstanceAs
 import assertk.assertions.isTrue
 import dev.chrisbanes.haze.HazeProgressive
+import dev.chrisbanes.haze.test.seededCases
 import kotlin.math.ceil
 import kotlin.test.Test
 
