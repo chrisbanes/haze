@@ -28,6 +28,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- On Android, overlapping native Backdrops keep their Glass when a merged surface can free
+  enough space by releasing its cached rim ([#2086](https://github.com/chrisbanes/haze/issues/2086)).
 - Android blur survives the software warm-up draw in Compose Preview Screenshot Testing
   ([#2010](https://github.com/chrisbanes/haze/issues/2010)).
 - Haze defers source capture requests when a native backdrop falls back, skips deferred redraws

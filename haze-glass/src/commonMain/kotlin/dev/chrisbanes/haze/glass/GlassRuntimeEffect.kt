@@ -186,6 +186,17 @@ internal class GlassRuntimeEffect() :
   internal var surfaceOwner: GlassContainerNode? = null
   internal var surfaceOrigin: Offset = Offset.Zero
 
+  // The owner budgets isolation after footprint preparation, even on a cached draw. Apply the
+  // decision before it acquires the isolation buffer, and keep it through the next preparation.
+  internal var presentedRimDropped = false
+    set(value) {
+      restorePresentedRimOnDraw = false
+      if (field == value) return
+      field = value
+      delegate.updatePresentedRim()
+    }
+  private var restorePresentedRimOnDraw = false
+
   /**
    * The window (root) bounds in the space this effect draws in, or null when unresolved. A cluster
    * draws in its container's surface translated by [surfaceOrigin]; a member draws in its own
@@ -536,6 +547,8 @@ internal class GlassRuntimeEffect() :
   }
 
   override fun HazeEffectRuntimeDrawScope.prepareDraw(style: GlassNodeConfiguration) {
+    // If the owner no longer needs isolation it won't make a budget decision this frame.
+    restorePresentedRimOnDraw = presentedRimDropped
     val context = this
     trace(GlassTraceSection.Prepare) {
       attachedContext?.let(::reconcileInteractionCompletion)
@@ -650,6 +663,7 @@ internal class GlassRuntimeEffect() :
   }
 
   override fun HazeEffectDrawScope.draw(style: GlassNodeConfiguration) {
+    if (restorePresentedRimOnDraw) presentedRimDropped = false
     val context = this as HazeEffectRuntimeDrawScope
     try {
       selectDelegateForDraw()
@@ -1357,6 +1371,7 @@ internal class GlassRuntimeEffect() :
   internal interface Delegate {
     fun attach() = Unit
     fun DrawScope.prepareDraw(context: HazeEffectRuntimeDrawScope) = Unit
+    fun updatePresentedRim() = Unit
     fun onDrawSkipped() = Unit
     fun DrawScope.draw(context: HazeEffectRuntimeDrawScope)
     fun DrawScope.drawForeground(context: HazeEffectRuntimeDrawScope) = Unit
