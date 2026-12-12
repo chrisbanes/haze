@@ -132,11 +132,15 @@ class GlassContainerRenderAndroidHostTest : ScreenshotTest() {
       val backdropPixels = checkNotNull(backdrop.preparedRender?.plan?.retainedPixelCountOrNull())
       assertThat(retained + backdropPixels + 2000L * 2000).isLessThanOrEqualTo(MAX_GLASS_RETAINED_PIXELS)
 
+      // Check the direct rim before capture can switch it to a RenderEffect.
+      assertThat(checkNotNull(layers.rim).renderEffect).isNull()
       val pixels = captureRootPixels()
       assertThat(pixels[150, 150].blue, "native-only Backdrop").isGreaterThan(0.95f)
       assertThat(pixels[150, 150].green).isLessThan(0.1f)
       assertThat(pixels[300, 300].red, "merged source Glass").isLessThan(0.1f)
       assertThat(pixels[300, 300].green).isGreaterThan(0.95f)
+      // The white highlight adds red to the green surface just inside its top edge at y = 10.
+      assertThat(pixels[300, 11].red - pixels[300, 20].red, "uncached rim highlight").isGreaterThan(0.5f)
 
       // The Backdrop still overlaps, but the smaller cluster fits even with its cache.
       memberHeight.value = 1380.dp
