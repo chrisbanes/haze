@@ -156,7 +156,7 @@ class AbTest(unittest.TestCase):
     def test_batteryFailureStopsBeforeInstrumentation(self):
         for temperature, status in (("", "1"), ("295", "1"), ("unknown", "0"), ("", "0")):
             with self.subTest(temperature=temperature, status=status):
-                self.schedule.write_text(f"ctl-r{status}{temperature} ctl sample\n")
+                self.out = self.schedule.parent / f"out-{status}-{temperature}"
                 result = self.run_ab(TEMPERATURE=temperature, BATTERY_STATUS=status)
                 self.assertEqual(result.returncode, 6, result.stderr)
                 self.assertIn("battery temperature", (self.out / "conditions.txt").read_text())
@@ -193,7 +193,7 @@ class AbTest(unittest.TestCase):
     def test_rejectsEmptyScheduleBeforeAdb(self):
         self.schedule.write_text("  \n\n")
         result = self.run_ab()
-        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(result.returncode, 2)
         self.assertNotIn("== done", result.stdout)
         self.assertEqual(self.calls.read_text(), "")
 

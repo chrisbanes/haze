@@ -5,7 +5,8 @@ import json
 import os
 import tempfile
 import unittest
-from contextlib import redirect_stderr
+from collections import Counter
+from unittest.mock import patch
 
 from gpu_power_ab.fixreport import load, report
 
@@ -16,8 +17,10 @@ def write_fixture(tmp, rows):
     root = os.path.join(tmp, "root")
     os.makedirs(data)
     with open(os.path.join(data, "windows.jsonl"), "w") as f:
-        for i, (label, window) in enumerate(rows):
-            f.write(json.dumps({"label": label, "iter": i, "window": window}) + "\n")
+        counts = Counter()
+        for label, window in rows:
+            f.write(json.dumps({"label": label, "iter": counts[label], "window": window}) + "\n")
+            counts[label] += 1
     bench = {"benchmarks": [{"sampledMetrics": {"frameDurationCpuMs": {"P50": 2.0}}}]}
     for label in {label for label, _ in rows}:
         inv = os.path.join(root, label)
@@ -28,6 +31,11 @@ def write_fixture(tmp, rows):
 
 
 class FixReportTest(unittest.TestCase):
+    def setUp(self):
+        capture = patch("sys.stderr", new_callable=io.StringIO)
+        self.errors = capture.start()
+        self.addCleanup(capture.stop)
+
     def test_load_keepsOtherMetricsWithoutGpuRail(self):
         with tempfile.TemporaryDirectory() as tmp:
             data, root = write_fixture(
@@ -37,13 +45,10 @@ class FixReportTest(unittest.TestCase):
                     ("ctl-r1/lazyContainerScroll", {"gpu:freq_avg_khz": 1.0}),
                 ],
             )
-            with redirect_stderr(io.StringIO()) as errors:
-                med = load(data, root)
+            med = load(data, root)
         self.assertEqual(med[("ctl", "r1", "lazyContainerScroll")]["gpu_mW"], 100.0)
         self.assertEqual(med[("ctl", "r1", "lazyContainerScroll")]["freq_MHz"], 0.001)
-        self.assertIn("WARNING", errors.getvalue())
-        self.assertIn("ctl-r1/lazyContainerScroll", errors.getvalue())
-        self.assertIn("iter 1", errors.getvalue())
+        self.assertIn("WARNING ctl-r1/lazyContainerScroll iter 1: missing rail_uW:gpu\n", self.errors.getvalue())
 
     def test_load_usesOnlyPresentSamples(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -57,7 +62,38 @@ class FixReportTest(unittest.TestCase):
         self.assertEqual(values["gpu_mW"], 1.5)
         self.assertEqual(values["gpuL2_mW"], 8)
         self.assertEqual(values["freq_MHz"], 200)
-        self.assertEqual(values["wait_ms"], 3)
+        self.assertEqual(values["wait_ms"], 1.5)
+        self.assertIn("ctl-r1/m iter 1: missing gpu:waitForever_sum_ms", self.errors.getvalue())
+        self.assertIn("ctl-r1/m iter 2: missing gpu:waitForever_n", self.errors.getvalue())
+
+    def test_report_warnsForEveryMissingFrequencyAndShowsSampleCount(self):
+        window = {"rail_uW:gpu": 100000, "rail_uW:gpu.l2": 1000,
+                  "gpu:waitForever_n": 1, "gpu:waitForever_sum_ms": 1}
+        with tempfile.TemporaryDirectory() as tmp:
+            data, root = write_fixture(tmp, [
+                *[("ctl-r1/m", {**window, "gpu:freq_avg_khz": 200000})] * 8,
+                ("v-r1/m", {**window, "gpu:freq_avg_khz": 100000}),
+                *[("v-r1/m", window)] * 7,
+            ])
+            text = report(load(data, root))
+        row = next(line for line in text.splitlines() if line.startswith("v "))
+        self.assertIn("iters=8 pairs=1/1", row)
+        self.assertIn("100.00 (n=1) -50.0%", row)
+        self.assertEqual(row.count("(n="), 1)
+        self.assertEqual(self.errors.getvalue().splitlines(), [
+            f"WARNING v-r1/m iter {i}: missing gpu:freq_avg_khz" for i in range(1, 8)
+        ])
+
+    def test_report_zeroWaitCountMeansNoWait(self):
+        window = {"rail_uW:gpu": 100000, "rail_uW:gpu.l2": 1000, "gpu:freq_avg_khz": 200000}
+        with tempfile.TemporaryDirectory() as tmp:
+            data, root = write_fixture(tmp, [
+                ("ctl-r1/m", {**window, "gpu:waitForever_n": 2, "gpu:waitForever_sum_ms": 4}),
+                ("v-r1/m", {**window, "gpu:waitForever_n": 0, "gpu:waitForever_sum_ms": 0}),
+            ])
+            text = report(load(data, root))
+        self.assertIn("  0.00 -100.0% [-100]", text)
+        self.assertEqual(self.errors.getvalue(), "")
 
     def test_report_missingTelemetryIsNotAnImprovement(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -69,6 +105,7 @@ class FixReportTest(unittest.TestCase):
             text = report(load(data, root))
         row = next(line for line in text.splitlines() if line.startswith("v "))
         self.assertEqual(row.count("n/a"), 3)
+        self.assertIn("v-r1/m iter 0: missing rail_uW:gpu.l2", self.errors.getvalue())
         self.assertNotIn("-100", row)
         self.assertIn("iters=1 pairs=1/1", row)
 
@@ -80,9 +117,8 @@ class FixReportTest(unittest.TestCase):
                 ("v-r1/m", {"rail_uW:gpu": 110000}),
                 ("v-r2/m", {"gpu:freq_avg_khz": 150000}),
             ])
-            with redirect_stderr(io.StringIO()) as errors:
-                text = report(load(data, root))
-        self.assertIn("v-r2/m", errors.getvalue())
+            text = report(load(data, root))
+        self.assertIn("v-r2/m", self.errors.getvalue())
         self.assertRegex(text, r"WARNING.*gpu_mW.*v.*r2")
         row = next(line for line in text.splitlines() if line.startswith("v "))
         self.assertIn("iters=2", row)

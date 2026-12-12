@@ -14,6 +14,13 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 METRICS = ["gpu_mW", "gpuL2_mW", "wait_ms", "freq_MHz", "cpuP50_ms"]
+SCALED_METRICS = {
+    "rail_uW:gpu": "gpu_mW",
+    "rail_uW:gpu.l2": "gpuL2_mW",
+    "gpu:freq_avg_khz": "freq_MHz",
+}
+WAIT_SUM = "gpu:waitForever_sum_ms"
+WAIT_COUNT = "gpu:waitForever_n"
 
 
 def load(data, root):
@@ -29,37 +36,41 @@ def load(data, root):
             counts[key] += 1
             m = inv[key]
             w = row["window"]
-            if "rail_uW:gpu" not in w:
-                print(f"WARNING {row['label']} iter {row['iter']}: missing rail_uW:gpu", file=sys.stderr)
-            for source, metric in (
-                ("rail_uW:gpu", "gpu_mW"),
-                ("rail_uW:gpu.l2", "gpuL2_mW"),
-                ("gpu:freq_avg_khz", "freq_MHz"),
-            ):
+            for source in (*SCALED_METRICS, WAIT_SUM, WAIT_COUNT):
+                if source not in w:
+                    print(f"WARNING {row['label']} iter {row['iter']}: missing {source}", file=sys.stderr)
+            for source, metric in SCALED_METRICS.items():
                 if source in w:
                     m[metric].append(w[source] / 1000)
-            if "gpu:waitForever_sum_ms" in w and w.get("gpu:waitForever_n", 0) > 0:
-                m["wait_ms"].append(w["gpu:waitForever_sum_ms"] / w["gpu:waitForever_n"])
+            if WAIT_SUM in w and WAIT_COUNT in w:
+                n = w[WAIT_COUNT]
+                m["wait_ms"].append(0 if n == 0 else w[WAIT_SUM] / n)
 
     med = {}
     for key, samples in inv.items():
         variant, rnd, method = key
         directory = Path(root) / f"{variant}-{rnd}" / method
-        report_path, = directory.rglob("*benchmarkData.json")
+        report_path, = directory.rglob("*-benchmarkData.json")
         benchmark, = json.loads(report_path.read_text())["benchmarks"]
         med[key] = {metric: st.median(values) for metric, values in samples.items()}
         med[key]["iterations"] = counts[key]
+        med[key]["sample_counts"] = {metric: len(values) for metric, values in samples.items()}
         cpu = benchmark.get("sampledMetrics", {}).get("frameDurationCpuMs", {})
         if "P50" in cpu:
             med[key]["cpuP50_ms"] = cpu["P50"]
     return med
 
 
-def metric_cell(metric, variant, rounds, values, control, warnings):
+def metric_cell(metric, variant, rounds, values, control, iterations, warnings):
     samples = [m[metric] for m in values.values() if metric in m]
     if not samples:
         return "n/a"
     cell = f"{st.mean(samples):.2f}"
+    # CPU P50 comes from the benchmark report, not individual trace windows.
+    if metric != "cpuP50_ms":
+        count = sum(m["sample_counts"].get(metric, 0) for m in values.values())
+        if count < iterations:
+            cell += f" (n={count})"
     if variant == "ctl":
         return cell
 
@@ -107,7 +118,7 @@ def report(med):
             iterations = sum(m["iterations"] for m in values.values())
             pairs = len(values.keys() & control.keys())
             coverage = f"iters={iterations} pairs={pairs}/{len(rounds)}"
-            cells = [metric_cell(x, variant, rounds, values, control, warnings) for x in METRICS]
+            cells = [metric_cell(x, variant, rounds, values, control, iterations, warnings) for x in METRICS]
             rows.append([variant, coverage, *cells])
         if not control:
             warnings.append(f"WARNING ctl: missing rounds {', '.join(rounds)}")
@@ -115,9 +126,11 @@ def report(med):
         for row in rows:
             out.append("  ".join(cell.ljust(width) for cell, width in zip(row, widths)).rstrip())
         out.extend(warnings)
-        a = [control.get(rnd, {}).get("gpu_mW") for rnd in rounds]
-        if len(a) > 1 and all(a):
-            out.append(f"   A/A control gpu_mW across rounds: {', '.join(f'{x:.1f}' for x in a)} (spread {100 * (max(a) / min(a) - 1):.1f}%)")
+        control_gpu = [control.get(rnd, {}).get("gpu_mW") for rnd in rounds]
+        if len(control_gpu) > 1 and all(control_gpu):
+            powers = ", ".join(f"{x:.1f}" for x in control_gpu)
+            spread = 100 * (max(control_gpu) / min(control_gpu) - 1)
+            out.append(f"   A/A control gpu_mW across rounds: {powers} (spread {spread:.1f}%)")
     return "\n".join(out)
 
 

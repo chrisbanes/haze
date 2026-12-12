@@ -820,13 +820,14 @@ turns on fixed-performance mode and installs the benchmark APK once. Before each
 waits for a numeric battery temperature at or below 30.0 C and checks the complete window dump
 for a visible keyguard. A failed temperature or window query stops the run. The script logs
 conditions to `$out/conditions.txt`, marking optional thermal status as unavailable if its query
-fails. On exit, including interrupts, it turns fixed-performance
-mode off and re-enables the Google app only if it was enabled before the run.
+fails. On exit, including interrupts, it turns fixed-performance mode off and re-enables the
+Google app only if it was enabled before the run.
 
 Each pull goes into `$out/<label>/.tmp.*`. The script checks for one JSON result matching the
-scheduled Glass method, 8 iterations, 8 runs per metric, a positive frame count and non-empty
-frame samples in every iteration. The 8 referenced Perfetto traces must be distinct, non-empty
-and inside the report directory. Only a verified pull moves to `$out/<label>/<method>`.
+scheduled Glass method, 8 iterations, 8 runs per metric and a positive frame count in every
+iteration. Every sampled metric must have non-empty runs. The 8 referenced Perfetto traces must
+be distinct, non-empty and inside the report directory. Unreferenced traces on disk also fail
+verification. Only a verified pull moves to `$out/<label>/<method>`.
 
 | Exit code | Meaning |
 | --- | --- |
@@ -846,7 +847,8 @@ directory before skipping that row. If an older directory fails verification, mo
 ### Collect and report
 
 `collect.py` uses the trace filename's `_iterNNN_` index for window rows, frame rows and memory
-readings. A gap leaves later iterations at their original indices. A trace without an index
+readings. Before writing rows for an invocation, it checks that the indices start at zero with
+no gaps or duplicates and that every memory metric has a reading for each index. A failed check
 stops collection. The script appends to its output directory, so use a fresh one. Each argument is
 `<label>/<method>=<directory>`, and the label must be `<variant>-r<round>`:
 
@@ -870,11 +872,13 @@ The report has one table per method, with one row per variant:
 - `freq_MHz`: average GPU frequency.
 - `cpuP50_ms`: median CPU frame time.
 
-Each invocation uses the median of the available samples for each window metric. Missing metrics
-print as `n/a`. GPU wait needs both a sum and a positive count. A window missing the GPU rail
-produces a warning on stderr with its label and iteration. Its other measurements still count.
+Each invocation uses the median of the available samples for each window metric. Each missing
+source key produces a warning on stderr with the label and iteration. The window's other
+measurements still count. GPU wait requires both the sum and count. A recorded count of zero
+means no waits occurred and contributes 0 ms. A metric with no samples prints as `n/a`.
 
-`iters` counts all windows in the row. `pairs` counts rounds with both the variant and `ctl` out
+`iters` counts all windows in the row. A window metric with partial coverage shows its sample
+count next to the value, for example `100.00 (n=1)`. `pairs` counts rounds with the variant and `ctl` out
 of all rounds observed for that method. A non-control cell shows the mean over available rounds,
 then the mean change against the same round's control, with individual changes in brackets.
 Warnings name missing rounds. A delta marked `incomplete` shows how many pairs contributed to

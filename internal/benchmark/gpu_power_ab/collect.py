@@ -50,7 +50,7 @@ def main():
     ff = csv.writer(open(ff_path, "a", newline=""))
     for arg in sys.argv[2:]:
         label, d = arg.split("=", 1)
-        js = glob.glob(f"{d}/**/*benchmarkData.json", recursive=True)
+        js = glob.glob(f"{d}/**/*-benchmarkData.json", recursive=True)
         assert len(js) == 1, (d, js)
         b = json.load(open(js[0]))["benchmarks"][0]
         method = b["name"]
@@ -61,7 +61,14 @@ def main():
             if not match:
                 raise ValueError(f"Missing iteration index in trace: {trace}")
             traces.append((int(match.group(1)), trace))
-        for i, t in sorted(traces):
+        traces.sort()
+        indices = [i for i, _ in traces]
+        if not traces or indices != list(range(len(traces))):
+            raise ValueError(f"{label}: expected consecutive iteration indices from 0, got {indices}")
+        for name, runs in mem.items():
+            if len(runs) < len(traces):
+                raise ValueError(f"{label}: {name} has {len(runs)} runs for {len(traces)} traces")
+        for i, t in traces:
             win = parse_window(q("window.sql", t))
             wf.write(
                 json.dumps(
@@ -70,7 +77,7 @@ def main():
                         "method": method,
                         "iter": i,
                         "window": win,
-                        "memory": {k: v[i] for k, v in mem.items() if i < len(v)},
+                        "memory": {k: v[i] for k, v in mem.items()},
                     }
                 )
                 + "\n"

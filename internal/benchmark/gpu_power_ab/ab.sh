@@ -92,9 +92,9 @@ while read -r label build method <&3 || [ -n "$label" ]; do
   [ -z "$label" ] && continue
   seq=$((seq + 1))
   dest="$out/$label/$method"
-  test_class="dev.chrisbanes.haze.GlassProfilingBenchmark#$method"
+  test_selector="dev.chrisbanes.haze.GlassProfilingBenchmark#$method"
   if [ -d "$dest" ]; then
-    python3 -I "$verifier" "$dest" "$test_class"
+    python3 -I "$verifier" "$dest" "$test_selector"
     echo "skip $label $method"
     continue
   fi
@@ -115,14 +115,14 @@ while read -r label build method <&3 || [ -n "$label" ]; do
   thermal=$(adb shell dumpsys thermalservice) || thermal=
   status=$(grep -m1 'Thermal Status' <<<"$thermal") || status="Thermal Status: unavailable"
   log "-- #$seq $label $build $method $(date +%T) batt=$t $status sample=$(shasum -a 256 "$apk" | cut -c1-16)"
-  adb shell am instrument -w -e class "$test_class" \
+  adb shell am instrument -w -e class "$test_selector" \
     -e additionalTestOutputDir "$OUT" -e androidx.benchmark.suppressErrors EMULATOR \
     "$PKG/androidx.test.runner.AndroidJUnitRunner" > "$out/instrument-$label-$method.log" 2>&1
   grep -q "OK (1 test)" "$out/instrument-$label-$method.log" || { log "instrument failed: $label $method"; exit 5; }
   mkdir -p "$out/$label"
   tmp=$(mktemp -d "$out/$label/.tmp.XXXXXX")
   adb pull "$OUT" "$tmp" >/dev/null
-  python3 -I "$verifier" "$tmp" "$test_class"
+  python3 -I "$verifier" "$tmp" "$test_selector"
   mv "$tmp" "$dest"
 done 3< "$schedule"
 [ "$seq" -gt 0 ] || { echo "empty schedule: $schedule" >&2; exit 2; }

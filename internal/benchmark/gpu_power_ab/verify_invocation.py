@@ -12,7 +12,7 @@ ITERATIONS = 8
 
 
 def verify(directory: Path, method: str) -> None:
-    reports = list(directory.rglob("*benchmarkData.json"))
+    reports = list(directory.rglob("*-benchmarkData.json"))
     if len(reports) != 1:
         raise ValueError(f"Expected one device JSON report, found {len(reports)}")
     benchmark, referenced = verify_benchmark(reports[0], method, ITERATIONS)
