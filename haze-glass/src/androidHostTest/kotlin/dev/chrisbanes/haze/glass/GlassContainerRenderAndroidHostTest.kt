@@ -16,6 +16,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PixelMap
@@ -28,10 +29,12 @@ import assertk.assertions.isEqualTo
 import assertk.assertions.isFalse
 import assertk.assertions.isGreaterThan
 import assertk.assertions.isLessThan
+import assertk.assertions.isLessThanOrEqualTo
 import assertk.assertions.isNotNull
 import assertk.assertions.isNull
 import assertk.assertions.isTrue
 import dev.chrisbanes.haze.HazeEffectFactory
+import dev.chrisbanes.haze.HazeFeatureFlags
 import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.HazeLogger
 import dev.chrisbanes.haze.HazePerformanceMode
@@ -61,6 +64,97 @@ class GlassContainerRenderAndroidHostTest : ScreenshotTest() {
   @Test
   @Config(sdk = [37])
   fun sdk37_continuousClusterUsesOneRuntimeAndRetainsBridge() = assertCluster(continuous = true)
+
+  @Test
+  @Config(sdk = [37], qualifiers = "w2100dp-h2300dp-mdpi")
+  fun sdk37_nativeOverlap_releasesOnlyPresentedRim() = runScreenshotTest {
+    val previous = HazeFeatureFlags.isPlatformBackdropEnabled
+    HazeFeatureFlags.isPlatformBackdropEnabled = true
+    try {
+      val state = HazeState()
+      val effects = List(2) { GlassRuntimeEffect() }
+      val backdrop = GlassRuntimeEffect()
+      val rimStyle = style(Color.Green).then {
+        edgeOutline(Color.Transparent, 0.dp)
+        rimHighlight(1f, 3.dp, 0f)
+      }
+      val showBackdrop = mutableStateOf(false)
+      val memberHeight = mutableStateOf(1980.dp)
+      setContent {
+        Box(Modifier.size(2000.dp)) {
+          Box(Modifier.size(2000.dp).hazeSource(state).background(Color.White))
+          Box(Modifier.size(2000.dp).hazeGlassContainer(10.dp)) {
+            // The merged bounds include the merge distance on all four sides.
+            effects.forEachIndexed { index, effect ->
+              Box(
+                Modifier.offset((10 + index * 990).dp, 10.dp).size(990.dp, memberHeight.value)
+                  .hazeGlass(HazeEffectFactory { effect }, HazeInput.Sources(state), rimStyle, HazePerformanceMode.Quality, true, null),
+              )
+            }
+            if (showBackdrop.value) {
+              Box(
+                Modifier.offset(100.dp, 100.dp).size(100.dp)
+                  .hazeGlass(HazeEffectFactory { backdrop }, HazeInput.Backdrop(), style(Color.Blue), HazePerformanceMode.Quality, true, null),
+              )
+            }
+          }
+        }
+      }
+      val owner = checkNotNull(effects.first().memberBindingForTest?.node?.container)
+      val merged = owner.renderer.runtimeSurfaces.single()
+      val render = checkNotNull(merged.preparedRender)
+      assertThat(render.params.coordinates.scaleFactor).isEqualTo(1f)
+      assertThat(render.params.coordinates.sampleSize).isEqualTo(Size(2000f, 2000f))
+      assertThat(render.plan.retainedPixelCountOrNull()).isEqualTo(16_008_004L)
+      val layers = (merged.delegate as FusedGlassDelegate).layers
+      val cached = checkNotNull(layers.presentedRim)
+
+      showBackdrop.value = true
+      composeTestRule.runOnIdle { composeTestRule.activity.window.decorView.invalidate() }
+      waitForIdle()
+
+      assertThat(cached.isReleased).isTrue()
+      assertThat(layers.presentedRim).isNull()
+      composeTestRule.runOnIdle {
+        assertThat(owner.renderer.canComposeNativeSurfaces(Rect(0f, 0f, 2000f, 2000f))).isTrue()
+        // A second component sharing the capture fits with the rim. It must not undo the drop.
+        assertThat(owner.renderer.canComposeNativeSurfaces(Rect(1800f, 0f, 2000f, 200f))).isTrue()
+        assertThat(layers.presentedRim).isNull()
+        checkNotNull(merged.attachedContextForTest).invalidateDraw()
+      }
+      waitForIdle()
+      assertThat(layers.presentedRim).isNull()
+      val retained = listOf(layers.source, layers.optical, layers.rim).sumOf {
+        val size = checkNotNull(it).size
+        size.width.toLong() * size.height
+      }
+      assertThat(retained).isEqualTo(12_000_000L)
+      val backdropPixels = checkNotNull(backdrop.preparedRender?.plan?.retainedPixelCountOrNull())
+      assertThat(retained + backdropPixels + 2000L * 2000).isLessThanOrEqualTo(MAX_GLASS_RETAINED_PIXELS)
+
+      // Check the direct rim before capture can switch it to a RenderEffect.
+      assertThat(checkNotNull(layers.rim).renderEffect).isNull()
+      val pixels = captureRootPixels()
+      assertThat(pixels[150, 150].blue, "native-only Backdrop").isGreaterThan(0.95f)
+      assertThat(pixels[150, 150].green).isLessThan(0.1f)
+      assertThat(pixels[300, 300].red, "merged source Glass").isLessThan(0.1f)
+      assertThat(pixels[300, 300].green).isGreaterThan(0.95f)
+      // The white highlight adds red to the green surface just inside its top edge at y = 10.
+      assertThat(pixels[300, 11].red - pixels[300, 20].red, "uncached rim highlight").isGreaterThan(0.5f)
+
+      // The Backdrop still overlaps, but the smaller cluster fits even with its cache.
+      memberHeight.value = 1380.dp
+      composeTestRule.runOnIdle {
+        assertThat(merged.preparedRender?.params?.coordinates?.sampleSize).isEqualTo(Size(2000f, 1400f))
+        assertThat(owner.renderer.canComposeNativeSurfaces(Rect(0f, 0f, 2000f, 1400f))).isTrue()
+        checkNotNull(merged.attachedContextForTest).invalidateDraw()
+      }
+      waitForIdle()
+      assertThat(layers.presentedRim).isNotNull()
+    } finally {
+      HazeFeatureFlags.isPlatformBackdropEnabled = previous
+    }
+  }
 
   // A smaller plan releases the larger presented rim instead of holding it until the rim settles.
   @Test

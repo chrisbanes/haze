@@ -17,7 +17,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   lowers their GPU cost. Refraction into the bridge between members is slightly sharper.
 - On Android, merged `hazeGlassContainer` surfaces keep their rim in a screen-resolution layer once
   it stops changing, instead of drawing it again every frame, which lowers their GPU cost. Each
-  merged cluster holds one more layer the size of its on-screen bounds.
+  merged cluster holds one more layer the size of its on-screen bounds and releases it when
+  overlapping native Backdrops need the space ([#2086](https://github.com/chrisbanes/haze/issues/2086)).
 - `hazeSource` throws `IllegalArgumentException` for a non-finite `zIndex`. `HazeProgressive`
   gradients throw for NaN or negative-infinite coordinates and for zero, negative, or NaN radial
   radii. `Offset.Unspecified` is still valid for the radial center, and positive infinity still

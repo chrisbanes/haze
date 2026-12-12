@@ -154,7 +154,7 @@ internal class GlassRuntimeShaderResources(
     rimRequired: Boolean,
     graphicsContext: GraphicsContext,
   ) {
-    val presentedRimSize = render.plan.layers.firstOrNull { it.kind == GlassRetainedLayerKind.PresentedRim }?.size
+    val presentedRimSize = render.plan.presentedRimSize
     if (rimRequired && presentedRimSize != null) {
       // A recording larger than the new plan would outlive it until the rim settles again.
       val held = layers.presentedRim?.size
@@ -209,7 +209,7 @@ internal class GlassRuntimeShaderResources(
       val clipOutsetPx = ceil(effect.nodeClipOutsetPx())
       // A RenderEffect rim is already rasterized offscreen, so only a direct draw is retained.
       val presented = layers.presentedRim?.takeUnless { it.isReleased || rim.renderEffect != null }
-      val plannedSize = render.plan.layers.firstOrNull { it.kind == GlassRetainedLayerKind.PresentedRim }?.size
+      val plannedSize = render.plan.presentedRimSize
       if (presented != null && plannedSize != null) {
         drawRetainedRim(presented, rim, context, params, plannedSize, alpha = render.alpha, clipOutsetPx = clipOutsetPx)
       } else {

@@ -186,6 +186,20 @@ internal class GlassRuntimeEffect() :
   internal var surfaceOwner: GlassContainerNode? = null
   internal var surfaceOrigin: Offset = Offset.Zero
 
+  private var rimDropRequested = false
+  internal var presentedRimDropped = false
+    private set(value) {
+      if (field == value) return
+      field = value
+      delegate.updatePresentedRim()
+    }
+
+  // Footprints are already prepared. Release the cache before the owner acquires its buffer.
+  internal fun dropPresentedRim() {
+    rimDropRequested = true
+    presentedRimDropped = true
+  }
+
   /**
    * The window (root) bounds in the space this effect draws in, or null when unresolved. A cluster
    * draws in its container's surface translated by [surfaceOrigin]; a member draws in its own
@@ -536,6 +550,10 @@ internal class GlassRuntimeEffect() :
   }
 
   override fun HazeEffectRuntimeDrawScope.prepareDraw(style: GlassNodeConfiguration) {
+    // Several components can overlap this capture, including ones drawn after us. Restore only
+    // after a whole frame in which none of them needed the space.
+    if (!rimDropRequested) presentedRimDropped = false
+    rimDropRequested = false
     val context = this
     trace(GlassTraceSection.Prepare) {
       attachedContext?.let(::reconcileInteractionCompletion)
@@ -1357,6 +1375,7 @@ internal class GlassRuntimeEffect() :
   internal interface Delegate {
     fun attach() = Unit
     fun DrawScope.prepareDraw(context: HazeEffectRuntimeDrawScope) = Unit
+    fun updatePresentedRim() = Unit
     fun onDrawSkipped() = Unit
     fun DrawScope.draw(context: HazeEffectRuntimeDrawScope)
     fun DrawScope.drawForeground(context: HazeEffectRuntimeDrawScope) = Unit

@@ -156,20 +156,36 @@ internal class GlassContainerRenderer(private val owner: GlassContainerNode) {
     output
   }
 
-  /** Full-resolution transient native buffer plus actual plans of intersecting surfaces. */
+  /**
+   * Checks the native buffer and intersecting surfaces against the budget. Drops their presented
+   * rims before isolation if the required layers fit only without those caches.
+   */
   fun canComposeNativeSurfaces(bounds: Rect): Boolean {
     val size = IntSize(ceil(bounds.width).toInt(), ceil(bounds.height).toInt())
     if (!size.fitsGlassLayerBudget()) return false
-    var total = size.width.toLong() * size.height.toLong()
+    var required = size.width.toLong() * size.height
+    var optional = 0L
+    val rimOwners = mutableListOf<GlassRuntimeEffect>()
     for ((material, runtime) in drawn) {
       val coordinates = runtime.preparedRender?.params?.coordinates ?: continue
       val capture = Rect(material.topLeft - coordinates.materialOrigin / coordinates.scaleFactor, coordinates.sampleSize / coordinates.scaleFactor)
       if (!capture.overlaps(bounds)) continue
-      val pixels = (runtime.preparedRenderBudget as? GlassRenderBudgetDecision.Runtime)?.plan?.retainedPixelCountOrNull() ?: continue
-      if (pixels > MAX_GLASS_RETAINED_PIXELS - total) return false
-      total += pixels
+      val plan = (runtime.preparedRenderBudget as? GlassRenderBudgetDecision.Runtime)?.plan ?: continue
+      val pixels = plan.retainedPixelCountOrNull() ?: continue
+      val rim = plan.presentedRimSize
+      val rimPixels = if (rim != null) rim.width.toLong() * rim.height else 0L
+      required += pixels - rimPixels
+      if (required > MAX_GLASS_RETAINED_PIXELS) return false
+      if (rim != null) {
+        optional += rimPixels
+        rimOwners += runtime
+      }
     }
-    return total <= MAX_GLASS_RETAINED_PIXELS
+    // Only release caches once we know their space is enough to keep the component native.
+    if (required + optional > MAX_GLASS_RETAINED_PIXELS) {
+      for (runtime in rimOwners) runtime.dropPresentedRim()
+    }
+    return true
   }
 
   fun release() {
