@@ -191,6 +191,8 @@ public fun ContentDrawScope.drawHazeEffectSurfaces(
       component.forEach { current[it].draw(this) }
     }
   }
-  current.forEach { it.completeDraw() }
+  current.forEachIndexed { index, surface ->
+    if (footprints[index] != null) surface.completeDraw()
+  }
   drawLayer(children)
 }
