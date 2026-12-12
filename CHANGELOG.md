@@ -28,9 +28,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- On Android, Blur with `KeepLastFrame` keeps its last frame on software draws such as
-  `drawToBitmap` after the node has drawn on a hardware canvas
-  ([#2087](https://github.com/chrisbanes/haze/issues/2087)).
 - Android blur survives the software warm-up draw in Compose Preview Screenshot Testing
   ([#2010](https://github.com/chrisbanes/haze/issues/2010)).
 - Haze defers source capture requests when a native backdrop falls back, skips deferred redraws

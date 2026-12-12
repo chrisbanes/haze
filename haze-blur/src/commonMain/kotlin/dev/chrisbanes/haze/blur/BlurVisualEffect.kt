@@ -200,10 +200,14 @@ internal class BlurVisualEffect(
     clearRenderEffectCache()
   }
 
-  // Retained-output queries run before the next canvas is known, so use the last draw's delegate.
-  override fun canDrawRetainedOutput(): Boolean = delegate.canDrawRetainedOutput()
+  // Before the next canvas is known, count the primary and the software delegate if used last.
+  override fun canDrawRetainedOutput(): Boolean =
+    primaryDelegate.canDrawRetainedOutput() ||
+      (usesSoftwareDrawDelegate && softwareDrawDelegate?.canDrawRetainedOutput() == true)
 
-  override fun shouldDrawRetainedOutput(): Boolean = delegate.shouldDrawRetainedOutput()
+  override fun shouldDrawRetainedOutput(): Boolean =
+    primaryDelegate.shouldDrawRetainedOutput() ||
+      (usesSoftwareDrawDelegate && softwareDrawDelegate?.shouldDrawRetainedOutput() == true)
 
   override fun clearRetainedOutput() {
     primaryDelegate.clearRetainedOutput()

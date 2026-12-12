@@ -143,16 +143,42 @@ class BlurDelegateCanvasSwitchAndroidHostTest {
     effect.update(scope, configuration, HazeSampling.FullResolution)
     try {
       context.draw(effect, configuration, canvas(hardware = true))
+      // A resize reaches the renderer as retained-output invalidation.
       effect.invalidateRetainedOutput()
-      context.drawRetainedSoftwareOutput(effect, configuration)
-      val softwareDelegate = effect.delegate
+      val softwareDelegate = context.drawRetainedSoftwareOutput(effect, configuration)
 
       assertThat(context.hasDrawableInput).isFalse()
       // The node asks for retained output before preparing the next canvas.
       assertThat(effect.shouldDrawRetainedOutput(), "should draw the retained software frame").isTrue()
       assertThat(effect.canDrawRetainedOutput()).isTrue()
-      context.prepare(effect, configuration, hardware = false)
+      context.draw(effect, configuration, canvas(hardware = false))
       assertThat(effect.delegate).isSameInstanceAs(softwareDelegate)
+      assertThat(softwareDelegate.drawCount).isEqualTo(2)
+      assertThat(effect.shouldDrawRetainedOutput()).isTrue()
+    } finally {
+      effect.detach()
+    }
+  }
+
+  @Test
+  @Config(sdk = [35])
+  fun sourceGap_emptySoftwareDrawKeepsRetainedHardwareOutput() {
+    val scope = HostLifecycleScope(ApplicationProvider.getApplicationContext())
+    val effect = BlurVisualEffect()
+    val configuration = BlurConfiguration(HazeBlurStyle, HazePerformanceMode.Quality)
+    val context = CanvasSwitchContext()
+    effect.attach(scope)
+    effect.update(scope, configuration, HazeSampling.FullResolution)
+    try {
+      val hardwareDelegate = context.drawRetainedOutput(effect, configuration, hardware = true)
+      assertThat(context.hasDrawableInput).isFalse()
+      context.draw(effect, configuration, canvas(hardware = false))
+      assertThat(effect.delegate).isInstanceOf<ScrimBlurVisualEffectDelegate>()
+      assertThat(effect.delegate.canDrawRetainedOutput()).isFalse()
+      assertThat(hardwareDelegate.canDrawRetainedOutput()).isTrue()
+
+      assertThat(effect.shouldDrawRetainedOutput(), "should draw the retained hardware frame").isTrue()
+      assertThat(effect.canDrawRetainedOutput()).isTrue()
     } finally {
       effect.detach()
     }
@@ -314,21 +340,22 @@ private class CanvasSwitchContext(
     }
   }
 
-  fun drawRetainedSoftwareOutput(effect: BlurVisualEffect, configuration: BlurConfiguration) {
-    prepare(effect, configuration, hardware = false)
+  fun drawRetainedSoftwareOutput(effect: BlurVisualEffect, configuration: BlurConfiguration): RetainedOutputDelegate {
     // Robolectric selects a scrim. Supply retained output as RenderScript would on a device.
-    val softwareDelegate = object : BlurVisualEffect.Delegate {
-      private var hasOutput = false
+    return drawRetainedOutput(effect, configuration, hardware = false)
+  }
 
-      override fun DrawScope.draw(context: HazeEffectRuntimeDrawScope) {
-        hasOutput = true
-      }
-
-      override fun canDrawRetainedOutput() = hasOutput
-    }
-    effect.delegate = softwareDelegate
-    draw(effect, configuration, canvas(hardware = false))
-    assertThat(softwareDelegate.canDrawRetainedOutput()).isTrue()
+  fun drawRetainedOutput(
+    effect: BlurVisualEffect,
+    configuration: BlurConfiguration,
+    hardware: Boolean,
+  ): RetainedOutputDelegate {
+    prepare(effect, configuration, hardware)
+    val delegate = RetainedOutputDelegate()
+    effect.delegate = delegate
+    draw(effect, configuration, canvas(hardware))
+    assertThat(delegate.canDrawRetainedOutput()).isTrue()
+    return delegate
   }
 
   fun draw(effect: BlurVisualEffect, configuration: BlurConfiguration, canvas: Canvas) {
@@ -354,6 +381,17 @@ private class CanvasSwitchContext(
   override fun invalidateDraw() = Unit
   override fun drawInput() = Unit
   override fun DrawScope.drawInput() = drawRect(Color.Blue)
+}
+
+private class RetainedOutputDelegate : BlurVisualEffect.Delegate {
+  var drawCount = 0
+    private set
+
+  override fun DrawScope.draw(context: HazeEffectRuntimeDrawScope) {
+    drawCount++
+  }
+
+  override fun canDrawRetainedOutput() = drawCount > 0
 }
 
 private fun canvas(
