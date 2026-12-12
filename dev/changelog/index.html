@@ -7787,7 +7787,8 @@ and this project adheres to <a href="https://semver.org/spec/v2.0.0.html">Semant
 </li>
 <li>On Android, merged <code>hazeGlassContainer</code> surfaces keep their rim in a screen-resolution layer once
   it stops changing, instead of drawing it again every frame, which lowers their GPU cost. Each
-  merged cluster holds one more layer the size of its on-screen bounds.</li>
+  merged cluster holds one more layer the size of its on-screen bounds and releases it when
+  overlapping native Backdrops need the space (<a href="https://github.com/chrisbanes/haze/issues/2086">#2086</a>).</li>
 <li><code>hazeSource</code> throws <code>IllegalArgumentException</code> for a non-finite <code>zIndex</code>. <code>HazeProgressive</code>
   gradients throw for NaN or negative-infinite coordinates and for zero, negative, or NaN radial
   radii. <code>Offset.Unspecified</code> is still valid for the radial center, and positive infinity still
