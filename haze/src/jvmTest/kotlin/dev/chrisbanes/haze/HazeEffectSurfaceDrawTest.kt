@@ -1070,6 +1070,47 @@ class HazeEffectSurfaceDrawTest {
   }
 
   @Test
+  fun relocatedPortableMember_withBackdropSibling_keepsDirtyBounds() = runComposeUiTest {
+    val owner = SurfaceOwnerNode()
+    val member = SurfaceFactory(owner)
+    val backdrop = SurfaceFactory(owner)
+    var empty = false
+    var dirtyAfterSkippedDraw: DirtyFields? = null
+    owner.resolveSurfaces = {
+      if (empty) {
+        empty = false
+        member.layerBounds = Rect.Zero
+        member.scope.invalidateLayerBounds()
+      }
+      listOf(member.surface, backdrop.surface)
+    }
+    owner.afterRecord = {
+      if (member.layerBounds == Rect.Zero && dirtyAfterSkippedDraw == null) {
+        dirtyAfterSkippedDraw = member.surface.node.dirtyTracker
+      }
+    }
+    setContent {
+      Box(Modifier.size(80.dp).then(OwnerElement(owner))) {
+        Box(Modifier.size(20.dp).hazeEffect(member, HazeInput.Content, Unit).background(Color.Red))
+        Box(Modifier.offset(40.dp, 40.dp).size(20.dp).hazeEffect(backdrop, HazeInput.Backdrop(), Unit))
+      }
+    }
+    waitForIdle()
+    runOnIdle {
+      member.draws = 0
+      member.prepares = 0
+      empty = true
+      owner.redraw()
+    }
+    waitForIdle()
+    runOnIdle {
+      assertThat(member.draws).isEqualTo(0)
+      assertThat(member.prepares).isEqualTo(0)
+      assertThat(checkNotNull(dirtyAfterSkippedDraw).any(DirtyFields.VisualEffectLayerBounds)).isTrue()
+    }
+  }
+
+  @Test
   fun configuredSurface_backdropMemberRequiresNativeCompositionWithPortableAnchor() = runComposeUiTest {
     val owner = SurfaceOwnerNode()
     val portable = SurfaceFactory(owner)
