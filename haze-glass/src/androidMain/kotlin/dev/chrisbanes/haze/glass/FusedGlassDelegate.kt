@@ -180,7 +180,7 @@ internal class FusedGlassDelegate(
       if (rimRequired) {
         layers.ensureRim(currentGraphicsContext)
       }
-      resources.preparePresentedRim(currentPreparedRender, rimRequired && !effect.presentedRimDropped, currentGraphicsContext)
+      preparePresentedRim(currentPreparedRender, rimRequired, currentGraphicsContext)
       layers.prepareInteraction(
         optics = false,
         detail = false,
@@ -203,7 +203,11 @@ internal class FusedGlassDelegate(
   override fun updatePresentedRim() {
     val render = preparedRender ?: return
     val context = resources.graphicsContext ?: return
-    resources.preparePresentedRim(render, preparedRenderEffects?.rim != null && !effect.presentedRimDropped, context)
+    preparePresentedRim(render, preparedRenderEffects?.rim != null, context)
+  }
+
+  private fun preparePresentedRim(render: GlassPreparedRender, rimRequired: Boolean, context: GraphicsContext) {
+    resources.preparePresentedRim(render, rimRequired && !effect.presentedRimDropped, context)
   }
 
   override val usesRuntimeShader: Boolean get() = true

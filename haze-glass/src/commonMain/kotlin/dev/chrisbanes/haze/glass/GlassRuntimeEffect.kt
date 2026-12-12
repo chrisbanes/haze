@@ -186,16 +186,19 @@ internal class GlassRuntimeEffect() :
   internal var surfaceOwner: GlassContainerNode? = null
   internal var surfaceOrigin: Offset = Offset.Zero
 
-  // The owner budgets isolation after footprint preparation, even on a cached draw. Apply the
-  // decision before it acquires the isolation buffer, and keep it through the next preparation.
+  private var rimDropRequested = false
   internal var presentedRimDropped = false
-    set(value) {
-      restorePresentedRimOnDraw = false
+    private set(value) {
       if (field == value) return
       field = value
       delegate.updatePresentedRim()
     }
-  private var restorePresentedRimOnDraw = false
+
+  // Footprints are already prepared. Release the cache before the owner acquires its buffer.
+  internal fun dropPresentedRim() {
+    rimDropRequested = true
+    presentedRimDropped = true
+  }
 
   /**
    * The window (root) bounds in the space this effect draws in, or null when unresolved. A cluster
@@ -547,8 +550,10 @@ internal class GlassRuntimeEffect() :
   }
 
   override fun HazeEffectRuntimeDrawScope.prepareDraw(style: GlassNodeConfiguration) {
-    // If the owner no longer needs isolation it won't make a budget decision this frame.
-    restorePresentedRimOnDraw = presentedRimDropped
+    // Several components can overlap this capture, including ones drawn after us. Restore only
+    // after a whole frame in which none of them needed the space.
+    if (!rimDropRequested) presentedRimDropped = false
+    rimDropRequested = false
     val context = this
     trace(GlassTraceSection.Prepare) {
       attachedContext?.let(::reconcileInteractionCompletion)
@@ -663,7 +668,6 @@ internal class GlassRuntimeEffect() :
   }
 
   override fun HazeEffectDrawScope.draw(style: GlassNodeConfiguration) {
-    if (restorePresentedRimOnDraw) presentedRimDropped = false
     val context = this as HazeEffectRuntimeDrawScope
     try {
       selectDelegateForDraw()

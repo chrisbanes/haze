@@ -16,6 +16,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PixelMap
@@ -78,6 +79,7 @@ class GlassContainerRenderAndroidHostTest : ScreenshotTest() {
         rimHighlight(1f, 3.dp, 0f)
       }
       val showBackdrop = mutableStateOf(false)
+      val memberHeight = mutableStateOf(1980.dp)
       setContent {
         Box(Modifier.size(2000.dp)) {
           Box(Modifier.size(2000.dp).hazeSource(state).background(Color.White))
@@ -85,7 +87,7 @@ class GlassContainerRenderAndroidHostTest : ScreenshotTest() {
             // The merged bounds include the merge distance on all four sides.
             effects.forEachIndexed { index, effect ->
               Box(
-                Modifier.offset((10 + index * 990).dp, 10.dp).size(990.dp, 1980.dp)
+                Modifier.offset((10 + index * 990).dp, 10.dp).size(990.dp, memberHeight.value)
                   .hazeGlass(HazeEffectFactory { effect }, HazeInput.Sources(state), rimStyle, HazePerformanceMode.Quality, true, null),
               )
             }
@@ -113,7 +115,13 @@ class GlassContainerRenderAndroidHostTest : ScreenshotTest() {
 
       assertThat(cached.isReleased).isTrue()
       assertThat(layers.presentedRim).isNull()
-      composeTestRule.runOnIdle { checkNotNull(merged.attachedContextForTest).invalidateDraw() }
+      composeTestRule.runOnIdle {
+        assertThat(owner.renderer.canComposeNativeSurfaces(Rect(0f, 0f, 2000f, 2000f))).isTrue()
+        // A second component sharing the capture fits with the rim. It must not undo the drop.
+        assertThat(owner.renderer.canComposeNativeSurfaces(Rect(1800f, 0f, 2000f, 200f))).isTrue()
+        assertThat(layers.presentedRim).isNull()
+        checkNotNull(merged.attachedContextForTest).invalidateDraw()
+      }
       waitForIdle()
       assertThat(layers.presentedRim).isNull()
       val retained = listOf(layers.source, layers.optical, layers.rim).sumOf {
@@ -130,7 +138,13 @@ class GlassContainerRenderAndroidHostTest : ScreenshotTest() {
       assertThat(pixels[300, 300].red, "merged source Glass").isLessThan(0.1f)
       assertThat(pixels[300, 300].green).isGreaterThan(0.95f)
 
-      showBackdrop.value = false
+      // The Backdrop still overlaps, but the smaller cluster fits even with its cache.
+      memberHeight.value = 1380.dp
+      composeTestRule.runOnIdle {
+        assertThat(merged.preparedRender?.params?.coordinates?.sampleSize).isEqualTo(Size(2000f, 1400f))
+        assertThat(owner.renderer.canComposeNativeSurfaces(Rect(0f, 0f, 2000f, 1400f))).isTrue()
+        checkNotNull(merged.attachedContextForTest).invalidateDraw()
+      }
       waitForIdle()
       assertThat(layers.presentedRim).isNotNull()
     } finally {
