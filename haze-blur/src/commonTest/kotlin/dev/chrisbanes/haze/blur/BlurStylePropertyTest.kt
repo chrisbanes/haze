@@ -7,6 +7,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import assertk.assertThat
 import assertk.assertions.isEqualTo
+import dev.chrisbanes.haze.test.seededCases
 import kotlin.random.Random
 import kotlin.test.Test
 

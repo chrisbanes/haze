@@ -13,6 +13,7 @@ import assertk.assertions.isEqualTo
 import assertk.assertions.isTrue
 import dev.chrisbanes.haze.HazeEffectContentTransform
 import dev.chrisbanes.haze.HazeInput
+import dev.chrisbanes.haze.test.seededCases
 import kotlin.test.Test
 
 class GlassClusteringPropertyTest {

@@ -9,6 +9,7 @@ import android.content.ComponentCallbacks2
 import assertk.assertThat
 import assertk.assertions.isEqualTo
 import assertk.assertions.isLessThanOrEqualTo
+import dev.chrisbanes.haze.test.seededCases
 import kotlin.test.Test
 
 class TrimMemoryLevelPropertyTest {
