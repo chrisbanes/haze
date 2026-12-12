@@ -250,7 +250,7 @@ internal class FusedGlassDelegate(
       }
       layers.prepareBackdrop(
         rim = currentRenderEffects.rim != null,
-        interactionLighting = currentPreparedRender.interactionTopology.hasLighting,
+        interactionLighting = interactionPatch != null,
         graphicsContext = currentGraphicsContext,
       )
       if (currentRenderEffects.rim == null) {
@@ -268,12 +268,11 @@ internal class FusedGlassDelegate(
       preparedInteractionPatch = interactionPatch
 
       if (with(resources) { recordRimIfNeeded(currentPreparedRender, currentRenderEffects) } == null) return null
-      if (currentPreparedRender.interactionTopology.hasLighting) {
-        val patch = interactionPatch ?: return null
+      if (interactionPatch != null) {
         with(resources) {
           recordInteractionLighting(
-            key = interactionLightingKey(params, patch),
-            patch = patch,
+            key = interactionLightingKey(params, interactionPatch),
+            patch = interactionPatch,
           )
         } ?: return null
       }

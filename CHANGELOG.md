@@ -41,6 +41,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Glass switches to its configured source fallback if native backdrop shader creation fails
   after a successful draw and releases its foreground layers when backdrop preparation aborts
   ([#2019](https://github.com/chrisbanes/haze/issues/2019)).
+- On Android, native Glass backdrops render and reuse the base effect when the interaction light
+  has a zero radius ([#2088](https://github.com/chrisbanes/haze/issues/2088)).
 - Glass keeps near-collapsed surfaces renderable by guarding size and scale divisions against zero
   ([#2021](https://github.com/chrisbanes/haze/issues/2021)).
 - Android falls back to a scrim after a RenderScript blur initialization failure and waits until

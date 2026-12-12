@@ -30,6 +30,7 @@ import androidx.compose.ui.test.v2.runAndroidComposeUiTest
 import androidx.compose.ui.unit.dp
 import assertk.assertThat
 import assertk.assertions.isEqualTo
+import assertk.assertions.isFalse
 import assertk.assertions.isGreaterThan
 import assertk.assertions.isInstanceOf
 import assertk.assertions.isNotNull
@@ -45,7 +46,6 @@ import dev.chrisbanes.haze.HazeEffectRuntimeDrawScope
 import dev.chrisbanes.haze.HazeFeatureFlags
 import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.PlatformRenderEffect
 import dev.chrisbanes.haze.RuntimeShaderRenderEffectException
 import dev.chrisbanes.haze.hazeEffect
 import dev.chrisbanes.haze.hazeSource
@@ -67,10 +67,63 @@ class GlassBackdropFailureAndroidHostTest : ContextTest() {
   fun nativeBackdrop_shaderFailureWithoutFallbackDrawsContent() = assertNativeFailure(null)
 
   @Test
-  fun prepareBackdrop_declinedLightingReleasesForegroundLayers() = assertBackdropAbort(decline = true)
+  fun nativeBackdrop_lightingWithoutPatchDrawsGlassTint() = runAndroidComposeUiTest<ComponentActivity> {
+    val previousFlag = HazeFeatureFlags.isPlatformBackdropEnabled
+    HazeFeatureFlags.isPlatformBackdropEnabled = true
+    try {
+      val style = GlassStyle.regular.then {
+        shape(RoundedCornerShape(12.dp))
+        optics(GlassOptics(blurRadius = OpticalSizeValue.Fixed(0.dp)))
+        tint(Color.Green.copy(alpha = 0.25f))
+        pressed { lightingIntensity(1f) }
+        interactionLightRadiusFraction(0f)
+      }
+      setContent {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+          Box(Modifier.fillMaxSize().background(Color.Red))
+          Box(Modifier.size(120.dp).hazeGlass(input = HazeInput.Backdrop(), style = style))
+        }
+      }
+
+      assertThat(captureCenter().green).isGreaterThan(0.15f)
+    } finally {
+      HazeFeatureFlags.isPlatformBackdropEnabled = previousFlag
+    }
+  }
 
   @Test
-  fun prepareBackdrop_rimRecordingFailureReleasesForegroundLayers() = assertBackdropAbort(decline = false)
+  fun prepareBackdrop_lightingWithoutPatchRendersBaseGlassAndReusesLayers() {
+    testBackdropPreparation { delegate, context, graphics ->
+      val opticalEffect = with(delegate) { prepareBackdrop(context) }
+      assertThat(opticalEffect).isNotNull()
+      assertThat(delegate.layers.interactionLighting).isNull()
+      assertThat(graphics.createdLayers.size).isEqualTo(1)
+      val rim = graphics.createdLayers.single()
+      assertThat(rim.isReleased).isFalse()
+
+      val nextOpticalEffect = with(delegate) { prepareBackdrop(context) }
+      assertThat(nextOpticalEffect).isSameInstanceAs(opticalEffect)
+      assertThat(graphics.createdLayers.size).isEqualTo(1)
+      assertThat(rim.isReleased).isFalse()
+      assertThat(delegate.rimRecordCount).isEqualTo(1)
+    }
+  }
+
+  @Test
+  fun prepareBackdrop_rimRecordingFailureReleasesForegroundLayers() {
+    testBackdropPreparation { delegate, context, graphics ->
+      val failure = IllegalStateException("Injected rim recording failure")
+      val drawScope = object : DrawScope by this {
+        override val drawContext: DrawContext get() = throw failure
+      }
+      val result = runCatching { with(delegate) { drawScope.prepareBackdrop(context) } }
+
+      assertThat(result.exceptionOrNull()).isSameInstanceAs(failure)
+      assertThat(graphics.createdLayers.size).isEqualTo(1)
+      assertThat(delegate.layers.isEmpty).isTrue()
+      graphics.createdLayers.forEach { assertThat(it.isReleased).isTrue() }
+    }
+  }
 
   private fun assertNativeFailure(fallback: HazeState?) = runAndroidComposeUiTest<ComponentActivity> {
     val previousFlag = HazeFeatureFlags.isPlatformBackdropEnabled
@@ -140,11 +193,14 @@ class GlassBackdropFailureAndroidHostTest : ContextTest() {
     }
   }
 
-  private fun assertBackdropAbort(decline: Boolean) = runAndroidComposeUiTest<ComponentActivity> {
+  private fun testBackdropPreparation(
+    test: DrawScope.(FusedGlassDelegate, HazeEffectRuntimeDrawScope, CountingGraphicsContext) -> Unit,
+  ) = runAndroidComposeUiTest<ComponentActivity> {
     val effect = GlassRuntimeEffect()
     val style = GlassStyle.regular.then {
       specularIntensity(1f)
       pressed { lightingIntensity(1f) }
+      interactionLightRadiusFraction(0f)
     }
     lateinit var scope: HazeEffectRuntimeDrawScope
     val factory = HazeEffectFactory {
@@ -176,31 +232,12 @@ class GlassBackdropFailureAndroidHostTest : ContextTest() {
       val context = object : HazeEffectRuntimeDrawScope by scope {
         override fun requireGraphicsContext(): GraphicsContext = graphics
       }
-      val failure = IllegalStateException("Injected rim recording failure")
       val delegate = FusedGlassDelegate(effect)
       try {
-        // This idle effect allocates the declared lighting layer but has no active lighting patch.
         effect.prepareRenderBudget(context, runtimeShaderSupported = true, backdrop = true)
-        var result: Result<PlatformRenderEffect?> = Result.success(null)
         CanvasDrawScope().draw(context.requireDensity(), context.layoutDirection, Canvas(ImageBitmap(1, 1)), context.modifierSize) {
-          val drawScope = if (decline) {
-            this
-          } else {
-            object : DrawScope by this {
-              override val drawContext: DrawContext get() = throw failure
-            }
-          }
-          result = runCatching { with(delegate) { drawScope.prepareBackdrop(context) } }
+          test(delegate, context, graphics)
         }
-        if (decline) {
-          assertThat(result.getOrThrow()).isNull()
-          assertThat(delegate.rimRecordCount).isEqualTo(1)
-        } else {
-          assertThat(result.exceptionOrNull()).isSameInstanceAs(failure)
-        }
-        assertThat(graphics.createdLayers.size).isEqualTo(2)
-        assertThat(delegate.layers.isEmpty).isTrue()
-        graphics.createdLayers.forEach { assertThat(it.isReleased).isTrue() }
       } finally {
         delegate.release()
       }
