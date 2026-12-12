@@ -55,11 +55,13 @@ def main():
         b = json.load(open(js[0]))["benchmarks"][0]
         method = b["name"]
         mem = {k: v["runs"] for k, v in b["metrics"].items() if k.startswith("memory")}
-        traces = sorted(
-            glob.glob(f"{d}/**/*.perfetto-trace", recursive=True),
-            key=lambda t: int(re.search(r"_iter(\d+)_", t).group(1)),
-        )
-        for i, t in enumerate(traces):
+        traces = []
+        for trace in glob.glob(f"{d}/**/*.perfetto-trace", recursive=True):
+            match = re.search(r"_iter(\d+)_", os.path.basename(trace))
+            if not match:
+                raise ValueError(f"Missing iteration index in trace: {trace}")
+            traces.append((int(match.group(1)), trace))
+        for i, t in sorted(traces):
             win = parse_window(q("window.sql", t))
             wf.write(
                 json.dumps(

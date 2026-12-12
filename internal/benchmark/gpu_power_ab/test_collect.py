@@ -1,10 +1,38 @@
 """Run with: python3 -m unittest discover -s internal/benchmark -p 'test_collect.py'."""
 
+import csv
+import json
+import os
 import sqlite3
+import subprocess
+import sys
+import tempfile
 import unittest
 from pathlib import Path
 
 from gpu_power_ab.collect import parse_window
+
+
+class CollectTest(unittest.TestCase):
+    def test_collect_keepsTraceIndicesAcrossGap(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp) / "archive_iter999_x"
+            directory.mkdir()
+            benchmark = {"name": "m", "metrics": {"memoryGpu": {"runs": [10, 20, 30]}}}
+            (directory / "m-benchmarkData.json").write_text(json.dumps({"benchmarks": [benchmark]}))
+            for i in (2, 0):
+                (directory / f"m_iter{i:03}_x.perfetto-trace").touch()
+            processor = Path(tmp) / "processor"
+            processor.write_text("#!/bin/sh\necho kind,key,value\necho rail_uW,gpu,1000\n")
+            processor.chmod(0o755)
+            subprocess.run(
+                [sys.executable, Path(__file__).with_name("collect.py"), tmp, f"ctl-r1/m={directory}"],
+                env=dict(os.environ, TRACE_PROCESSOR=str(processor)), check=True, capture_output=True,
+            )
+            windows = [json.loads(line) for line in (Path(tmp) / "windows.jsonl").read_text().splitlines()]
+            self.assertEqual([(w["iter"], w["memory"]["memoryGpu"]) for w in windows], [(0, 10), (2, 30)])
+            frames = list(csv.reader((Path(tmp) / "frames.csv").read_text().splitlines()))
+            self.assertEqual([row[2] for row in frames[1:]], ["0", "2"])
 
 
 class ParseWindowTest(unittest.TestCase):
