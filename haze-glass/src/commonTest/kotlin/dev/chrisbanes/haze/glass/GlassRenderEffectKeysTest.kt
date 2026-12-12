@@ -39,12 +39,12 @@ class GlassRenderEffectKeysTest {
   @Test
   fun edgeWidth_invalidatesOpticsAndDetailOnlyAndZeroDisablesDetail() {
     val base = params()
-    val edge = base.copy(edgeRefractionWidthPx = 28f)
+    val edge = base.copy(refractionProfile = ResolvedRefractionProfile.Edge(28f))
     assertThat(base.opticalEffectKey()).isNotEqualTo(edge.opticalEffectKey())
     assertThat(base.refractionDetailEffectKey()).isNotEqualTo(edge.refractionDetailEffectKey())
     assertThat(base.blurEffectKey()).isEqualTo(edge.blurEffectKey())
     assertThat(base.rimEffectKey()).isEqualTo(edge.rimEffectKey())
-    assertThat(edge.copy(edgeRefractionWidthPx = 0f).activeRefractionDetailEffectKey()).isNull()
+    assertThat(edge.copy(refractionProfile = ResolvedRefractionProfile.Edge(0f)).activeRefractionDetailEffectKey()).isNull()
     assertThat(edge.copy(refractionHeightPx = 0f).activeRefractionDetailEffectKey()).isNotNull()
   }
 
@@ -219,7 +219,7 @@ class GlassRenderEffectKeysTest {
         tint = Color.Red,
         ambientResponse = 0.8f,
         chromaticAberrationStrength = 0.9f,
-        chromaticAberrationMode = 1f,
+        chromaticAberrationMode = ChromaticAberrationMode.Full,
         contrast = 0.4f,
         whitePoint = 0.3f,
         chromaMultiplier = 0.5f,
@@ -237,7 +237,7 @@ class GlassRenderEffectKeysTest {
       base.copy(refractionFoldStrength = 0.5f),
       base.copy(refractionHeightPx = 30f),
       base.copy(refractionScalePx = 24f),
-      base.copy(surfaceProfile = 1f),
+      base.copy(surfaceProfile = SurfaceProfile.Squircle),
       base.copy(edgeSoftnessPx = 6f),
       base.copy(cornerRadii = CornerRadii(8f, 4f, 2f, 1f)),
     ).forEach { changed ->
@@ -266,7 +266,7 @@ class GlassRenderEffectKeysTest {
       sampleStepPx = 2f,
     )
     val keys = SurfaceProfile.entries.map { profile ->
-      base.copy(surfaceProfile = profile.ordinal.toFloat()).refractionDetailEffectKey()
+      base.copy(surfaceProfile = profile).refractionDetailEffectKey()
     }
 
     assertThat(keys.map { it.detailWidthPx }.toSet()).isEqualTo(setOf(20f))
@@ -589,8 +589,8 @@ class GlassRenderEffectKeysTest {
       "progressive" to base.copy(progressive = HazeProgressive.verticalGradient()),
       "refractionHeightPx" to base.copy(refractionHeightPx = 30f),
       "chromaticAberrationStrength" to base.copy(chromaticAberrationStrength = 0.4f),
-      "surfaceProfile" to base.copy(surfaceProfile = 1f),
-      "chromaticAberrationMode" to base.copy(chromaticAberrationMode = 1f),
+      "surfaceProfile" to base.copy(surfaceProfile = SurfaceProfile.Squircle),
+      "chromaticAberrationMode" to base.copy(chromaticAberrationMode = ChromaticAberrationMode.Full),
       "contrast" to base.copy(contrast = 0.5f),
       "whitePoint" to base.copy(whitePoint = 0.5f),
       "chromaMultiplier" to base.copy(chromaMultiplier = 0.5f),
@@ -602,7 +602,7 @@ class GlassRenderEffectKeysTest {
       "lightPosition" to base.copy(lightPosition = Offset(30f, 20f)),
       "sampleStepPx" to base.copy(sampleStepPx = 3f),
       "refractionDetailIntensity" to base.copy(refractionDetailIntensity = 0f),
-      "edgeRefractionWidthPx" to base.copy(edgeRefractionWidthPx = 24f),
+      "refractionProfile" to base.copy(refractionProfile = ResolvedRefractionProfile.Edge(24f)),
       "mergedField" to base.copy(mergedField = mergedField(mergedMember(0f, 0f, 100f, 40f))),
       "rimHighlight" to base.copy(rimHighlight = GlassRimHighlight(0.8f, 3f, 0f)),
       "edgeOutline" to base.copy(edgeOutline = GlassEdgeOutline(Color.Black, 3f)),
@@ -697,8 +697,8 @@ class GlassRenderEffectKeysTest {
     progressive = null,
     refractionHeightPx = 20f,
     chromaticAberrationStrength = 0.2f,
-    surfaceProfile = 0f,
-    chromaticAberrationMode = 0f,
+    surfaceProfile = SurfaceProfile.Circle,
+    chromaticAberrationMode = ChromaticAberrationMode.Simple,
     contrast = 0f,
     whitePoint = 0f,
     chromaMultiplier = 1f,

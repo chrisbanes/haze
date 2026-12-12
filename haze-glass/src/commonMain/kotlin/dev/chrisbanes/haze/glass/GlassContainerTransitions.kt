@@ -98,8 +98,8 @@ internal fun resolveGlassNeighbour(
   member: GlassMemberSnapshot,
   ordered: List<GlassMemberSnapshot>,
   mergeDistancePx: Float,
-  excluded: Set<Any> = emptySet(),
-): GlassMemberSnapshot? {
+  excluded: Set<GlassContainerParticipant> = emptySet(),
+): GlassMemberNode? {
   // A group counts as one member, so a candidate is as near as its unit's bounds.
   val unitBounds = glassUnitLayoutBounds(ordered, excluded)
   fun GlassMemberSnapshot.gap() = glassMemberGap(member.layoutRect, unitBounds[identity] ?: layoutRect)
@@ -133,16 +133,16 @@ internal fun resolveGlassNeighbour(
           // Ghosts draw through their anchor, so only live members count.
           cluster.members.filter { it.identity is GlassMemberNode }.all { it.drawsSourcesOf(member) }
       }
-    }
+    }?.identity as? GlassMemberNode
 }
 
 /** The nearest live member whose input can draw a [Materialize][GlassMemberTransition.Materialize] ghost. */
-internal fun resolveGlassBorrowedAnchor(member: GlassMemberSnapshot, ordered: List<GlassMemberSnapshot>): GlassMemberSnapshot? = ordered
+internal fun resolveGlassBorrowedAnchor(member: GlassMemberSnapshot, ordered: List<GlassMemberSnapshot>): GlassMemberNode? = ordered
   .filter {
     it.identity is GlassMemberNode && it.identity !== member.identity &&
       it.key.input == member.key.input && it.key.expandLayerBounds == member.key.expandLayerBounds
   }
-  .minByOrNull { glassMemberGap(member.layoutRect, it.layoutRect) }
+  .minByOrNull { glassMemberGap(member.layoutRect, it.layoutRect) }?.identity as? GlassMemberNode
 
 /**
  * Whether this member can grow out of or retract into [neighbour] as one merged surface. The
@@ -176,7 +176,7 @@ internal class GlassMemberAttach(val neighbour: GlassMemberNode?) {
  * [neighbour], or fades in place when that is null. [anchor] is the live member whose surface
  * draws it; the ghost ends when [anchor] leaves.
  */
-internal class GlassMemberGhost(val last: GlassMemberSnapshot, val neighbour: GlassMemberNode?, val anchor: GlassMemberNode) {
+internal class GlassMemberGhost(val last: GlassMemberSnapshot, val neighbour: GlassMemberNode?, val anchor: GlassMemberNode) : GlassContainerParticipant {
   val progress = Animatable(1f)
   var job: Job? = null
 

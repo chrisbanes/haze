@@ -7,6 +7,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shader
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import assertk.assertThat
 import assertk.assertions.contains
 import assertk.assertions.doesNotContain
@@ -702,6 +704,40 @@ class GlassShadersTest {
   }
 
   @Test
+  fun opticalAndDetailUniforms_preserveProfileAndAberrationValues() {
+    val size = Size(320f, 240f)
+    val style = resolveGlassStyle(GlassRuntimeEffect(), size, Density(1f), LayoutDirection.Ltr)
+    val params = buildGlassRenderParams(style, GlassCoordinates(size, Offset.Zero, size, 1f))
+    val surfaceProfiles = SurfaceProfile.entries.zip(listOf(0f, 1f, 2f, 3f))
+    val aberrationModes = ChromaticAberrationMode.entries.zip(listOf(0f, 1f))
+    val refractionProfiles = listOf(
+      ResolvedRefractionProfile.Surface to -1f,
+      ResolvedRefractionProfile.Edge(24f) to 24f,
+      ResolvedRefractionProfile.Edge(0f) to 0f,
+    )
+
+    for ((surfaceProfile, expectedSurface) in surfaceProfiles) {
+      for ((aberrationMode, expectedAberration) in aberrationModes) {
+        for ((refractionProfile, expectedWidth) in refractionProfiles) {
+          val configured = params.copy(
+            surfaceProfile = surfaceProfile,
+            chromaticAberrationMode = aberrationMode,
+            refractionProfile = refractionProfile,
+          )
+          val optical = RecordingUniformProvider().apply { setOpticalUniforms(configured.opticalEffectKey()) }
+          val detail = RecordingUniformProvider().apply { setRefractionDetailUniforms(configured.refractionDetailEffectKey()) }
+
+          assertThat(optical.values["chromaticAberrationMode"]).isEqualTo(listOf(expectedAberration))
+          for (uniforms in listOf(optical, detail)) {
+            assertThat(uniforms.values["surfaceProfile"]).isEqualTo(listOf(expectedSurface))
+            assertThat(uniforms.values["edgeRefractionWidth"]).isEqualTo(listOf(expectedWidth))
+          }
+        }
+      }
+    }
+  }
+
+  @Test
   fun refractionDetailUniforms_bindOnlyTheShaderContract() {
     val uniforms = RecordingUniformProvider()
     uniforms.setRefractionDetailUniforms(
@@ -714,7 +750,7 @@ class GlassShadersTest {
         refractionFoldStrength = 0f,
         refractionHeightPx = 20f,
         refractionScalePx = 18f,
-        surfaceProfile = 2f,
+        surfaceProfile = SurfaceProfile.Concave,
         edgeSoftnessPx = 4f,
         cornerRadii = CornerRadii(1f, 2f, 3f, 4f),
         detailWidthPx = 8f,
@@ -757,7 +793,7 @@ class GlassShadersTest {
         refractionFoldStrength = 0f,
         refractionHeightPx = 20f,
         refractionScalePx = 18f,
-        surfaceProfile = 2f,
+        surfaceProfile = SurfaceProfile.Concave,
         edgeSoftnessPx = 4f,
         cornerRadii = CornerRadii(10f, 10f, 10f, 10f, 1f, 1f, 0f, 0f),
         detailWidthPx = 8f,

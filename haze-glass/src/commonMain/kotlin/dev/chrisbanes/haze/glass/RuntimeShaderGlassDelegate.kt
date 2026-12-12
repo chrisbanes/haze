@@ -364,6 +364,26 @@ private val GLASS_MERGED_REFRACTION_DETAIL_COVERAGE_EFFECT = GlassProgram { corn
 private val GLASS_MERGED_RIM_EFFECT = GlassProgram { corners, _ -> GlassShaders.buildRim(merged = true, continuous = corners.isContinuous, overlapping = corners.isOverlapping) }
 internal val GLASS_MERGED_INTERACTION_LIGHTING_EFFECT = GlassProgram { corners, _ -> GlassShaders.buildInteractionLighting(merged = true, continuous = corners.isContinuous, overlapping = corners.isOverlapping) }
 
+private val ResolvedRefractionProfile.uniformValue: Float
+  get() = when (this) {
+    ResolvedRefractionProfile.Surface -> -1f
+    is ResolvedRefractionProfile.Edge -> widthPx
+  }
+
+private val SurfaceProfile.uniformValue: Float
+  get() = when (this) {
+    SurfaceProfile.Circle -> 0f
+    SurfaceProfile.Squircle -> 1f
+    SurfaceProfile.Concave -> 2f
+    SurfaceProfile.Lip -> 3f
+  }
+
+private val ChromaticAberrationMode.uniformValue: Float
+  get() = when (this) {
+    ChromaticAberrationMode.Simple -> 0f
+    ChromaticAberrationMode.Full -> 1f
+  }
+
 internal fun RuntimeShaderUniformProvider.setOpticalUniforms(
   key: GlassOpticalEffectKey,
   scratch: MergedFieldUniformScratch = MergedFieldUniformScratch(),
@@ -380,10 +400,10 @@ internal fun RuntimeShaderUniformProvider.setOpticalUniforms(
   setFloatUniform("refractionFoldStrength", key.refractionFoldStrength)
   setFloatUniform("ambientResponse", key.ambientResponse)
   setFloatUniform("refractionHeight", key.refractionHeightPx)
-  setFloatUniform("edgeRefractionWidth", key.edgeRefractionWidthPx)
+  setFloatUniform("edgeRefractionWidth", key.refractionProfile.uniformValue)
   setFloatUniform("chromaticAberrationStrength", key.chromaticAberrationStrength)
-  setFloatUniform("surfaceProfile", key.surfaceProfile)
-  setFloatUniform("chromaticAberrationMode", key.chromaticAberrationMode)
+  setFloatUniform("surfaceProfile", key.surfaceProfile.uniformValue)
+  setFloatUniform("chromaticAberrationMode", key.chromaticAberrationMode.uniformValue)
   setFloatUniform("contrast", key.contrast)
   setFloatUniform("whitePoint", key.whitePoint)
   setFloatUniform("chromaMultiplier", key.chromaMultiplier)
@@ -437,9 +457,9 @@ internal fun RuntimeShaderUniformProvider.setRefractionDetailUniforms(
   setFloatUniform("refractionStrength", key.refractionStrength)
   setFloatUniform("refractionFoldStrength", key.refractionFoldStrength)
   setFloatUniform("refractionHeight", key.refractionHeightPx)
-  setFloatUniform("edgeRefractionWidth", key.edgeRefractionWidthPx)
+  setFloatUniform("edgeRefractionWidth", key.refractionProfile.uniformValue)
   setFloatUniform("refractionScale", key.refractionScalePx)
-  setFloatUniform("surfaceProfile", key.surfaceProfile)
+  setFloatUniform("surfaceProfile", key.surfaceProfile.uniformValue)
   setRefractionDetailOnlyUniforms(key)
   key.mergedField?.let { setMergedFieldUniforms(it, includeOptics = true, scratch = scratch) }
 }

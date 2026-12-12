@@ -33,9 +33,16 @@ class GlassClustersTest {
   private val material = resolveGlassStyle(effect, Size(100f, 40f), Density(1f), LayoutDirection.Ltr)
   private val key = glassMergeKey(HazeInput.Content, true, 0.5f, effect, material, LayoutDirection.Ltr)
 
+  private val identities = mutableMapOf<Int, GlassMemberNode>()
+
+  private fun identity(index: Int): GlassMemberNode = identities.getOrPut(index) { glassTestMemberNode() }
+
+  private val GlassMemberSnapshot.index: Int
+    get() = identities.entries.single { it.value === identity }.key
+
   private fun member(index: Int, left: Float = index * 110f, top: Float = 0f) = member(index, Rect(left, top, left + 100f, top + 40f))
 
-  private fun member(index: Int, rect: Rect) = GlassMemberSnapshot(index, rect, key, material, translationOnly = true, layoutRect = rect)
+  private fun member(index: Int, rect: Rect) = GlassMemberSnapshot(identity(index), rect, key, material, translationOnly = true, layoutRect = rect)
 
   @Test
   fun inflatedForInteractionScale_growsByPivotWorstCase() {
@@ -69,7 +76,7 @@ class GlassClustersTest {
   fun cluster_nonTranslationTransformKeepsMemberSeparate() {
     val rotated = member(1, 100f).copy(translationOnly = false)
     val result = clusterGlassMembers(listOf(member(0), rotated, member(2, 200f)), 40f)
-    assertThat(result.surfaces.map { surface -> surface.members.map { it.identity } })
+    assertThat(result.surfaces.map { surface -> surface.members.map { it.index } })
       .containsExactly(listOf(0), listOf(1), listOf(2))
   }
 
@@ -77,34 +84,34 @@ class GlassClustersTest {
   fun cluster_interveningSurfaceSplitsClusterToPreserveOrder() {
     val other = member(1, 0f, 100f).copy(key = key.copy(alpha = 0.4f))
     val result = clusterGlassMembers(listOf(member(0, 0f), other, member(2, 100f)), 40f)
-    assertThat(result.surfaces.map { surface -> surface.members.map { it.identity } })
+    assertThat(result.surfaces.map { surface -> surface.members.map { it.index } })
       .containsExactly(listOf(0), listOf(1), listOf(2))
-    val capped = listOf(member(0), member(1), member(2), other.copy(identity = 3), member(4, 330f), member(5, 440f))
-    assertThat(clusterGlassMembers(capped, 40f).surfaces.map { surface -> surface.members.map { it.identity } })
+    val capped = listOf(member(0), member(1), member(2), other.copy(identity = identity(3)), member(4, 330f), member(5, 440f))
+    assertThat(clusterGlassMembers(capped, 40f).surfaces.map { surface -> surface.members.map { it.index } })
       .containsExactly(listOf(0, 1, 2), listOf(3), listOf(4, 5))
     assertThat(clusterGlassMembers(capped, 40f).overflow).isEmpty()
   }
 
   @Test
   fun clusterGlassMembers_interveningSurface_capsEachRunAtFour() {
-    val x = member(1, 0f, 100f).copy(identity = "x", key = key.copy(alpha = 0.4f))
+    val x = member(1, 0f, 100f).copy(identity = identity(-1), key = key.copy(alpha = 0.4f))
     val result = clusterGlassMembers(listOf(member(0), x) + (1..5).map { member(it) }, 40f)
-    assertThat(result.surfaces.map { surface -> surface.members.map { it.identity } })
-      .containsExactly(listOf(0), listOf("x"), listOf(1, 2, 3, 4), listOf(5))
+    assertThat(result.surfaces.map { surface -> surface.members.map { it.index } })
+      .containsExactly(listOf(0), listOf(-1), listOf(1, 2, 3, 4), listOf(5))
     assertThat(result.overflow.single().excessCount).isEqualTo(1)
 
     // Two over-long runs in one component sum their excess.
     val twoRuns = clusterGlassMembers((0..4).map { member(it) } + x + (5..9).map { member(it) }, 40f)
-    assertThat(twoRuns.surfaces.map { surface -> surface.members.map { it.identity } })
-      .containsExactly(listOf(0, 1, 2, 3), listOf(4), listOf("x"), listOf(5, 6, 7, 8), listOf(9))
+    assertThat(twoRuns.surfaces.map { surface -> surface.members.map { it.index } })
+      .containsExactly(listOf(0, 1, 2, 3), listOf(4), listOf(-1), listOf(5, 6, 7, 8), listOf(9))
     assertThat(twoRuns.overflow.single().excessCount).isEqualTo(2)
   }
 
   @Test
   fun cluster_linkedOrNearMembersMergeOnlyWithEqualKeys() {
-    val first = member(0, 0f).copy(identity = "first")
+    val first = member(0, 0f)
     // 300 px away, well beyond the 40 px merge distance: only the link can merge it.
-    val linked = member(1, 400f).copy(identity = "linked", link = first.identity)
+    val linked = member(1, 400f).copy(link = first.identity)
     assertThat(clusterGlassMembers(listOf(first, linked), 40f).surfaces.map { it.members.size })
       .containsExactly(2)
 
@@ -147,7 +154,7 @@ class GlassClustersTest {
   @Test
   fun cluster_chainUsesConnectedComponents() {
     val result = clusterGlassMembers(List(3) { member(it) }, 40f)
-    assertThat(result.surfaces.single().members.map { it.identity }).containsExactly(0, 1, 2)
+    assertThat(result.surfaces.single().members.map { it.index }).containsExactly(0, 1, 2)
   }
 
   @Test
@@ -158,14 +165,14 @@ class GlassClustersTest {
       key.copy(qualityFraction = 1f),
       key.copy(optics = key.optics.copy(depth = OpticalSizeValue.Fixed(0.3f))),
       key.copy(resolvedOptics = key.resolvedOptics.copy(depth = 0.3f)),
-      key.copy(surfaceProfile = 2f),
+      key.copy(surfaceProfile = SurfaceProfile.Concave),
       key.copy(specularIntensity = 0.123f),
       key.copy(specularExponent = 3f),
       key.copy(edgeShadow = Color.Red),
       key.copy(edgeSoftnessPx = 12f),
       key.copy(ambientResponse = 0.123f),
       key.copy(chromaticAberrationStrength = 0.123f),
-      key.copy(chromaticAberrationMode = 2f),
+      key.copy(chromaticAberrationMode = ChromaticAberrationMode.Full),
       key.copy(contrast = 0.123f),
       key.copy(whitePoint = 0.123f),
       key.copy(chromaMultiplier = 0.123f),
@@ -261,13 +268,13 @@ class GlassClustersTest {
       val members = List(count) { member(it) }
       val result = clusterGlassMembers(members, 40f)
       assertThat(result.surfaces.map { it.members.size }).isEqualTo(listOf(4) + List(count - 4) { 1 })
-      assertThat(result.surfaces.first().members.map { it.identity }).containsExactly(0, 1, 2, 3)
+      assertThat(result.surfaces.first().members.map { it.index }).containsExactly(0, 1, 2, 3)
       assertThat(result.overflow.single().excessCount).isEqualTo(count - 4)
       val moved = members.map { it.copy(rect = it.rect.translate(10f, 10f)) }
-      assertThat(clusterGlassMembers(moved, 40f).surfaces.first().members.map { it.identity })
+      assertThat(clusterGlassMembers(moved, 40f).surfaces.first().members.map { it.index })
         .containsExactly(0, 1, 2, 3)
       val reattached = members.drop(1) + members.first()
-      assertThat(clusterGlassMembers(reattached, 40f).surfaces.first().members.map { it.identity })
+      assertThat(clusterGlassMembers(reattached, 40f).surfaces.first().members.map { it.index })
         .containsExactly(1, 2, 3, 4)
     }
   }
@@ -316,7 +323,7 @@ class GlassClustersTest {
     assertThat(model.translatedTo(members, members.map { it.copy(rect = it.rect.translate(5f, 0f)) }, null)).isNull()
     assertThat(model.translatedTo(members, moved(10f).reversed(), null)).isNull()
     assertThat(model.translatedTo(members, moved(10f).drop(1), null)).isNull()
-    assertThat(model.translatedTo(members, moved(10f).map { it.copy(identity = it.identity.toString()) }, null)).isNull()
+    assertThat(model.translatedTo(members, moved(10f).map { it.copy(identity = glassTestMemberNode()) }, null)).isNull()
     assertThat(model.translatedTo(members, moved(10f).mapIndexed { i, it -> if (i == 1) it.copy(fading = true) else it }, null)).isNull()
     assertThat(model.translatedTo(emptyList(), emptyList(), null)).isNull()
   }
@@ -338,7 +345,7 @@ class GlassClustersTest {
 
   private fun grouped(index: Int, left: Float, groupKey: Any? = "group") = member(index, left).copy(groupKey = groupKey)
 
-  private fun GlassClusterModel.units() = surfaces.map { surface -> surface.groups.map { unit -> unit.map { it.identity } } }
+  private fun GlassClusterModel.units() = surfaces.map { surface -> surface.groups.map { unit -> unit.map { it.index } } }
 
   @Test
   fun cluster_ungroupedMembersFormSingletonUnits() {
@@ -351,7 +358,7 @@ class GlassClustersTest {
     // 200 px apart, well beyond the 40 px merge distance: only the shared group key joins them.
     val result = clusterGlassMembers(listOf(grouped(0, 0f), grouped(1, 300f)), 40f)
     assertThat(result.units()).containsExactly(listOf(listOf(0, 1)))
-    assertThat(result.surfaces.single().members.map { it.identity }).containsExactly(0, 1)
+    assertThat(result.surfaces.single().members.map { it.index }).containsExactly(0, 1)
   }
 
   @Test
@@ -399,7 +406,7 @@ class GlassClustersTest {
   fun cluster_fadingOrNonTranslationMemberLeavesGroup() {
     for (excluded in listOf(grouped(1, 110f).copy(fading = true), grouped(1, 110f).copy(translationOnly = false))) {
       val result = clusterGlassMembers(listOf(grouped(0, 0f), excluded, grouped(2, 220f)), 40f)
-      assertThat(result.surfaces.flatMap { it.groups }.map { unit -> unit.map { it.identity } })
+      assertThat(result.surfaces.flatMap { it.groups }.map { unit -> unit.map { it.index } })
         .containsExactly(listOf(0), listOf(1), listOf(2))
     }
   }
@@ -412,7 +419,7 @@ class GlassClustersTest {
     val neighbour = member(1, Rect(142f, 0f, 242f, 40f))
 
     val grown = clusterGlassMembers(listOf(pressed, neighbour), 40f)
-    assertThat(grown.surfaces.single().members.map { it.identity }).containsExactly(0, 1)
+    assertThat(grown.surfaces.single().members.map { it.index }).containsExactly(0, 1)
     assertThat(clusterGlassMembers(listOf(member(0, layout), neighbour), 40f).surfaces.size).isEqualTo(2)
   }
 
@@ -430,7 +437,7 @@ class GlassClustersTest {
 
     assertThat(listOf(first, pressed).glassGroupRect().edges()).isCloseTo(listOf(-40f, -4f, 440f, 44f))
     // The drawn group ends at 440, a gap of 10.
-    assertThat(clusterGlassMembers(listOf(first, pressed, neighbour), 40f).surfaces.single().members.map { it.identity })
+    assertThat(clusterGlassMembers(listOf(first, pressed, neighbour), 40f).surfaces.single().members.map { it.index })
       .containsExactly(0, 1, 2)
     // Ungrouped, the pressed member's own rect ends at 410, a gap of 40.
     val ungrouped = listOf(first.copy(groupKey = null), pressed.copy(groupKey = null), neighbour)

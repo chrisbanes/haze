@@ -8,6 +8,12 @@ import kotlin.math.sqrt
 
 internal const val GLASS_FULL_RESOLUTION_SCALE = 1f
 
+@Suppress("DEPRECATION")
+internal fun HazePerformanceMode.glassQualityFraction(): Float = when (this) {
+  HazePerformanceMode.Adaptive -> HazePerformanceMode.Default.glassQualityFraction()
+  is HazePerformanceMode.Fixed -> qualityFraction
+}
+
 private const val MIN_FIXED_PIXEL_FRACTION = 0.25f
 private const val MAX_FIXED_PIXEL_FRACTION = 1f
 
@@ -45,5 +51,5 @@ internal fun HazePerformanceMode.resolveGlassLayerBlurSigma(): Float = when (thi
 @Suppress("DEPRECATION")
 internal fun HazePerformanceMode.usesCircularCornerOptics(): Boolean = when (this) {
   HazePerformanceMode.Adaptive -> HazePerformanceMode.Default.usesCircularCornerOptics()
-  is HazePerformanceMode.Fixed -> qualityFraction < (HazePerformanceMode.Balanced as HazePerformanceMode.Fixed).qualityFraction
+  is HazePerformanceMode.Fixed -> qualityFraction < HazePerformanceMode.Balanced.glassQualityFraction()
 }

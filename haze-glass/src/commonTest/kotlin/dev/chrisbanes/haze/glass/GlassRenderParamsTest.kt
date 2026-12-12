@@ -93,29 +93,29 @@ class GlassRenderParamsTest {
   fun edgeWidth_resolvesIndependentlyOfMaterialSizeAndSurfaceHeight() {
     for (size in listOf(Size(240f, 64f), Size(280f, 176f), Size.Zero)) {
       val optics = GlassOptics(refractionProfile = RefractionProfile.Edge(28.dp))
-      assertThat(resolveGlassOptics(optics, size, Density(3f)).edgeRefractionWidthPx)
-        .isEqualTo(84f)
+      assertThat(resolveGlassOptics(optics, size, Density(3f)).refractionProfile)
+        .isEqualTo(ResolvedRefractionProfile.Edge(84f))
       assertThat(
         resolveGlassOptics(optics.copy(refractionHeightFraction = 0f), size, Density(3f))
-          .edgeRefractionWidthPx,
-      ).isEqualTo(84f)
-      assertThat(resolveGlassOptics(GlassOptics(), size, Density(3f)).edgeRefractionWidthPx)
-        .isEqualTo(-1f)
+          .refractionProfile,
+      ).isEqualTo(ResolvedRefractionProfile.Edge(84f))
+      assertThat(resolveGlassOptics(GlassOptics(), size, Density(3f)).refractionProfile)
+        .isEqualTo(ResolvedRefractionProfile.Surface)
       assertThat(
         resolveGlassOptics(
           optics.copy(refractionProfile = RefractionProfile.Edge(0.dp)),
           size,
           Density(3f),
-        ).edgeRefractionWidthPx,
-      ).isEqualTo(0f)
+        ).refractionProfile,
+      ).isEqualTo(ResolvedRefractionProfile.Edge(0f))
     }
     assertThat(
       resolveGlassOptics(
         GlassOptics(refractionProfile = RefractionProfile.Edge(Float.MAX_VALUE.dp)),
         Size(200f, 100f),
         Density(3f),
-      ).edgeRefractionWidthPx,
-    ).isEqualTo(16_384f)
+      ).refractionProfile,
+    ).isEqualTo(ResolvedRefractionProfile.Edge(16_384f))
   }
 
   @Test
@@ -1463,11 +1463,10 @@ class GlassRenderParamsTest {
         assertThat(params.refractionStrength).isEqualTo(resolved.refractionStrength)
         assertThat(params.refractionScalePx).isEqualTo(resolved.refractionScalePx * scaleFactor)
         assertThat(params.refractionHeightPx).isEqualTo(resolved.refractionHeightPx * scaleFactor)
-        assertThat(params.edgeRefractionWidthPx).isEqualTo(
-          if (resolved.edgeRefractionWidthPx >= 0f) {
-            resolved.edgeRefractionWidthPx * scaleFactor
-          } else {
-            -1f
+        assertThat(params.refractionProfile).isEqualTo(
+          when (val profile = resolved.refractionProfile) {
+            ResolvedRefractionProfile.Surface -> ResolvedRefractionProfile.Surface
+            is ResolvedRefractionProfile.Edge -> ResolvedRefractionProfile.Edge(profile.widthPx * scaleFactor)
           },
         )
         assertThat(params.blurRadiusPx).isEqualTo(resolved.blurRadiusPx * scaleFactor)
@@ -1541,9 +1540,9 @@ class GlassRenderParamsTest {
 
     assertThat(params.refractionScalePx).isEqualTo(12f)
     assertThat(params.refractionHeightPx).isEqualTo(12.5f)
-    assertThat(params.edgeRefractionWidthPx).isEqualTo(28f)
-    assertThat(params.opticalEffectKey().edgeRefractionWidthPx).isEqualTo(28f)
-    assertThat(params.refractionDetailEffectKey().edgeRefractionWidthPx).isEqualTo(28f)
+    assertThat(params.refractionProfile).isEqualTo(ResolvedRefractionProfile.Edge(28f))
+    assertThat(params.opticalEffectKey().refractionProfile).isEqualTo(ResolvedRefractionProfile.Edge(28f))
+    assertThat(params.refractionDetailEffectKey().refractionProfile).isEqualTo(ResolvedRefractionProfile.Edge(28f))
     assertThat(params.refractionFoldStrength).isEqualTo(0.4f)
     assertThat(params.blurRadiusPx).isEqualTo(10f)
     assertThat(params.opticalEffectKey().refractionScalePx).isEqualTo(12f)
@@ -2126,8 +2125,8 @@ class GlassRenderParamsTest {
     progressive = null,
     refractionHeightPx = 25f,
     chromaticAberrationStrength = 0f,
-    surfaceProfile = 0.5f,
-    chromaticAberrationMode = 0f,
+    surfaceProfile = SurfaceProfile.Circle,
+    chromaticAberrationMode = ChromaticAberrationMode.Simple,
     contrast = 1f,
     whitePoint = 1f,
     chromaMultiplier = 1f,

@@ -3,43 +3,55 @@
 
 package dev.chrisbanes.haze.glass
 
-import dev.chrisbanes.haze.InternalHazeApi
+import kotlin.jvm.JvmInline
+
+@JvmInline
+internal value class GlassDirtyMask(private val value: Long = 0L) {
+  operator fun plus(flag: Long): GlassDirtyMask = GlassDirtyMask(value or flag)
+
+  operator fun minus(flag: Long): GlassDirtyMask = GlassDirtyMask(value and flag.inv())
+
+  operator fun contains(flag: Long): Boolean = (flag and value) == flag
+
+  fun any(flag: Long): Boolean = (flag and value) != 0L
+
+  fun isEmpty(): Boolean = value == 0L
+}
 
 @Suppress("ConstPropertyName", "ktlint:standard:property-naming")
-@OptIn(InternalHazeApi::class)
 internal object GlassDirtyFields {
-  const val Optics: Int = 0b1
-  const val SpecularIntensity: Int = Optics shl 1
-  const val AmbientResponse: Int = SpecularIntensity shl 1
-  const val BackgroundColor: Int = AmbientResponse shl 1
-  const val Tint: Int = BackgroundColor shl 1
-  const val EdgeSoftness: Int = Tint shl 1
-  const val EdgeShadow: Int = EdgeSoftness shl 1
-  const val LightPosition: Int = EdgeShadow shl 1
-  const val ChromaticAberration: Int = LightPosition shl 1
-  const val Shape: Int = ChromaticAberration shl 1
-  const val SurfaceProfile: Int = Shape shl 1
-  const val ChromaticAberrationMode: Int = SurfaceProfile shl 1
-  const val Alpha: Int = ChromaticAberrationMode shl 1
-  const val Contrast: Int = Alpha shl 1
-  const val WhitePoint: Int = Contrast shl 1
-  const val ChromaMultiplier: Int = WhitePoint shl 1
-  const val ContentNormalBlend: Int = ChromaMultiplier shl 1
-  const val SpecularExponent: Int = ContentNormalBlend shl 1
-  const val FresnelExponent: Int = SpecularExponent shl 1
-  const val Style: Int = FresnelExponent shl 1
-  const val InteractionLayerBounds: Int = Style shl 1
-  const val Interaction: Int = InteractionLayerBounds shl 1
-  const val RuntimeEffectFactory: Int = Interaction shl 1
-  const val PerformanceMode: Int = RuntimeEffectFactory shl 1
-  const val Accessibility: Int = PerformanceMode shl 1
-  const val MergedField: Int = Accessibility shl 1
-  const val OpticalSize: Int = MergedField shl 1
-  const val DrawOutset: Int = OpticalSize shl 1
-  const val RimHighlight: Int = DrawOutset shl 1
-  const val EdgeOutline: Int = RimHighlight shl 1
+  const val Optics: Long = 0b1L
+  const val SpecularIntensity: Long = Optics shl 1
+  const val AmbientResponse: Long = SpecularIntensity shl 1
+  const val BackgroundColor: Long = AmbientResponse shl 1
+  const val Tint: Long = BackgroundColor shl 1
+  const val EdgeSoftness: Long = Tint shl 1
+  const val EdgeShadow: Long = EdgeSoftness shl 1
+  const val LightPosition: Long = EdgeShadow shl 1
+  const val ChromaticAberration: Long = LightPosition shl 1
+  const val Shape: Long = ChromaticAberration shl 1
+  const val SurfaceProfile: Long = Shape shl 1
+  const val ChromaticAberrationMode: Long = SurfaceProfile shl 1
+  const val Alpha: Long = ChromaticAberrationMode shl 1
+  const val Contrast: Long = Alpha shl 1
+  const val WhitePoint: Long = Contrast shl 1
+  const val ChromaMultiplier: Long = WhitePoint shl 1
+  const val ContentNormalBlend: Long = ChromaMultiplier shl 1
+  const val SpecularExponent: Long = ContentNormalBlend shl 1
+  const val FresnelExponent: Long = SpecularExponent shl 1
+  const val Style: Long = FresnelExponent shl 1
+  const val InteractionLayerBounds: Long = Style shl 1
+  const val Interaction: Long = InteractionLayerBounds shl 1
+  const val RuntimeEffectFactory: Long = Interaction shl 1
+  const val PerformanceMode: Long = RuntimeEffectFactory shl 1
+  const val Accessibility: Long = PerformanceMode shl 1
+  const val MergedField: Long = Accessibility shl 1
+  const val OpticalSize: Long = MergedField shl 1
+  const val DrawOutset: Long = OpticalSize shl 1
+  const val RimHighlight: Long = DrawOutset shl 1
+  const val EdgeOutline: Long = RimHighlight shl 1
 
-  const val InvalidateFlags: Int =
+  const val InvalidateFlags: Long =
     Optics or
       SpecularIntensity or
       AmbientResponse or
@@ -66,12 +78,14 @@ internal object GlassDirtyFields {
       Accessibility or
       MergedField or OpticalSize or DrawOutset or RimHighlight or EdgeOutline
 
-  const val LayerBoundsFlags: Int =
+  const val LayerBoundsFlags: Long =
     Optics or ChromaticAberration or EdgeSoftness or Shape or InteractionLayerBounds or Accessibility or
       MergedField or OpticalSize or DrawOutset
 
-  const val All: Int = InvalidateFlags or LayerBoundsFlags
+  const val All: Long = InvalidateFlags or LayerBoundsFlags
 
-  const val StyleResolutionFlags: Int = InvalidateFlags and Interaction.inv()
-  const val ClipDecisionFlags: Int = Shape or EdgeSoftness or Accessibility
+  const val DelegateSelectionFlags: Long = RuntimeEffectFactory
+
+  const val StyleResolutionFlags: Long = InvalidateFlags and Interaction.inv()
+  const val ClipDecisionFlags: Long = Shape or EdgeSoftness or Accessibility
 }

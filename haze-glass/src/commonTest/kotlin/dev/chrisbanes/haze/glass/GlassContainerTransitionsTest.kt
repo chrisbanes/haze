@@ -103,8 +103,8 @@ class GlassContainerTransitionsTest {
     val material = resolveGlassStyle(effect, Size(100f, 80f), Density(1f), LayoutDirection.Ltr).copy(cornerRadii = CornerRadii(20f, 20f, 20f, 20f))
     val key = glassMergeKey(HazeInput.Content, true, 0.5f, effect, material, LayoutDirection.Ltr)
     // A neighbour pressed to 0.94 about its centre.
-    val neighbour = GlassMemberSnapshot(0, Rect(43f, 62.4f, 137f, 137.6f), key, material, translationOnly = true, layoutRect = Rect(40f, 60f, 140f, 140f))
-    val member = GlassMemberSnapshot(1, Rect(150f, 60f, 250f, 140f), key, material, translationOnly = true, layoutRect = Rect(150f, 60f, 250f, 140f))
+    val neighbour = GlassMemberSnapshot(glassTestMemberNode(), Rect(43f, 62.4f, 137f, 137.6f), key, material, translationOnly = true, layoutRect = Rect(40f, 60f, 140f, 140f))
+    val member = GlassMemberSnapshot(glassTestMemberNode(), Rect(150f, 60f, 250f, 140f), key, material, translationOnly = true, layoutRect = Rect(150f, 60f, 250f, 140f))
     val (rect, morphed) = member.morphedFrom(neighbour, 0f)
     assertThat(rect).isEqualTo(Rect(43f, 62.4f, 137f, 137.6f))
     assertThat(morphed.cornerRadii.topLeft).isCloseTo(18.8f, 0.001f)
@@ -141,7 +141,7 @@ class GlassContainerTransitionsTest {
     val material = resolveGlassStyle(effect, Size(100f, 80f), Density(1f), LayoutDirection.Ltr)
     val key = glassMergeKey(HazeInput.Content, true, 0.5f, effect, material, LayoutDirection.Ltr)
     fun node(groupKey: Any?) = GlassMemberNode(GlassMemberBinding(HazeInput.Content, true), GlassMemberTransition.MatchedGeometry, groupKey)
-    fun snapshot(identity: Any, left: Float, groupKey: Any?) = Rect(left, 60f, left + 100f, 140f).let {
+    fun snapshot(identity: GlassMemberNode, left: Float, groupKey: Any?) = Rect(left, 60f, left + 100f, 140f).let {
       GlassMemberSnapshot(identity, it, key, material, translationOnly = true, layoutRect = it, groupKey = groupKey)
     }
     val a = snapshot(node("group"), 40f, "group")
@@ -161,3 +161,6 @@ class GlassContainerTransitionsTest {
     return (0L..animation.durationNanos step 16_000_000L).maxOf { animation.getValueFromNanos(it) }
   }
 }
+
+internal fun glassTestMemberNode(): GlassMemberNode =
+  GlassMemberNode(GlassMemberBinding(HazeInput.Content, true), GlassMemberTransition.None)

@@ -41,7 +41,7 @@ internal class GlassContainerRenderer(private val owner: GlassContainerNode) {
     var bounds: Rect,
     var inputs: List<HazeEffectSurface>,
   )
-  private val slots = mutableMapOf<List<Any>, Slot>()
+  private val slots = mutableMapOf<List<GlassContainerParticipant>, Slot>()
   private var drawn = emptyList<Pair<Rect, GlassRuntimeEffect>>()
   private var reconciledModel: GlassClusterModel? = null
   private var reconciledGroupChecks = emptyList<() -> Boolean>()
@@ -215,10 +215,17 @@ private fun GlassCluster.drawsOwnSurface(): Boolean =
 
 /** Live members whose inputs draw the cluster; a lone fading ghost draws through its borrowed anchor. */
 private fun GlassCluster.drawingNodes(): List<GlassMemberNode> =
-  members.mapNotNull { it.identity as? GlassMemberNode }.ifEmpty { listOf((members.first().identity as GlassMemberGhost).anchor) }
+  members.mapNotNull { it.identity as? GlassMemberNode }.ifEmpty {
+    listOf(
+      when (val identity = members.first().identity) {
+        is GlassMemberNode -> identity
+        is GlassMemberGhost -> identity.anchor
+      },
+    )
+  }
 
 /** A borrowed anchor is part of the key, so its departure disposes the slot. */
-private fun GlassCluster.slotKey(): List<Any> = (members.map { it.identity } + drawingNodes()).distinct()
+private fun GlassCluster.slotKey(): List<GlassContainerParticipant> = (members.map { it.identity } + drawingNodes()).distinct()
 
 private fun GlassMemberNode.drawInputsCheck(): () -> Boolean {
   val surface = binding.surface
@@ -360,9 +367,8 @@ private class GlassGroupDraw(private val unit: List<GlassMemberSnapshot>, privat
     val node = when (val identity = member.identity) {
       is GlassMemberNode -> identity
       is GlassMemberGhost -> identity.anchor
-      else -> null
     }
-    return node?.takeIf { it.isAttached }?.requireDensity() ?: density()
+    return node.takeIf { it.isAttached }?.requireDensity() ?: density()
   }
 
   private fun resolveCornerRadii(): CornerRadii {
