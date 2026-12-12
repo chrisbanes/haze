@@ -1,9 +1,11 @@
 """Run with: python3 -m unittest discover -s internal/benchmark -p 'test_fixreport.py'."""
 
+import io
 import json
 import os
 import tempfile
 import unittest
+from contextlib import redirect_stderr
 
 from gpu_power_ab.fixreport import load, report
 
@@ -14,8 +16,8 @@ def write_fixture(tmp, rows):
     root = os.path.join(tmp, "root")
     os.makedirs(data)
     with open(os.path.join(data, "windows.jsonl"), "w") as f:
-        for label, window in rows:
-            f.write(json.dumps({"label": label, "window": window}) + "\n")
+        for i, (label, window) in enumerate(rows):
+            f.write(json.dumps({"label": label, "iter": i, "window": window}) + "\n")
     bench = {"benchmarks": [{"sampledMetrics": {"frameDurationCpuMs": {"P50": 2.0}}}]}
     for label in {label for label, _ in rows}:
         inv = os.path.join(root, label)
@@ -26,7 +28,7 @@ def write_fixture(tmp, rows):
 
 
 class FixReportTest(unittest.TestCase):
-    def test_load_skipsIterationsWithoutGpuRail(self):
+    def test_load_keepsOtherMetricsWithoutGpuRail(self):
         with tempfile.TemporaryDirectory() as tmp:
             data, root = write_fixture(
                 tmp,
@@ -35,8 +37,84 @@ class FixReportTest(unittest.TestCase):
                     ("ctl-r1/lazyContainerScroll", {"gpu:freq_avg_khz": 1.0}),
                 ],
             )
-            med = load(data, root)
+            with redirect_stderr(io.StringIO()) as errors:
+                med = load(data, root)
         self.assertEqual(med[("ctl", "r1", "lazyContainerScroll")]["gpu_mW"], 100.0)
+        self.assertEqual(med[("ctl", "r1", "lazyContainerScroll")]["freq_MHz"], 0.001)
+        self.assertIn("WARNING", errors.getvalue())
+        self.assertIn("ctl-r1/lazyContainerScroll", errors.getvalue())
+        self.assertIn("iter 1", errors.getvalue())
+
+    def test_load_usesOnlyPresentSamples(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            data, root = write_fixture(tmp, [
+                ("ctl-r1/m", {"rail_uW:gpu": 0, "gpu:waitForever_sum_ms": 6, "gpu:waitForever_n": 2}),
+                ("ctl-r1/m", {"rail_uW:gpu": 1000, "gpu:waitForever_n": 3, "rail_uW:gpu.l2": 8000}),
+                ("ctl-r1/m", {"rail_uW:gpu": 2000, "gpu:waitForever_sum_ms": 10, "gpu:freq_avg_khz": 200000}),
+                ("ctl-r1/m", {"rail_uW:gpu": 3000, "gpu:waitForever_n": 0, "gpu:waitForever_sum_ms": 0}),
+            ])
+            values = load(data, root)["ctl", "r1", "m"]
+        self.assertEqual(values["gpu_mW"], 1.5)
+        self.assertEqual(values["gpuL2_mW"], 8)
+        self.assertEqual(values["freq_MHz"], 200)
+        self.assertEqual(values["wait_ms"], 3)
+
+    def test_report_missingTelemetryIsNotAnImprovement(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            data, root = write_fixture(tmp, [
+                ("ctl-r1/m", {"rail_uW:gpu": 100000, "gpu:freq_avg_khz": 200000,
+                              "rail_uW:gpu.l2": 8000, "gpu:waitForever_n": 2, "gpu:waitForever_sum_ms": 1}),
+                ("v-r1/m", {"rail_uW:gpu": 100000}),
+            ])
+            text = report(load(data, root))
+        row = next(line for line in text.splitlines() if line.startswith("v "))
+        self.assertEqual(row.count("n/a"), 3)
+        self.assertNotIn("-100", row)
+        self.assertIn("iters=1 pairs=1/1", row)
+
+    def test_report_flagsMissingRailRoundAndKeepsFrequency(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            data, root = write_fixture(tmp, [
+                ("ctl-r1/m", {"rail_uW:gpu": 100000}),
+                ("ctl-r2/m", {"rail_uW:gpu": 100000}),
+                ("v-r1/m", {"rail_uW:gpu": 110000}),
+                ("v-r2/m", {"gpu:freq_avg_khz": 150000}),
+            ])
+            with redirect_stderr(io.StringIO()) as errors:
+                text = report(load(data, root))
+        self.assertIn("v-r2/m", errors.getvalue())
+        self.assertRegex(text, r"WARNING.*gpu_mW.*v.*r2")
+        row = next(line for line in text.splitlines() if line.startswith("v "))
+        self.assertIn("iters=2", row)
+        self.assertIn("+10.0% [+10] incomplete (1/2 pairs)", row)
+        self.assertIn("150.00", row)
+
+    def test_report_flagsMissingVariantAndControlRounds(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            data, root = write_fixture(tmp, [
+                ("ctl-r1/m", {"rail_uW:gpu": 100000}),
+                ("v-r1/m", {"rail_uW:gpu": 120000}),
+                ("ctl-r2/m", {"rail_uW:gpu": 100000}),
+                ("v-r3/m", {"rail_uW:gpu": 100000}),
+            ])
+            text = report(load(data, root))
+        self.assertRegex(text, r"WARNING.*v.*r2")
+        self.assertRegex(text, r"WARNING.*ctl.*r3")
+        row = next(line for line in text.splitlines() if line.startswith("v "))
+        self.assertIn("iters=2 pairs=1/3", row)
+        self.assertIn("+20.0% [+20] incomplete", row)
+
+    def test_report_zeroControlHasNoPercentageOrSpread(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            data, root = write_fixture(tmp, [
+                ("ctl-r1/m", {"rail_uW:gpu": 0}),
+                ("ctl-r2/m", {"rail_uW:gpu": 100000}),
+                ("v-r1/m", {"rail_uW:gpu": 100000}),
+                ("v-r2/m", {"rail_uW:gpu": 90000}),
+            ])
+            text = report(load(data, root))
+        self.assertIn("-10.0% [-10] incomplete (1/2 pairs)", text)
+        self.assertNotIn("A/A control", text)
 
     def test_report_deltaAgainstSameRoundControl(self):
         with tempfile.TemporaryDirectory() as tmp:

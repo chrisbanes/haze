@@ -7,62 +7,116 @@ invocation's benchmark JSON for CPU frame P50. Every invocation reduces to its i
 first; a variant's change is against the control of the same round, then averaged over rounds.
 """
 
-import glob
 import json
 import statistics as st
 import sys
-from collections import defaultdict
+from collections import Counter, defaultdict
+from pathlib import Path
 
 METRICS = ["gpu_mW", "gpuL2_mW", "wait_ms", "freq_MHz", "cpuP50_ms"]
 
 
 def load(data, root):
-    """Return {(variant, round, method): {metric: median over iterations}}."""
+    """Return iteration counts and per-metric medians by (variant, round, method)."""
     inv = defaultdict(lambda: defaultdict(list))
-    for line in open(f"{data}/windows.jsonl"):
-        r = json.loads(line)
-        label, method = r["label"].split("/")
-        variant, rnd = label.rsplit("-", 1)
-        w = r["window"]
-        if "rail_uW:gpu" not in w:
-            continue  # The rail counters can miss a short window; the iteration has no power to report.
-        n = max(w.get("gpu:waitForever_n", 0), 1)
-        m = inv[(variant, rnd, method)]
-        m["gpu_mW"].append(w["rail_uW:gpu"] / 1000)
-        m["gpuL2_mW"].append(w.get("rail_uW:gpu.l2", 0) / 1000)
-        m["wait_ms"].append(w.get("gpu:waitForever_sum_ms", 0) / n)
-        m["freq_MHz"].append(w.get("gpu:freq_avg_khz", 0) / 1000)
-    for (variant, rnd, method), m in inv.items():
-        js = glob.glob(f"{root}/{variant}-{rnd}/{method}/**/*benchmarkData.json", recursive=True)
-        b = json.load(open(js[0]))["benchmarks"][0]
-        m["cpuP50_ms"] = [b["sampledMetrics"]["frameDurationCpuMs"]["P50"]]
-    return {k: {mk: st.median(v) for mk, v in m.items()} for k, m in inv.items()}
+    counts = Counter()
+    with (Path(data) / "windows.jsonl").open() as windows:
+        for line in windows:
+            row = json.loads(line)
+            label, method = row["label"].split("/")
+            variant, rnd = label.rsplit("-", 1)
+            key = variant, rnd, method
+            counts[key] += 1
+            m = inv[key]
+            w = row["window"]
+            if "rail_uW:gpu" not in w:
+                print(f"WARNING {row['label']} iter {row['iter']}: missing rail_uW:gpu", file=sys.stderr)
+            for source, metric in (
+                ("rail_uW:gpu", "gpu_mW"),
+                ("rail_uW:gpu.l2", "gpuL2_mW"),
+                ("gpu:freq_avg_khz", "freq_MHz"),
+            ):
+                if source in w:
+                    m[metric].append(w[source] / 1000)
+            if "gpu:waitForever_sum_ms" in w and w.get("gpu:waitForever_n", 0) > 0:
+                m["wait_ms"].append(w["gpu:waitForever_sum_ms"] / w["gpu:waitForever_n"])
+
+    med = {}
+    for key, samples in inv.items():
+        variant, rnd, method = key
+        directory = Path(root) / f"{variant}-{rnd}" / method
+        report_path, = directory.rglob("*benchmarkData.json")
+        benchmark, = json.loads(report_path.read_text())["benchmarks"]
+        med[key] = {metric: st.median(values) for metric, values in samples.items()}
+        med[key]["iterations"] = counts[key]
+        cpu = benchmark.get("sampledMetrics", {}).get("frameDurationCpuMs", {})
+        if "P50" in cpu:
+            med[key]["cpuP50_ms"] = cpu["P50"]
+    return med
+
+
+def metric_cell(metric, variant, rounds, values, control, warnings):
+    samples = [m[metric] for m in values.values() if metric in m]
+    if not samples:
+        return "n/a"
+    cell = f"{st.mean(samples):.2f}"
+    if variant == "ctl":
+        return cell
+
+    deltas = []
+    missing = []
+    for rnd in rounds:
+        value = values.get(rnd, {}).get(metric)
+        baseline = control.get(rnd, {}).get(metric)
+        if value is not None and baseline:
+            deltas.append(value / baseline - 1)
+        elif rnd in values and rnd in control:
+            if value is None:
+                missing.append(f"{variant} {rnd}")
+            if not baseline:
+                missing.append(f"ctl {rnd}" + (" (zero)" if baseline == 0 else ""))
+    if missing:
+        warnings.append(f"WARNING {variant} {metric}: missing usable data for {', '.join(missing)}")
+    if deltas:
+        changes = ",".join(f"{100 * change:+.0f}" for change in deltas)
+        cell += f" {100 * st.mean(deltas):+.1f}% [{changes}]"
+    else:
+        cell += " n/a"
+    if len(deltas) != len(rounds):
+        cell += f" incomplete ({len(deltas)}/{len(rounds)} pairs)"
+    return cell
 
 
 def report(med):
-    variants = sorted({k[0] for k in med}, key=lambda v: (v != "ctl", v))
-    rounds = sorted({k[1] for k in med})
-    methods = sorted({k[2] for k in med})
     out = []
-    for method in methods:
+    for method in sorted({k[2] for k in med}):
+        by_variant = defaultdict(dict)
+        for (variant, rnd, name), metrics in med.items():
+            if name == method:
+                by_variant[variant][rnd] = metrics
+        rounds = sorted({rnd for values in by_variant.values() for rnd in values})
+        control = by_variant.get("ctl", {})
         out.append(f"\n== {method}")
-        out.append(f"{'variant':8}" + "".join(f"{x:>22}" for x in METRICS))
-        for v in variants:
-            if not any((v, r, method) in med for r in rounds):
-                continue  # No data for this method; st.mean of nothing would raise.
-            cells = []
-            for x in METRICS:
-                vals = [med[(v, r, method)][x] for r in rounds if (v, r, method) in med]
-                deltas = [
-                    med[(v, r, method)][x] / med[("ctl", r, method)][x] - 1
-                    for r in rounds
-                    if (v, r, method) in med and ("ctl", r, method) in med and med[("ctl", r, method)][x]
-                ]
-                d = "" if v == "ctl" or not deltas else f" {100 * st.mean(deltas):+5.1f}% [{','.join(f'{100 * y:+.0f}' for y in deltas)}]"
-                cells.append(f"{st.mean(vals):8.2f}{d}")
-            out.append(f"{v:8}" + "".join(f"{c:>22}" for c in cells))
-        if all(("ctl", r, method) in med for r in rounds) and len(rounds) > 1:
-            a = [med[("ctl", r, method)]["gpu_mW"] for r in rounds]
+        rows = [["variant", "coverage", *METRICS]]
+        warnings = []
+        for variant in sorted(by_variant, key=lambda v: (v != "ctl", v)):
+            values = by_variant[variant]
+            missing = [rnd for rnd in rounds if rnd not in values]
+            if missing:
+                warnings.append(f"WARNING {variant}: missing rounds {', '.join(missing)}")
+            iterations = sum(m["iterations"] for m in values.values())
+            pairs = len(values.keys() & control.keys())
+            coverage = f"iters={iterations} pairs={pairs}/{len(rounds)}"
+            cells = [metric_cell(x, variant, rounds, values, control, warnings) for x in METRICS]
+            rows.append([variant, coverage, *cells])
+        if not control:
+            warnings.append(f"WARNING ctl: missing rounds {', '.join(rounds)}")
+        widths = [max(map(len, column)) for column in zip(*rows)]
+        for row in rows:
+            out.append("  ".join(cell.ljust(width) for cell, width in zip(row, widths)).rstrip())
+        out.extend(warnings)
+        a = [control.get(rnd, {}).get("gpu_mW") for rnd in rounds]
+        if len(a) > 1 and all(a):
             out.append(f"   A/A control gpu_mW across rounds: {', '.join(f'{x:.1f}' for x in a)} (spread {100 * (max(a) / min(a) - 1):.1f}%)")
     return "\n".join(out)
 
