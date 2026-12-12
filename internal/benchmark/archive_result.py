@@ -31,10 +31,39 @@ def archive_result(
     ):
         shutil.copytree(source, destination / target)
 
-    reports = list((destination / "additional").rglob("*-benchmarkData.json"))
+    report = find_report(destination / "additional")
+    verify_benchmark(report, method, iterations, per_frame, positive, min_frames)
+
+    cases = [
+        case
+        for xml in (destination / "xml").rglob("TEST-*.xml")
+        for case in ElementTree.parse(xml).iter("testcase")
+    ]
+    if len(cases) != 1 or (
+        cases[0].get("classname"), cases[0].get("name")
+    ) != (class_name, method_name):
+        raise ValueError(f"Expected exactly one XML testcase for {method}")
+    if any(cases[0].find(tag) is not None for tag in ("failure", "error", "skipped")):
+        raise ValueError("XML testcase failed or was skipped")
+
+
+def find_report(directory: Path) -> Path:
+    reports = list(directory.rglob("*-benchmarkData.json"))
     if len(reports) != 1:
         raise ValueError(f"Expected one device JSON report, found {len(reports)}")
-    report = reports[0]
+    return reports[0]
+
+
+def verify_benchmark(
+    report: Path,
+    method: str,
+    iterations: int,
+    per_frame: dict[str, tuple[float, float]] | None = None,
+    positive: Iterable[str] = (),
+    min_frames: int = 1,
+) -> tuple[dict, set[Path]]:
+    """Return the verified AndroidX result and resolved trace paths without requiring Gradle XML."""
+    class_name, method_name = method.split("#")
     benchmarks = json.loads(report.read_text())["benchmarks"]
     if len(benchmarks) != 1:
         raise ValueError("Expected exactly one benchmark in the JSON report")
@@ -61,18 +90,6 @@ def archive_result(
                 )
     check_gates(metrics, per_frame or {}, positive)
 
-    cases = [
-        case
-        for xml in (destination / "xml").rglob("TEST-*.xml")
-        for case in ElementTree.parse(xml).iter("testcase")
-    ]
-    if len(cases) != 1 or (
-        cases[0].get("classname"), cases[0].get("name")
-    ) != (class_name, method_name):
-        raise ValueError(f"Expected exactly one XML testcase for {method}")
-    if any(cases[0].find(tag) is not None for tag in ("failure", "error", "skipped")):
-        raise ValueError("XML testcase failed or was skipped")
-
     traces = [
         item["filename"]
         for item in benchmark.get("profilerOutputs", [])
@@ -80,12 +97,15 @@ def archive_result(
     ]
     if len(traces) != iterations or len(set(traces)) != iterations:
         raise ValueError(f"Expected {iterations} distinct Perfetto trace references")
+    paths = set()
     for filename in traces:
         trace = (report.parent / filename).resolve()
         if not trace.is_relative_to(report.parent.resolve()) or not trace.is_file():
             raise ValueError(f"Missing or invalid trace: {filename}")
         if trace.stat().st_size == 0:
             raise ValueError(f"Empty trace: {filename}")
+        paths.add(trace)
+    return benchmark, paths
 
 
 def check_gates(

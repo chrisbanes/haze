@@ -814,28 +814,43 @@ out=internal/benchmark/build/gpu-power-ab/run1
 internal/benchmark/gpu_power_ab/ab.sh "$out" internal/benchmark/build/gpu-power-ab/schedule.txt
 ```
 
-`ab.sh` checks that every APK exists before it calls `adb`. It then disables the Google app, turns
-on fixed-performance mode, installs the benchmark APK once, and before each invocation waits for the
-battery to be at or below 30.0 C. On every exit, including interrupts, it turns fixed-performance
-mode off and re-enables the Google app only if it was enabled before the run. Each invocation must
-produce 8 iterations and 8 traces, or the script fails. It logs conditions to `$out/conditions.txt`.
+`ab.sh` reads the last schedule row even without a final newline. Before calling `adb`, it rejects
+empty or blank-only schedules and checks that every APK exists. It then disables the Google app,
+turns on fixed-performance mode and installs the benchmark APK once. Before each invocation it
+waits for a numeric battery temperature at or below 30.0 C and checks the complete window dump
+for a visible keyguard. A failed temperature or window query stops the run. The script logs
+conditions to `$out/conditions.txt`, marking optional thermal status as unavailable if its query
+fails. On exit, including interrupts, it turns fixed-performance mode off and re-enables the
+Google app only if it was enabled before the run.
+
+Each pull goes into `$out/<label>/.tmp.*`. The script checks for one JSON result matching the
+scheduled Glass method, 8 iterations, 8 runs per metric and a positive frame count in every
+iteration. Every sampled metric must have non-empty runs. The 8 referenced Perfetto traces must
+be distinct, non-empty and inside the report directory. Unreferenced traces on disk also fail
+verification. Only a verified pull moves to `$out/<label>/<method>`.
 
 | Exit code | Meaning |
 | --- | --- |
-| 1 | An `adb` command failed, or an invocation did not produce 8 iterations and 8 traces |
-| 2 | An APK is missing |
+| 1 | An `adb` command or archive verification failed |
+| 2 | An APK is missing or the schedule has no non-blank rows |
 | 3 | The keyguard is showing |
 | 4 | The Google app is running |
 | 5 | The instrumentation run failed |
+| 6 | The battery query failed or returned a missing or non-numeric temperature |
 | 130, 143 | Interrupted (INT, TERM) |
 
-Fix the cause and rerun the same command. The script skips every invocation whose
-`$out/<label>/<method>` directory exists. Delete the directory of an invocation that stopped
-partway, including one that failed the 8-iteration check, before the rerun.
+Fix the cause and rerun the same command. The script ignores leftover `.tmp.*` directories,
+so failed pulls and verification failures retry automatically. It verifies each existing final
+directory before skipping that row. If an older directory fails verification, move it outside
+`$out` and retry. A schedule where every row was already verified succeeds.
 
 ### Collect and report
 
-`collect.py` appends to its output directory, so use a fresh one. Each argument is
+`collect.py` uses the trace filename's `_iterNNN_` index for window rows, frame rows and memory
+readings. It checks that indices start at zero with no gaps or duplicates and that each memory
+metric has exactly one reading per trace. A failed check or trace query stops collection before
+the script appends any rows for that invocation. Earlier invocations remain in the output
+directory, so use a fresh one when rerunning collection. Each argument is
 `<label>/<method>=<directory>`, and the label must be `<variant>-r<round>`:
 
 ```bash
@@ -858,10 +873,23 @@ The report has one table per method, with one row per variant:
 - `freq_MHz`: average GPU frequency.
 - `cpuP50_ms`: median CPU frame time.
 
-Each invocation reduces to the median of its iterations. A non-control cell shows the mean over
-rounds, then its change against the `ctl` invocation of the same round, with the per-round changes
-in brackets. When there is more than one round, the `A/A control gpu_mW` line gives the control's
-values across rounds and their spread.
+Each invocation uses the median of the available samples for each window metric. Each missing
+source key produces a warning on stderr with the label and iteration. The window's other
+measurements still count. GPU wait requires both the sum and count. A recorded count of zero
+means no waits occurred and contributes 0 ms. A metric with no samples prints as `n/a`.
+
+`iters` counts all windows in the row. A window metric with partial coverage shows its sample
+count next to the value, for example `100.00 (n=1)`. A missing CPU P50 produces a warning on
+stderr. Its sample count refers to rounds with a P50, since the benchmark reports one per round.
+
+`pairs` counts complete variant and `ctl` pairs out of all rounds observed for that method.
+Each invocation needs exactly one window for each index from 0 to 7. Missing or duplicated
+indices trigger a warning on stderr and flag the round as incomplete in the table. The row
+still shows the mean of available round values. Only complete pairs contribute to the mean
+change and the individual changes in brackets. A delta marked `incomplete` shows how many pairs
+contributed to that metric. Missing readings and zero control denominators cannot contribute.
+The `A/A control gpu_mW` line shows control values and spread when two or more rounds all have
+complete control windows and non-zero control power.
 
 In the data this workflow came from, the control varied by up to about 6% between rounds for
 containers and about 16% for two separate surfaces. A delta inside the control's spread is not a

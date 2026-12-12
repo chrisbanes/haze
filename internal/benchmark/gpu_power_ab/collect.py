@@ -41,45 +41,60 @@ def parse_window(rows):
     }
 
 
+def collect_invocation(label, d, include_header):
+    """Buffer both outputs until all trace queries for this invocation succeed."""
+    js = glob.glob(f"{d}/**/*-benchmarkData.json", recursive=True)
+    if len(js) != 1:
+        raise ValueError(f"{label}: expected one device JSON report, found {len(js)}")
+    with open(js[0]) as report:
+        b, = json.load(report)["benchmarks"]
+    method = b["name"]
+    mem = {k: v["runs"] for k, v in b["metrics"].items() if k.startswith("memory")}
+    traces = []
+    for trace in glob.glob(f"{d}/**/*.perfetto-trace", recursive=True):
+        match = re.search(r"_iter(\d+)_", os.path.basename(trace))
+        if not match:
+            raise ValueError(f"Missing iteration index in trace: {trace}")
+        traces.append((int(match.group(1)), trace))
+    traces.sort()
+    indices = [i for i, _ in traces]
+    if not traces or indices != list(range(len(traces))):
+        raise ValueError(f"{label}: expected consecutive iteration indices from 0, got {indices}")
+    for name, runs in mem.items():
+        if len(runs) != len(traces):
+            raise ValueError(f"{label}: {name} has {len(runs)} runs for {len(traces)} traces")
+
+    windows = []
+    frames = []
+    for i, trace in traces:
+        window = parse_window(q("window.sql", trace))
+        windows.append(json.dumps({
+            "label": label,
+            "method": method,
+            "iter": i,
+            "window": window,
+            "memory": {k: v[i] for k, v in mem.items()},
+        }) + "\n")
+        header, *rows = q("frames.sql", trace)
+        if include_header and i == 0:
+            frames.append(["label", "method", "iter"] + header)
+        frames.extend([label, method, i] + row for row in rows)
+    return method, windows, frames
+
+
 def main():
     out_dir = sys.argv[1]
     os.makedirs(out_dir, exist_ok=True)
-    wf = open(os.path.join(out_dir, "windows.jsonl"), "a")
-    ff_path = os.path.join(out_dir, "frames.csv")
-    new_csv = not os.path.exists(ff_path)
-    ff = csv.writer(open(ff_path, "a", newline=""))
-    for arg in sys.argv[2:]:
-        label, d = arg.split("=", 1)
-        js = glob.glob(f"{d}/**/*benchmarkData.json", recursive=True)
-        assert len(js) == 1, (d, js)
-        b = json.load(open(js[0]))["benchmarks"][0]
-        method = b["name"]
-        mem = {k: v["runs"] for k, v in b["metrics"].items() if k.startswith("memory")}
-        traces = sorted(
-            glob.glob(f"{d}/**/*.perfetto-trace", recursive=True),
-            key=lambda t: int(re.search(r"_iter(\d+)_", t).group(1)),
-        )
-        for i, t in enumerate(traces):
-            win = parse_window(q("window.sql", t))
-            wf.write(
-                json.dumps(
-                    {
-                        "label": label,
-                        "method": method,
-                        "iter": i,
-                        "window": win,
-                        "memory": {k: v[i] for k, v in mem.items() if i < len(v)},
-                    }
-                )
-                + "\n"
-            )
-            rows = q("frames.sql", t)
-            if new_csv:
-                ff.writerow(["label", "method", "iter"] + rows[0])
-                new_csv = False
-            for r in rows[1:]:
-                ff.writerow([label, method, i] + r)
-        print(label, method, flush=True)
+    windows_path = os.path.join(out_dir, "windows.jsonl")
+    frames_path = os.path.join(out_dir, "frames.csv")
+    with open(windows_path, "a") as wf, open(frames_path, "a", newline="") as ff:
+        writer = csv.writer(ff)
+        for arg in sys.argv[2:]:
+            label, directory = arg.split("=", 1)
+            method, windows, frames = collect_invocation(label, directory, include_header=ff.tell() == 0)
+            wf.writelines(windows)
+            writer.writerows(frames)
+            print(label, method, flush=True)
 
 
 if __name__ == "__main__":
