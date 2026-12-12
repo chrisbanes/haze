@@ -318,11 +318,18 @@ jobs:
           ORG_GRADLE_PROJECT_remoteBuildCachePassword: ${{ secrets.GRADLE_REMOTE_CACHE_PASSWORD }}
           ORG_GRADLE_PROJECT_remoteBuildCachePush: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/v1') }}
 
+      - name: Verify browser tests executed
+        run: |
+          python3 scripts/verify_browser_tests.py \
+            haze-materials/build/test-results/jsBrowserTest \
+            haze-materials/build/test-results/wasmJsBrowserTest
+
       - name: Upload browser test results
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
           name: haze-materials-browser-test-results
+          if-no-files-found: error
           path: |
             haze-materials/build/test-results/jsBrowserTest/*.xml
             haze-materials/build/test-results/wasmJsBrowserTest/*.xml
