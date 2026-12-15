@@ -94,10 +94,10 @@ internal class RetainedStageGlassDelegate(
   private var interactionOutputUniforms: GlassInteractionUniforms? = null
   private var interactionOutputFeatherWidth: Float = Float.NaN
   private var interactionOutputComposeEffect: RenderEffect? = null
+  internal val recordedRefractionDetailCoverage = RecordedCoverageLayer()
   internal val recordedInteractionOptical = RecordedInteractionLayer<GlassOpticalEffectKey>()
   internal val recordedInteractionDetail = RecordedInteractionLayer<GlassRefractionDetailEffectKey>()
-  internal val recordedInteractionDetailCoverage =
-    RecordedInteractionLayer<GlassRefractionDetailEffectKey>()
+  internal val recordedInteractionDetailCoverage = RecordedCoverageLayer()
   private var recordedInteractionCompositeLayer: GraphicsLayer? = null
   private var recordedInteractionCompositeOptical: GraphicsLayer? = null
   private var recordedInteractionCompositeDetail: GraphicsLayer? = null
@@ -128,11 +128,15 @@ internal class RetainedStageGlassDelegate(
     private set
   internal var detailRecordCount: Int = 0
     private set
+  internal var refractionDetailCoverageRecordCount: Int = 0
+    private set
   internal val rimRecordCount: Int get() = resources.rimRecordCount
   internal val interactionLightingRecordCount: Int get() = resources.interactionLightingRecordCount
   internal var interactionOpticalRecordCount: Int = 0
     private set
   internal var interactionDetailRecordCount: Int = 0
+    private set
+  internal var interactionDetailCoverageRecordCount: Int = 0
     private set
   internal var interactionCompositeRecordCount: Int = 0
     private set
@@ -202,6 +206,7 @@ internal class RetainedStageGlassDelegate(
       }
       if (!refractionDetailRequired) {
         layers.releaseRefractionDetail(currentGraphicsContext)
+        recordedRefractionDetailCoverage.clear()
       }
       if (!rimRequired) {
         layers.releaseRim(currentGraphicsContext)
@@ -447,14 +452,10 @@ internal class RetainedStageGlassDelegate(
             ::clearRetainedOutput,
           ) ?: return
         }
-        val refractionDetailCoverage = effects.refractionDetail?.let {
+        val refractionDetailCoverage = effects.refractionDetail?.let { detail ->
           requireRetainedStage(
-            if (invalidation.detail) {
-              trace(GlassTraceSection.Detail) {
-                recordRefractionDetailCoverage(params, it)
-              }
-            } else {
-              layers.refractionDetailCoverage?.takeUnless { layer -> layer.isReleased }
+            trace(GlassTraceSection.Detail) {
+              recordRefractionDetailCoverage(params, detail)
             },
             ::clearRetainedOutput,
           ) ?: return
@@ -533,10 +534,8 @@ internal class RetainedStageGlassDelegate(
           requireRetainedStage(
             trace(GlassTraceSection.InteractionDetail) {
               recordInteractionRefractionDetailCoverage(
-                input = source,
                 key = effects.refractionDetail.key,
                 patch = interactionPatch,
-                inputContentChanged = shouldRecordSource,
               )
             },
             ::clearRetainedOutput,
@@ -677,7 +676,11 @@ internal class RetainedStageGlassDelegate(
         !(requiresGlassGroupAlpha(preparedRender?.alpha ?: 1f) || interactionOpticsRequired) ||
           layers.groupAlpha.isAvailable
         ) &&
-      (!detailRequired || layers.hasRefractionComposite) &&
+      (
+        !detailRequired || layers.hasRefractionDetail &&
+          layers.hasRefractionDetailCoverage &&
+          layers.hasRefractionComposite
+        ) &&
       (!interactionOpticsRequired || layers.hasInteractionOptical) &&
       (
         !interactionDetailRequired || layers.hasInteractionRefractionDetail &&
@@ -732,6 +735,7 @@ internal class RetainedStageGlassDelegate(
     retainedOutputAvailable = false
     lastSuccessfulSourceSnapshot = null
     lastSuccessfulStageInputs = null
+    recordedRefractionDetailCoverage.clear()
   }
 
   private fun clearInteractionLayerMetadata() {
@@ -964,18 +968,24 @@ internal class RetainedStageGlassDelegate(
     detailRecordCount++
   }
 
+  // Takes no source layer: drawing the source into an unsampled coverage layer changes no pixels, so no pixel test would catch it.
   private fun DrawScope.recordRefractionDetailCoverage(
     params: GlassRenderParams,
     detail: GlassRefractionDetailRenderEffect,
   ): GraphicsLayer? = layers.refractionDetailCoverage
     ?.takeUnless { it.isReleased }
     ?.also { layer ->
-      layer.alpha = 1f
-      layer.blendMode = BlendMode.SrcOver
-      layer.renderEffect = detail.coverageEffect.asComposeRenderEffect()
-      // The coverage shader never samples `content`, so the layer records nothing.
-      recordGlassLayer(layer, params.coordinates.sampleSize.roundToIntSize()) {}
-      detailRecordCount++
+      val sampleSize = params.coordinates.sampleSize.roundToIntSize()
+      if (recordedRefractionDetailCoverage.needsRecord(layer, detail.key, sampleSize)) {
+        layer.alpha = 1f
+        layer.blendMode = BlendMode.SrcOver
+        layer.renderEffect = detail.coverageEffect.asComposeRenderEffect()
+        // The coverage shader never samples `content`, so the layer records nothing.
+        recordGlassLayer(layer, sampleSize) {}
+        recordedRefractionDetailCoverage.update(layer, detail.key, sampleSize)
+        refractionDetailCoverageRecordCount++
+        detailRecordCount++
+      }
     }
 
   private fun DrawScope.recordRefractionComposite(
@@ -1055,29 +1065,22 @@ internal class RetainedStageGlassDelegate(
       }
     }
 
+  // Takes no input layer: drawing the source into an unsampled coverage layer changes no pixels, so no pixel test would catch it.
   private fun DrawScope.recordInteractionRefractionDetailCoverage(
-    input: GraphicsLayer,
     key: GlassRefractionDetailEffectKey,
     patch: GlassInteractionPatch,
-    inputContentChanged: Boolean,
   ): GraphicsLayer? = layers.interactionRefractionDetailCoverage
     ?.takeUnless { it.isReleased }
     ?.also { layer ->
-      layer.alpha = 1f
-      layer.blendMode = BlendMode.SrcOver
       val localKey = key.localTo(patch.coordinates)
       updateInteractionDetailCoverageEffect(layer, localKey, patch.uniforms)
-      if (
-        recordedInteractionDetailCoverage.needsRecord(
-          layer = layer,
-          input = input,
-          key = localKey,
-          inputContentChanged = inputContentChanged,
-        )
-      ) {
+      if (recordedInteractionDetailCoverage.needsRecord(layer, localKey, patch.bounds.size)) {
+        layer.alpha = 1f
+        layer.blendMode = BlendMode.SrcOver
         // The coverage shader never samples `content`, so the layer records nothing.
         recordGlassLayer(layer, patch.bounds.size) {}
-        recordedInteractionDetailCoverage.update(layer, input, localKey)
+        recordedInteractionDetailCoverage.update(layer, localKey, patch.bounds.size)
+        interactionDetailCoverageRecordCount++
         interactionDetailRecordCount++
       }
     }
@@ -1428,6 +1431,41 @@ internal class RetainedStageGlassDelegate(
       horizontal = horizontal,
       vertical = vertical,
     )
+  }
+}
+
+/** The layer, effect key and size a coverage stage last recorded, so source-only updates reuse it. */
+internal class RecordedCoverageLayer {
+  var layer: GraphicsLayer? = null
+    private set
+  var key: GlassRefractionDetailEffectKey? = null
+    private set
+  var size: IntSize? = null
+    private set
+
+  fun needsRecord(
+    layer: GraphicsLayer,
+    key: GlassRefractionDetailEffectKey,
+    size: IntSize,
+  ): Boolean = layer !== this.layer ||
+    layer.isReleased ||
+    key != this.key ||
+    size != this.size
+
+  fun update(
+    layer: GraphicsLayer,
+    key: GlassRefractionDetailEffectKey,
+    size: IntSize,
+  ) {
+    this.layer = layer
+    this.key = key
+    this.size = size
+  }
+
+  fun clear() {
+    layer = null
+    key = null
+    size = null
   }
 }
 

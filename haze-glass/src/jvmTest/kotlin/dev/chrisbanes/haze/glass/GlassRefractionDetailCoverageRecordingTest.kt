@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
@@ -32,21 +33,25 @@ import androidx.compose.ui.graphics.layer.CompositingStrategy
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalGraphicsContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
 import assertk.assertThat
 import assertk.assertions.isEqualTo
+import assertk.assertions.isFalse
 import assertk.assertions.isGreaterThan
 import assertk.assertions.isInstanceOf
 import assertk.assertions.isLessThan
+import assertk.assertions.isTrue
 import dev.chrisbanes.haze.HazeEffectFactory
 import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.HazePerformanceMode
@@ -64,16 +69,25 @@ class GlassRefractionDetailCoverageRecordingTest : ContextTest() {
     val effect = GlassRuntimeEffect()
     val state = HazeState()
     var graphicsContext: GraphicsContext? = null
+    var density: Density? = null
     val style = neutralDetailStyle()
+    val sceneWidth = 200.dp
+    val sceneHeight = 160.dp
+    val glassOffsetX = 32.dp
+    val glassOffsetY = 28.dp
+    val glassWidth = 136.dp
+    val glassHeight = 104.dp
+    val grayInset = 4.dp
 
     setContent {
       graphicsContext = LocalGraphicsContext.current
-      Box(Modifier.size(200.dp, 160.dp).testTag("scene").background(UNIFORM_GRAY)) {
+      density = LocalDensity.current
+      Box(Modifier.size(sceneWidth, sceneHeight).testTag("scene").background(UNIFORM_GRAY)) {
         Box(Modifier.fillMaxSize().hazeSource(state).background(UNIFORM_GRAY))
         Box(
           Modifier
-            .offset(32.dp, 28.dp)
-            .size(136.dp, 104.dp)
+            .offset(glassOffsetX, glassOffsetY)
+            .size(glassWidth, glassHeight)
             .hazeGlass(
               factory = HazeEffectFactory { effect },
               input = HazeInput.Sources(state),
@@ -94,7 +108,17 @@ class GlassRefractionDetailCoverageRecordingTest : ContextTest() {
 
     // With uniform gray behind neutral optics, optical * (1 - detailAlpha) + detailAlpha * gray
     // must stay flat gray. If the coverage pass is skipped, optical + detail brightens the rim.
-    assertUniformGrayInside(pixels, left = 36, top = 32, right = 164, bottom = 128)
+    assertUniformGrayInside(
+      pixels = pixels,
+      density = checkNotNull(density),
+      sceneWidth = sceneWidth,
+      sceneHeight = sceneHeight,
+      glassOffsetX = glassOffsetX,
+      glassOffsetY = glassOffsetY,
+      glassWidth = glassWidth,
+      glassHeight = glassHeight,
+      inset = grayInset,
+    )
 
     assertCoverageAndCompositeMatchSourceDrawnReference(
       graphicsContext = checkNotNull(graphicsContext),
@@ -171,6 +195,14 @@ class GlassRefractionDetailCoverageRecordingTest : ContextTest() {
     val state = HazeState()
     val interactionSource = MutableInteractionSource()
     var graphicsContext: GraphicsContext? = null
+    var density: Density? = null
+    val sceneWidth = 200.dp
+    val sceneHeight = 160.dp
+    val glassOffsetX = 32.dp
+    val glassOffsetY = 28.dp
+    val glassWidth = 136.dp
+    val glassHeight = 104.dp
+    val grayInset = 4.dp
     val style = neutralDetailStyle().then {
       pressed {
         refractionMultiplier(1.5f)
@@ -179,12 +211,13 @@ class GlassRefractionDetailCoverageRecordingTest : ContextTest() {
 
     setContent {
       graphicsContext = LocalGraphicsContext.current
-      Box(Modifier.size(200.dp, 160.dp).testTag("scene").background(UNIFORM_GRAY)) {
+      density = LocalDensity.current
+      Box(Modifier.size(sceneWidth, sceneHeight).testTag("scene").background(UNIFORM_GRAY)) {
         Box(Modifier.fillMaxSize().hazeSource(state).background(UNIFORM_GRAY))
         Box(
           Modifier
-            .offset(32.dp, 28.dp)
-            .size(136.dp, 104.dp)
+            .offset(glassOffsetX, glassOffsetY)
+            .size(glassWidth, glassHeight)
             .hazeGlass(
               factory = HazeEffectFactory { effect },
               input = HazeInput.Sources(state),
@@ -210,7 +243,17 @@ class GlassRefractionDetailCoverageRecordingTest : ContextTest() {
 
     // On uniform gray with refractionMultiplier interaction (no whitePointDelta),
     // interaction optical * (1 - detailAlpha) + detailAlpha * gray must stay flat gray.
-    assertUniformGrayInside(pixels, left = 36, top = 32, right = 164, bottom = 128)
+    assertUniformGrayInside(
+      pixels = pixels,
+      density = checkNotNull(density),
+      sceneWidth = sceneWidth,
+      sceneHeight = sceneHeight,
+      glassOffsetX = glassOffsetX,
+      glassOffsetY = glassOffsetY,
+      glassWidth = glassWidth,
+      glassHeight = glassHeight,
+      inset = grayInset,
+    )
 
     assertCoverageAndCompositeMatchSourceDrawnReference(
       graphicsContext = checkNotNull(graphicsContext),
@@ -272,6 +315,178 @@ class GlassRefractionDetailCoverageRecordingTest : ContextTest() {
       graphicsContext = checkNotNull(graphicsContext),
       delegate = skikoDelegate,
       interaction = true,
+    )
+  }
+
+  @Test
+  fun circularCornersRefractionDetailCoverage_matchesSourceDrawnCoverageOnCheckerboard() = runComposeUiTest {
+    val effect = GlassRuntimeEffect()
+    val state = HazeState()
+    var graphicsContext: GraphicsContext? = null
+    val style = neutralDetailStyle().then { shape(CircleShape) }
+
+    setContent {
+      graphicsContext = LocalGraphicsContext.current
+      Box(Modifier.size(200.dp, 160.dp).testTag("scene").background(Color.Black)) {
+        Box(
+          Modifier
+            .fillMaxSize()
+            .hazeSource(state)
+            .drawBehind { drawCheckerboard(size) },
+        )
+        Box(
+          Modifier
+            .offset(32.dp, 28.dp)
+            .size(136.dp, 104.dp)
+            .hazeGlass(
+              factory = HazeEffectFactory { effect },
+              input = HazeInput.Sources(state),
+              style = style,
+              performanceMode = HazePerformanceMode.Quality,
+              expandLayerBounds = true,
+              interactionSource = null,
+            ),
+        )
+      }
+    }
+
+    onNodeWithTag("scene").captureToImage()
+    val delegate = effect.delegate
+    assertThat(delegate).isInstanceOf<RetainedStageGlassDelegate>()
+    val skikoDelegate = delegate as RetainedStageGlassDelegate
+    assertThat(skikoDelegate.stageRecordCounts.detail).isGreaterThan(0)
+    assertThat(checkNotNull(skikoDelegate.preparedParamsForTest).cornerRadii.isCircular).isTrue()
+
+    assertCoverageAndCompositeMatchSourceDrawnReference(
+      graphicsContext = checkNotNull(graphicsContext),
+      delegate = skikoDelegate,
+      interaction = false,
+    )
+  }
+
+  @Test
+  fun mergedInteractionRefractionDetailCoverage_matchesSourceDrawnCoverageOnCheckerboard() = runComposeUiTest {
+    val first = GlassRuntimeEffect()
+    val second = GlassRuntimeEffect()
+    val state = HazeState()
+    val firstInteractionSource = MutableInteractionSource()
+    var graphicsContext: GraphicsContext? = null
+    val style = neutralDetailStyle().then {
+      pressed {
+        refractionMultiplier(1.5f)
+        whitePointDelta(0.25f)
+      }
+    }
+
+    setContent {
+      graphicsContext = LocalGraphicsContext.current
+      Box(Modifier.size(320.dp, 200.dp).testTag("scene").background(Color.Black)) {
+        Box(
+          Modifier
+            .fillMaxSize()
+            .hazeSource(state)
+            .drawBehind { drawCheckerboard(size) },
+        )
+        Box(Modifier.fillMaxSize().hazeGlassContainer(40.dp)) {
+          Box(
+            Modifier
+              .offset(40.dp, 52.dp)
+              .size(110.dp, 96.dp)
+              .hazeGlass(
+                factory = HazeEffectFactory { first },
+                input = HazeInput.Sources(state),
+                style = style,
+                performanceMode = HazePerformanceMode.Quality,
+                expandLayerBounds = true,
+                interactionSource = firstInteractionSource,
+              ),
+          )
+          Box(
+            Modifier
+              .offset(130.dp, 52.dp)
+              .size(110.dp, 96.dp)
+              .hazeGlass(
+                factory = HazeEffectFactory { second },
+                input = HazeInput.Sources(state),
+                style = style,
+                performanceMode = HazePerformanceMode.Quality,
+                expandLayerBounds = true,
+                interactionSource = null,
+              ),
+          )
+        }
+      }
+    }
+
+    waitForIdle()
+    runBlocking { firstInteractionSource.emit(PressInteraction.Press(Offset(55f, 48f))) }
+    waitForIdle()
+
+    onNodeWithTag("scene").captureToImage()
+    val owner = checkNotNull(first.memberBindingForTest?.node?.container)
+    val runtime = owner.renderer.runtimeSurfaces.single()
+    assertThat(runtime.delegate).isInstanceOf<RetainedStageGlassDelegate>()
+    val skikoDelegate = runtime.delegate as RetainedStageGlassDelegate
+    assertThat(skikoDelegate.stageRecordCounts.detail).isGreaterThan(0)
+    assertThat(
+      checkNotNull(skikoDelegate.preparedParamsForTest?.mergedField)
+        .members
+        .any { it.refractionMultiplier > 1f },
+    ).isTrue()
+
+    assertCoverageAndCompositeMatchSourceDrawnReference(
+      graphicsContext = checkNotNull(graphicsContext),
+      delegate = skikoDelegate,
+      interaction = false,
+    )
+  }
+
+  @Test
+  fun noCoverageOutsetRefractionDetailCoverage_matchesSourceDrawnCoverageOnCheckerboard() = runComposeUiTest {
+    val effect = GlassRuntimeEffect().apply {
+      nodeBoundEdgeCoverageDisabledForTest = true
+    }
+    val state = HazeState()
+    var graphicsContext: GraphicsContext? = null
+    val style = neutralDetailStyle()
+
+    setContent {
+      graphicsContext = LocalGraphicsContext.current
+      Box(Modifier.size(200.dp, 160.dp).testTag("scene").background(Color.Black)) {
+        Box(
+          Modifier
+            .fillMaxSize()
+            .hazeSource(state)
+            .drawBehind { drawCheckerboard(size) },
+        )
+        Box(
+          Modifier
+            .offset(32.dp, 28.dp)
+            .size(136.dp, 104.dp)
+            .hazeGlass(
+              factory = HazeEffectFactory { effect },
+              input = HazeInput.Sources(state),
+              style = style,
+              performanceMode = HazePerformanceMode.Quality,
+              expandLayerBounds = true,
+              interactionSource = null,
+            ),
+        )
+      }
+    }
+
+    onNodeWithTag("scene").captureToImage()
+    val delegate = effect.delegate
+    assertThat(delegate).isInstanceOf<RetainedStageGlassDelegate>()
+    val skikoDelegate = delegate as RetainedStageGlassDelegate
+    assertThat(skikoDelegate.stageRecordCounts.detail).isGreaterThan(0)
+    assertThat(checkNotNull(skikoDelegate.preparedParamsForTest).coordinates.pixelAligned).isFalse()
+    assertThat(checkNotNull(skikoDelegate.recordedRefractionDetailCoverage.key).coverageOutset).isFalse()
+
+    assertCoverageAndCompositeMatchSourceDrawnReference(
+      graphicsContext = checkNotNull(graphicsContext),
+      delegate = skikoDelegate,
+      interaction = false,
     )
   }
 
@@ -352,11 +567,25 @@ class GlassRefractionDetailCoverageRecordingTest : ContextTest() {
 
   private fun assertUniformGrayInside(
     pixels: PixelMap,
-    left: Int,
-    top: Int,
-    right: Int,
-    bottom: Int,
+    density: Density,
+    sceneWidth: Dp,
+    sceneHeight: Dp,
+    glassOffsetX: Dp,
+    glassOffsetY: Dp,
+    glassWidth: Dp,
+    glassHeight: Dp,
+    inset: Dp,
   ) {
+    val expectedSceneWidth = with(density) { sceneWidth.roundToPx() }
+    val expectedSceneHeight = with(density) { sceneHeight.roundToPx() }
+    assertThat(pixels.width).isEqualTo(expectedSceneWidth)
+    assertThat(pixels.height).isEqualTo(expectedSceneHeight)
+    val left = with(density) { (glassOffsetX + inset).roundToPx() }
+    val top = with(density) { (glassOffsetY + inset).roundToPx() }
+    val right = with(density) { (glassOffsetX + glassWidth - inset).roundToPx() }
+    val bottom = with(density) { (glassOffsetY + glassHeight - inset).roundToPx() }
+    assertThat(left).isLessThan(right)
+    assertThat(top).isLessThan(bottom)
     var maxDelta = 0f
     for (y in top until bottom) {
       for (x in left until right) {
