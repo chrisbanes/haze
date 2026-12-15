@@ -27,10 +27,12 @@ import assertk.assertions.isBetween
 import assertk.assertions.isCloseTo
 import assertk.assertions.isEqualTo
 import assertk.assertions.isFalse
+import assertk.assertions.isGreaterThan
 import assertk.assertions.isTrue
 import dev.chrisbanes.haze.ExperimentalHazeApi
 import dev.chrisbanes.haze.HazeFeatureFlags
 import dev.chrisbanes.haze.test.ContextTest
+import kotlin.math.hypot
 import kotlin.test.Test
 import org.robolectric.annotation.Config
 
@@ -139,6 +141,71 @@ class GlassProfilingSampleTest : ContextTest() {
     onNodeWithTag("glass_profiling_surface_0").assertIsDisplayed()
     onNodeWithTag("glass_profiling_surface_1").assertIsDisplayed()
     onAllNodesWithTag("glass_profiling_container").assertCountEquals(0)
+  }
+
+  @Test
+  fun sourceUpdateContainerSeparate6_placesSixMembersBeyondMergeDistanceInsideSource() = runComposeUiTest {
+    setContent {
+      GlassProfilingSampleContent(
+        state = remember { GlassProfilingState() },
+        onBack = {},
+      )
+    }
+
+    onNodeWithTag("glass_profiling_select_source_update_container_separate_6")
+      .performScrollTo()
+      .performClick()
+    onNodeWithTag("glass_profiling_phase_ready").assertIsDisplayed()
+    onNodeWithTag("glass_profiling_container").assertExists()
+
+    val sourceBounds = onNodeWithTag("glass_profiling_source").getBoundsInRoot()
+    val memberBounds = List(6) { index ->
+      onNodeWithTag("glass_profiling_surface_$index").assertIsDisplayed().getBoundsInRoot()
+    }
+    memberBounds.forEachIndexed { index, bounds ->
+      assertThat((bounds.right - bounds.left).value, name = "member $index width").isCloseTo(120f, 0.5f)
+      assertThat((bounds.bottom - bounds.top).value, name = "member $index height").isCloseTo(84f, 0.5f)
+      // Every member sits well inside the full-screen source on all four sides, so pixel-aligned
+      // capture covers the whole sample with no edge margin.
+      assertThat((bounds.left - sourceBounds.left).value, name = "member $index left margin").isGreaterThan(16f)
+      assertThat((bounds.top - sourceBounds.top).value, name = "member $index top margin").isGreaterThan(16f)
+      assertThat((sourceBounds.right - bounds.right).value, name = "member $index right margin").isGreaterThan(16f)
+      assertThat((sourceBounds.bottom - bounds.bottom).value, name = "member $index bottom margin").isGreaterThan(16f)
+    }
+
+    val mergeDistanceDp = checkNotNull(GlassProfilingScenario.SourceUpdateContainerSeparate6.containerMergeDistance).value
+    for (i in memberBounds.indices) {
+      for (j in i + 1 until memberBounds.size) {
+        val a = memberBounds[i]
+        val b = memberBounds[j]
+        val dx = maxOf((a.left - b.right).value, (b.left - a.right).value, 0f)
+        val dy = maxOf((a.top - b.bottom).value, (b.top - a.bottom).value, 0f)
+        val gap = hypot(dx, dy)
+        assertThat(gap, name = "gap between $i and $j").isGreaterThan(mergeDistanceDp)
+        assertThat(gap, name = "gap between $i and $j").isGreaterThan(47.5f)
+      }
+    }
+  }
+
+  @Test
+  fun sourceUpdateIndependent6_placesSixMembersWithoutAContainer() = runComposeUiTest {
+    setContent {
+      GlassProfilingSampleContent(
+        state = remember { GlassProfilingState() },
+        onBack = {},
+      )
+    }
+
+    onNodeWithTag("glass_profiling_select_source_update_independent_6")
+      .performScrollTo()
+      .performClick()
+    onNodeWithTag("glass_profiling_phase_ready").assertIsDisplayed()
+    onAllNodesWithTag("glass_profiling_container").assertCountEquals(0)
+    repeat(6) { index ->
+      val bounds = onNodeWithTag("glass_profiling_surface_$index").assertIsDisplayed().getBoundsInRoot()
+      assertThat((bounds.right - bounds.left).value, name = "member $index width").isCloseTo(120f, 0.5f)
+      assertThat((bounds.bottom - bounds.top).value, name = "member $index height").isCloseTo(84f, 0.5f)
+    }
   }
 
   @Test

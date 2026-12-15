@@ -666,6 +666,8 @@ internal fun profilingGlassStyle(
     GlassProfilingScenario.SourceUpdateContainer4,
     GlassProfilingScenario.SourceUpdateContainer4Continuous,
     GlassProfilingScenario.SourceUpdateContainer4ContinuousPerformance,
+    GlassProfilingScenario.SourceUpdateIndependent6,
+    GlassProfilingScenario.SourceUpdateContainerSeparate6,
     -> Unit
   }
 }.then {

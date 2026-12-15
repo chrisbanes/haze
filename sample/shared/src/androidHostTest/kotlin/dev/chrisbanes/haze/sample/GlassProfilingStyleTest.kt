@@ -23,6 +23,8 @@ class GlassProfilingStyleTest {
       GlassProfilingScenario.SourceUpdateIndependent2,
       GlassProfilingScenario.SourceUpdateContainer2,
       GlassProfilingScenario.SourceUpdateContainer4,
+      GlassProfilingScenario.SourceUpdateIndependent6,
+      GlassProfilingScenario.SourceUpdateContainerSeparate6,
       GlassProfilingScenario.ContainerGap2,
       GlassProfilingScenario.ContainerJoinLeave,
       GlassProfilingScenario.ContainerGroup3,
