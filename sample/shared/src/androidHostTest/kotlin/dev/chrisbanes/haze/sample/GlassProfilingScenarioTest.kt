@@ -3,6 +3,7 @@
 
 package dev.chrisbanes.haze.sample
 
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import assertk.assertFailure
@@ -22,9 +23,9 @@ import assertk.assertions.isNull
 import assertk.assertions.isTrue
 import dev.chrisbanes.haze.HazePerformanceMode
 import dev.chrisbanes.haze.glass.GlassOptics
+import dev.chrisbanes.haze.glass.GlassStyle
 import dev.chrisbanes.haze.glass.OpticalSizeValue
 import kotlin.math.abs
-import kotlin.math.sqrt
 import kotlin.test.Test
 
 class GlassProfilingScenarioTest {
@@ -663,32 +664,32 @@ class GlassProfilingScenarioTest {
     assertThat(memberWidth).isEqualTo(120.dp)
     assertThat(memberHeight).isEqualTo(84.dp)
 
-    // Assert every resolveLayerBlurFactor gate from the sample side (Balanced + Regular optics).
-    val mode = container.performanceMode as HazePerformanceMode.Fixed
-    assertThat(mode.qualityFraction).isLessThan(1f)
-    val targetLayerBlurSigmaPx = 3f + mode.qualityFraction
+    // Assert the style- and mode-side resolveLayerBlurFactor gates against haze-glass's own
+    // internal helpers (the whole-sample capture margin is asserted in GlassProfilingSampleTest).
+    val targetLayerBlurSigmaPx = resolveGlassLayerBlurSigma(container.performanceMode)
     assertThat(targetLayerBlurSigmaPx).isGreaterThan(0f)
 
-    val regularOptics = GlassOptics.regular
-    assertThat(regularOptics.progressive).isNull()
-    assertThat(regularOptics.refractionDetailIntensity).isEqualTo(0f)
+    val resolvedOptics = resolvedOptics(container)
+    assertThat(resolvedOptics).isEqualTo(resolvedOptics(independent))
+    assertThat(resolvedOptics.progressive).isNull()
+    assertThat(resolvedOptics.refractionDetailIntensity).isEqualTo(0f)
 
-    val minDepth = when (val depth = regularOptics.depth) {
+    val minDepth = when (val depth = resolvedOptics.depth) {
       is OpticalSizeValue.Fixed -> depth.value
       is OpticalSizeValue.Responsive -> depth.points.minOf { it.value }
     }
     assertThat(minDepth).isGreaterThan(0.0001f)
 
-    val minBlurRadiusDp = when (val radius = regularOptics.blurRadius) {
+    val minBlurRadiusDp = when (val radius = resolvedOptics.blurRadius) {
       is OpticalSizeValue.Fixed -> radius.value
       is OpticalSizeValue.Responsive -> radius.points.minOf { it.value }
     }
-    // Even at 1x density, Balanced input scaling keeps the blur well above the 4 px native wide
-    // blur threshold and produces a blur sigma above targetLayerBlurSigmaPx (factor > 1).
-    val inputScale = sqrt(0.25f + 0.75f * mode.qualityFraction)
+    // Even at 1x density, the library's input scale keeps the blur above its native wide-blur
+    // threshold and produces a blur sigma above targetLayerBlurSigmaPx (factor > 1).
+    val inputScale = resolveGlassInputScale(container.performanceMode)
     val minScaledBlurRadiusPx = minBlurRadiusDp.value * inputScale
-    assertThat(minScaledBlurRadiusPx).isGreaterThan(4f)
-    val minBlurSigmaPx = minScaledBlurRadiusPx * 0.57735f + 0.5f
+    assertThat(minScaledBlurRadiusPx).isGreaterThan(nativeWideBlurRadiusThresholdPx())
+    val minBlurSigmaPx = semanticBlurRadiusToSigma(minScaledBlurRadiusPx)
     assertThat(minBlurSigmaPx / targetLayerBlurSigmaPx).isGreaterThan(1f)
   }
 
@@ -903,3 +904,36 @@ private fun scenarioParameters(scenario: GlassProfilingScenario): List<Any?> = w
     pressesMergedMember, joinsAndLeaves,
   )
 }
+
+// These haze-glass helpers are internal; reflect on them (as in GlassProfilingStyleTest) so library
+// policy or threshold changes fail this test instead of drifting behind mirrored constants.
+private fun resolvedOptics(scenario: GlassProfilingScenario): GlassOptics {
+  val style = profilingGlassStyle(scenario, glassProfilingFrame(scenario, 0.75f), Color.White) { null }
+  val appearance = Class.forName("dev.chrisbanes.haze.glass.GlassSystemAppearance").getField("Light").get(null)
+  val resolve = Class.forName("dev.chrisbanes.haze.glass.GlassStyleKt")
+    .methods.single { it.name == "resolveGlassStyleValues" }
+  val values = resolve.invoke(null, GlassStyle, style, appearance)
+  return values.javaClass.getMethod("getOptics").invoke(values) as GlassOptics
+}
+
+private fun resolveGlassLayerBlurSigma(mode: HazePerformanceMode): Float = Class
+  .forName("dev.chrisbanes.haze.glass.GlassPerformanceModePoliciesKt")
+  .methods.single { it.name == "resolveGlassLayerBlurSigma" }
+  .invoke(null, mode) as Float
+
+private fun resolveGlassInputScale(mode: HazePerformanceMode): Float = Class
+  .forName("dev.chrisbanes.haze.glass.GlassPerformanceModePoliciesKt")
+  .methods.single { it.name == "resolveGlassInputScale" }
+  .invoke(null, mode) as Float
+
+private fun semanticBlurRadiusToSigma(radiusPx: Float): Float {
+  val companion = Class.forName("dev.chrisbanes.haze.glass.SemanticBlurKernel")
+    .getField("Companion").get(null)
+  return companion.javaClass.methods.single { it.name == "radiusToSigma" }
+    .invoke(companion, radiusPx) as Float
+}
+
+private fun nativeWideBlurRadiusThresholdPx(): Float = Class
+  .forName("dev.chrisbanes.haze.glass.SemanticBlurPlan")
+  .getField("NATIVE_BLUR_RADIUS_THRESHOLD_PX")
+  .getFloat(null)

@@ -289,7 +289,9 @@ workload (#2114, for #2107). Both place six fixed 120×84 dp members in a center
 `hazeGlassContainer(mergeDistance = 32.dp)` with no `groupKey`: every gap is beyond the 32 dp merge
 distance, so no clusters or Glass groups form and the container draws six separate surfaces. Each
 member is sized and positioned well inside the source so it qualifies for the reduced-copy layer
-blur below `Quality`.
+blur below `Quality`. Like `source_update_container_4`, the six-member rows differ from
+`source_update_container_2` in member size (shortest side 134 dp → 84 dp, which changes Regular's
+size-responsive depth and blur) as well as member count.
 
 | Scenario | Method | Geometry and variable | Per-frame gate | Pairs with |
 | --- | --- | --- | --- | --- |
@@ -299,7 +301,10 @@ blur below `Quality`.
 Below `Quality` (`Balanced`), each of the six separate Glass layers also draws its reduced blurred
 source layer (6 × 2 = 12), so both rows expect about 12 `graphicsLayerDrawCount` slices per frame
 (`10.8-13.2`), alongside `hazeSourceRecordCount` `0.9-1.1` and positive `hazeGlassRuntimeDrawCount`.
-A container row near 2-4 per frame means members merged into clusters and the comparison is invalid.
+Any container value below 10.8 per frame means members merged and the comparison is invalid:
+clusters cap at four members and overflow splits into separate surfaces, so a merged six-member grid
+reads about 4-10 per frame (for example, a fully merged grid reads about 6 for one four-member
+cluster plus two singletons).
 These gates are provisional until a device run confirms them; `gates_for` supplies them in
 [Run the Glass container comparison](#run-the-glass-container-comparison).
 
