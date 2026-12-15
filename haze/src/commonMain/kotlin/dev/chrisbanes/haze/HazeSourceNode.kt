@@ -190,19 +190,38 @@ internal class HazeSourceNode(
     // Per registration: a launch cancelled by detach must not leave a later registration gated.
     val dispatchPending = AtomicBoolean(false)
 
+    // Store a sentinel before registering: Snapshot.registerApplyObserver advances the global
+    // snapshot and can synchronously re-enter this node via onObservedReadsChanged().
+    snapshotApplyObserver = RegisteringSnapshotApplyObserver
     // Descendant layer-property changes may not redraw this node, but their snapshot writes
     // still need to refresh effects hosted in another window, and on API 31 effects in the same
     // window too (see observesSameWindowSourceSnapshots).
-    snapshotApplyObserver = Snapshot.registerApplyObserver { _, _ ->
-      if (!isAttached) return@registerApplyObserver
-      if (!dispatchPending.compareAndSet(false, true)) return@registerApplyObserver
+    val handle = try {
+      Snapshot.registerApplyObserver { _, _ ->
+        if (!isAttached) return@registerApplyObserver
+        if (!dispatchPending.compareAndSet(false, true)) return@registerApplyObserver
 
-      nodeScope.launch {
-        dispatchPending.store(false)
-        if (isAttached) {
-          schedulePreDraw(snapshotApplied = true)
+        nodeScope.launch {
+          dispatchPending.store(false)
+          if (isAttached) {
+            schedulePreDraw(snapshotApplied = true)
+          }
         }
       }
+    } catch (t: Throwable) {
+      if (snapshotApplyObserver === RegisteringSnapshotApplyObserver) {
+        snapshotApplyObserver = null
+      }
+      throw t
+    }
+
+    if (snapshotApplyObserver === RegisteringSnapshotApplyObserver && isAttached) {
+      snapshotApplyObserver = handle
+    } else {
+      if (snapshotApplyObserver === RegisteringSnapshotApplyObserver) {
+        snapshotApplyObserver = null
+      }
+      handle.dispose()
     }
   }
 
@@ -419,6 +438,10 @@ internal class HazeSourceNode(
 
   private companion object {
     const val TAG = "HazeSource"
+  }
+
+  private object RegisteringSnapshotApplyObserver : ObserverHandle {
+    override fun dispose() = Unit
   }
 }
 
