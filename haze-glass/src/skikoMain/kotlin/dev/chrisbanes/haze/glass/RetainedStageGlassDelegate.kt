@@ -973,6 +973,7 @@ internal class RetainedStageGlassDelegate(
       layer.alpha = 1f
       layer.blendMode = BlendMode.SrcOver
       layer.renderEffect = detail.coverageEffect.asComposeRenderEffect()
+      // The coverage shader never samples `content`, so the layer records nothing.
       recordGlassLayer(layer, params.coordinates.sampleSize.roundToIntSize()) {}
       detailRecordCount++
     }
@@ -1074,6 +1075,7 @@ internal class RetainedStageGlassDelegate(
           inputContentChanged = inputContentChanged,
         )
       ) {
+        // The coverage shader never samples `content`, so the layer records nothing.
         recordGlassLayer(layer, patch.bounds.size) {}
         recordedInteractionDetailCoverage.update(layer, input, localKey)
         interactionDetailRecordCount++

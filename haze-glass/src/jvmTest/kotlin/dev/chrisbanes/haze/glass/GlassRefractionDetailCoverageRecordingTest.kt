@@ -25,14 +25,14 @@ import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.GraphicsContext
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.PixelMap
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.layer.CompositingStrategy
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.toPixelMap
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalGraphicsContext
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.onNodeWithTag
@@ -47,7 +47,6 @@ import assertk.assertions.isEqualTo
 import assertk.assertions.isGreaterThan
 import assertk.assertions.isInstanceOf
 import assertk.assertions.isLessThan
-import assertk.assertions.isNotNull
 import dev.chrisbanes.haze.HazeEffectFactory
 import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.HazePerformanceMode
@@ -65,14 +64,10 @@ class GlassRefractionDetailCoverageRecordingTest : ContextTest() {
     val effect = GlassRuntimeEffect()
     val state = HazeState()
     var graphicsContext: GraphicsContext? = null
-    var density = Density(1f)
-    var layoutDirection = LayoutDirection.Ltr
     val style = neutralDetailStyle()
 
     setContent {
       graphicsContext = LocalGraphicsContext.current
-      density = LocalDensity.current
-      layoutDirection = LocalLayoutDirection.current
       Box(Modifier.size(200.dp, 160.dp).testTag("scene").background(UNIFORM_GRAY)) {
         Box(Modifier.fillMaxSize().hazeSource(state).background(UNIFORM_GRAY))
         Box(
@@ -101,16 +96,10 @@ class GlassRefractionDetailCoverageRecordingTest : ContextTest() {
     // must stay flat gray. If the coverage pass is skipped, optical + detail brightens the rim.
     assertUniformGrayInside(pixels, left = 36, top = 32, right = 164, bottom = 128)
 
-    val context = checkNotNull(graphicsContext)
     assertCoverageAndCompositeMatchSourceDrawnReference(
-      graphicsContext = context,
-      density = density,
-      layoutDirection = layoutDirection,
-      source = checkNotNull(skikoDelegate.layers.source),
-      optical = checkNotNull(skikoDelegate.layers.optical),
-      detail = checkNotNull(skikoDelegate.layers.refractionDetail),
-      coverage = checkNotNull(skikoDelegate.layers.refractionDetailCoverage),
-      composite = checkNotNull(skikoDelegate.layers.refractionComposite),
+      graphicsContext = checkNotNull(graphicsContext),
+      delegate = skikoDelegate,
+      interaction = false,
     )
   }
 
@@ -120,14 +109,10 @@ class GlassRefractionDetailCoverageRecordingTest : ContextTest() {
     val second = GlassRuntimeEffect()
     val state = HazeState()
     var graphicsContext: GraphicsContext? = null
-    var density = Density(1f)
-    var layoutDirection = LayoutDirection.Ltr
     val style = neutralDetailStyle()
 
     setContent {
       graphicsContext = LocalGraphicsContext.current
-      density = LocalDensity.current
-      layoutDirection = LocalLayoutDirection.current
       Box(Modifier.size(320.dp, 200.dp).testTag("scene").background(Color.Black)) {
         Box(
           Modifier
@@ -175,13 +160,8 @@ class GlassRefractionDetailCoverageRecordingTest : ContextTest() {
 
     assertCoverageAndCompositeMatchSourceDrawnReference(
       graphicsContext = checkNotNull(graphicsContext),
-      density = density,
-      layoutDirection = layoutDirection,
-      source = checkNotNull(skikoDelegate.layers.source),
-      optical = checkNotNull(skikoDelegate.layers.optical),
-      detail = checkNotNull(skikoDelegate.layers.refractionDetail),
-      coverage = checkNotNull(skikoDelegate.layers.refractionDetailCoverage),
-      composite = checkNotNull(skikoDelegate.layers.refractionComposite),
+      delegate = skikoDelegate,
+      interaction = false,
     )
   }
 
@@ -191,8 +171,6 @@ class GlassRefractionDetailCoverageRecordingTest : ContextTest() {
     val state = HazeState()
     val interactionSource = MutableInteractionSource()
     var graphicsContext: GraphicsContext? = null
-    var density = Density(1f)
-    var layoutDirection = LayoutDirection.Ltr
     val style = neutralDetailStyle().then {
       pressed {
         refractionMultiplier(1.5f)
@@ -201,8 +179,6 @@ class GlassRefractionDetailCoverageRecordingTest : ContextTest() {
 
     setContent {
       graphicsContext = LocalGraphicsContext.current
-      density = LocalDensity.current
-      layoutDirection = LocalLayoutDirection.current
       Box(Modifier.size(200.dp, 160.dp).testTag("scene").background(UNIFORM_GRAY)) {
         Box(Modifier.fillMaxSize().hazeSource(state).background(UNIFORM_GRAY))
         Box(
@@ -231,7 +207,6 @@ class GlassRefractionDetailCoverageRecordingTest : ContextTest() {
     assertThat(delegate).isInstanceOf<RetainedStageGlassDelegate>()
     val skikoDelegate = delegate as RetainedStageGlassDelegate
     assertThat(skikoDelegate.interactionDetailRecordCount).isGreaterThan(0)
-    assertThat(skikoDelegate.layers.interactionRefractionDetailCoverage).isNotNull()
 
     // On uniform gray with refractionMultiplier interaction (no whitePointDelta),
     // interaction optical * (1 - detailAlpha) + detailAlpha * gray must stay flat gray.
@@ -239,13 +214,8 @@ class GlassRefractionDetailCoverageRecordingTest : ContextTest() {
 
     assertCoverageAndCompositeMatchSourceDrawnReference(
       graphicsContext = checkNotNull(graphicsContext),
-      density = density,
-      layoutDirection = layoutDirection,
-      source = checkNotNull(skikoDelegate.layers.source),
-      optical = checkNotNull(skikoDelegate.layers.interactionOptical),
-      detail = checkNotNull(skikoDelegate.layers.interactionRefractionDetail),
-      coverage = checkNotNull(skikoDelegate.layers.interactionRefractionDetailCoverage),
-      composite = checkNotNull(skikoDelegate.layers.interactionRefractionComposite),
+      delegate = skikoDelegate,
+      interaction = true,
     )
   }
 
@@ -255,8 +225,6 @@ class GlassRefractionDetailCoverageRecordingTest : ContextTest() {
     val state = HazeState()
     val interactionSource = MutableInteractionSource()
     var graphicsContext: GraphicsContext? = null
-    var density = Density(1f)
-    var layoutDirection = LayoutDirection.Ltr
     val style = neutralDetailStyle().then {
       pressed {
         refractionMultiplier(1.5f)
@@ -266,8 +234,6 @@ class GlassRefractionDetailCoverageRecordingTest : ContextTest() {
 
     setContent {
       graphicsContext = LocalGraphicsContext.current
-      density = LocalDensity.current
-      layoutDirection = LocalLayoutDirection.current
       Box(Modifier.size(200.dp, 160.dp).testTag("scene").background(Color.Black)) {
         Box(
           Modifier
@@ -297,31 +263,33 @@ class GlassRefractionDetailCoverageRecordingTest : ContextTest() {
     waitForIdle()
 
     onNodeWithTag("scene").captureToImage()
-    val skikoDelegate = effect.delegate as RetainedStageGlassDelegate
+    val delegate = effect.delegate
+    assertThat(delegate).isInstanceOf<RetainedStageGlassDelegate>()
+    val skikoDelegate = delegate as RetainedStageGlassDelegate
     assertThat(skikoDelegate.interactionDetailRecordCount).isGreaterThan(0)
 
     assertCoverageAndCompositeMatchSourceDrawnReference(
       graphicsContext = checkNotNull(graphicsContext),
-      density = density,
-      layoutDirection = layoutDirection,
-      source = checkNotNull(skikoDelegate.layers.source),
-      optical = checkNotNull(skikoDelegate.layers.interactionOptical),
-      detail = checkNotNull(skikoDelegate.layers.interactionRefractionDetail),
-      coverage = checkNotNull(skikoDelegate.layers.interactionRefractionDetailCoverage),
-      composite = checkNotNull(skikoDelegate.layers.interactionRefractionComposite),
+      delegate = skikoDelegate,
+      interaction = true,
     )
   }
 
   private fun assertCoverageAndCompositeMatchSourceDrawnReference(
     graphicsContext: GraphicsContext,
-    density: Density,
-    layoutDirection: LayoutDirection,
-    source: GraphicsLayer,
-    optical: GraphicsLayer,
-    detail: GraphicsLayer,
-    coverage: GraphicsLayer,
-    composite: GraphicsLayer,
+    delegate: RetainedStageGlassDelegate,
+    interaction: Boolean,
   ) {
+    val layers = delegate.layers
+    val source = checkNotNull(layers.source)
+    val optical = checkNotNull(if (interaction) layers.interactionOptical else layers.optical)
+    val detail = checkNotNull(if (interaction) layers.interactionRefractionDetail else layers.refractionDetail)
+    val coverage = checkNotNull(
+      if (interaction) layers.interactionRefractionDetailCoverage else layers.refractionDetailCoverage,
+    )
+    val composite = checkNotNull(
+      if (interaction) layers.interactionRefractionComposite else layers.refractionComposite,
+    )
     val size = coverage.size
     assertThat(size.width).isGreaterThan(0)
     assertThat(size.height).isGreaterThan(0)
@@ -332,14 +300,14 @@ class GlassRefractionDetailCoverageRecordingTest : ContextTest() {
       referenceCoverage.alpha = 1f
       referenceCoverage.blendMode = BlendMode.SrcOver
       referenceCoverage.renderEffect = coverage.renderEffect
-      recordToLayer(density, layoutDirection, referenceCoverage, size) {
+      recordToLayer(referenceCoverage, size) {
         source.alpha = 1f
         source.blendMode = BlendMode.SrcOver
         drawLayer(source)
       }
 
-      val actualCoveragePixels = renderLayer(density, layoutDirection, coverage, size).toPixelMap()
-      val expectedCoveragePixels = renderLayer(density, layoutDirection, referenceCoverage, size).toPixelMap()
+      val actualCoveragePixels = renderLayer(coverage, size).toPixelMap()
+      val expectedCoveragePixels = renderLayer(referenceCoverage, size).toPixelMap()
 
       // Prove the coverage shader actually produced non-zero coverage alpha.
       val nonZeroCoverageCount = actualCoveragePixels.buffer.count { argb -> (argb ushr 24) > 0 }
@@ -354,7 +322,7 @@ class GlassRefractionDetailCoverageRecordingTest : ContextTest() {
       referenceComposite.blendMode = BlendMode.SrcOver
       referenceComposite.compositingStrategy = CompositingStrategy.Offscreen
       referenceComposite.renderEffect = null
-      recordToLayer(density, layoutDirection, referenceComposite, size) {
+      recordToLayer(referenceComposite, size) {
         optical.blendMode = BlendMode.SrcOver
         drawLayer(optical)
         referenceCoverage.blendMode = BlendMode.DstOut
@@ -367,11 +335,11 @@ class GlassRefractionDetailCoverageRecordingTest : ContextTest() {
       val savedCompositeEffect = composite.renderEffect
       val actualCompositePixels = try {
         composite.renderEffect = null
-        renderLayer(density, layoutDirection, composite, size).toPixelMap()
+        renderLayer(composite, size).toPixelMap()
       } finally {
         composite.renderEffect = savedCompositeEffect
       }
-      val expectedCompositePixels = renderLayer(density, layoutDirection, referenceComposite, size).toPixelMap()
+      val expectedCompositePixels = renderLayer(referenceComposite, size).toPixelMap()
       val compositeDiffCount = actualCompositePixels.buffer.indices.count { i ->
         actualCompositePixels.buffer[i] != expectedCompositePixels.buffer[i]
       }
@@ -383,7 +351,7 @@ class GlassRefractionDetailCoverageRecordingTest : ContextTest() {
   }
 
   private fun assertUniformGrayInside(
-    pixels: androidx.compose.ui.graphics.PixelMap,
+    pixels: PixelMap,
     left: Int,
     top: Int,
     right: Int,
@@ -406,28 +374,24 @@ class GlassRefractionDetailCoverageRecordingTest : ContextTest() {
   }
 
   private fun recordToLayer(
-    density: Density,
-    layoutDirection: LayoutDirection,
     layer: GraphicsLayer,
     size: IntSize,
-    block: androidx.compose.ui.graphics.drawscope.DrawScope.() -> Unit,
+    block: DrawScope.() -> Unit,
   ) {
     val scratch = ImageBitmap(1, 1)
-    CanvasDrawScope().draw(density, layoutDirection, Canvas(scratch), size.toSize()) {
+    CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, Canvas(scratch), size.toSize()) {
       recordGlassLayer(layer, size) { block() }
     }
   }
 
   private fun renderLayer(
-    density: Density,
-    layoutDirection: LayoutDirection,
     layer: GraphicsLayer,
     size: IntSize,
   ): ImageBitmap = ImageBitmap(size.width, size.height).also { bitmap ->
     val savedBlendMode = layer.blendMode
     try {
       layer.blendMode = BlendMode.SrcOver
-      CanvasDrawScope().draw(density, layoutDirection, Canvas(bitmap), size.toSize()) {
+      CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, Canvas(bitmap), size.toSize()) {
         drawLayer(layer)
       }
     } finally {
@@ -435,7 +399,7 @@ class GlassRefractionDetailCoverageRecordingTest : ContextTest() {
     }
   }
 
-  private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawCheckerboard(size: Size) {
+  private fun DrawScope.drawCheckerboard(size: Size) {
     val tile = 10f
     var y = 0f
     var row = 0
