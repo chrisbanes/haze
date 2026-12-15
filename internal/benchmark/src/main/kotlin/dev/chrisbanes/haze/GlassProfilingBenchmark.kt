@@ -252,6 +252,20 @@ class GlassProfilingBenchmark {
   )
 
   @Test
+  fun sourceUpdateIndependent6() = measureScenario(
+    scenarioId = "source_update_independent_6",
+    includeMemory = true,
+    includeRedrawMetrics = true,
+  )
+
+  @Test
+  fun sourceUpdateContainerSeparate6() = measureScenario(
+    scenarioId = "source_update_container_separate_6",
+    includeMemory = true,
+    includeRedrawMetrics = true,
+  )
+
+  @Test
   fun lazyContainerScroll() = measureScenario(
     scenarioId = "lazy_container_scroll",
     includeMemory = true,

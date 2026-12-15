@@ -24,6 +24,7 @@ import dev.chrisbanes.haze.HazePerformanceMode
 import dev.chrisbanes.haze.glass.GlassOptics
 import dev.chrisbanes.haze.glass.OpticalSizeValue
 import kotlin.math.abs
+import kotlin.math.sqrt
 import kotlin.test.Test
 
 class GlassProfilingScenarioTest {
@@ -202,6 +203,8 @@ class GlassProfilingScenarioTest {
         "source_update_container_4",
         "source_update_container_4_continuous",
         "source_update_container_4_continuous_performance",
+        "source_update_independent_6",
+        "source_update_container_separate_6",
       ),
     )
     assertThat(
@@ -286,6 +289,8 @@ class GlassProfilingScenarioTest {
         GlassProfilingScenario.SourceUpdateContainer4,
         GlassProfilingScenario.SourceUpdateContainer4Continuous,
         GlassProfilingScenario.SourceUpdateContainer4ContinuousPerformance,
+        GlassProfilingScenario.SourceUpdateIndependent6,
+        GlassProfilingScenario.SourceUpdateContainerSeparate6,
         -> setOf("sourceOffset")
         else -> emptySet()
       }
@@ -382,7 +387,9 @@ class GlassProfilingScenarioTest {
         scenario == GlassProfilingScenario.SourceUpdateContainer2Continuous ||
         scenario == GlassProfilingScenario.SourceUpdateContainer4 ||
         scenario == GlassProfilingScenario.SourceUpdateContainer4Continuous ||
-        scenario == GlassProfilingScenario.SourceUpdateContainer4ContinuousPerformance
+        scenario == GlassProfilingScenario.SourceUpdateContainer4ContinuousPerformance ||
+        scenario == GlassProfilingScenario.SourceUpdateIndependent6 ||
+        scenario == GlassProfilingScenario.SourceUpdateContainerSeparate6
 
       assertThat(readCount, name = scenario.id).isEqualTo(if (updatesSource) 1 else 0)
       assertThat(resolved, name = scenario.id).isEqualTo(if (updatesSource) 0.75f else 0f)
@@ -546,6 +553,8 @@ class GlassProfilingScenarioTest {
       GlassProfilingScenario.SourceUpdateContainer4,
       GlassProfilingScenario.SourceUpdateContainer4Continuous,
       GlassProfilingScenario.SourceUpdateContainer4ContinuousPerformance,
+      GlassProfilingScenario.SourceUpdateIndependent6,
+      GlassProfilingScenario.SourceUpdateContainerSeparate6,
     )
     (GlassProfilingScenario.entries - containerPair).forEach { scenario ->
       assertThat(scenario.memberGap, name = scenario.id).isEqualTo(0.dp)
@@ -603,6 +612,84 @@ class GlassProfilingScenarioTest {
     assertThat(glassProfilingGridRowCount(scenario.effectCount)).isEqualTo(2)
     // Existing one-, two-, three- and nine-effect geometries are unchanged.
     assertThat(listOf(1, 2, 3, 9).map(::glassProfilingGridRowCount)).isEqualTo(listOf(1, 1, 1, 3))
+  }
+
+  @Test
+  fun separatedSixContainerComparison_keepsSixMembersUnmergedAndLayerBlurEligible() {
+    val control = GlassProfilingScenario.SourceUpdateContainer2
+    val independent = GlassProfilingScenario.SourceUpdateIndependent6
+    val container = GlassProfilingScenario.SourceUpdateContainerSeparate6
+
+    listOf(independent, container).forEach { scenario ->
+      assertThat(scenario.effectCount, name = scenario.id).isEqualTo(6)
+      assertThat(scenario.memberGap, name = scenario.id).isEqualTo(48.dp)
+      assertThat(scenario.performanceMode, name = scenario.id).isEqualTo(control.performanceMode)
+      assertThat(scenario.performanceMode, name = scenario.id).isEqualTo(HazePerformanceMode.Balanced)
+      assertThat(scenario.usesBackdrop, name = scenario.id).isFalse()
+      assertThat(scenario.steadyDraw, name = scenario.id).isFalse()
+      assertThat(scenario.opticsOverride, name = scenario.id).isNull()
+      assertThat(scenario.groupKey, name = scenario.id).isNull()
+      assertThat(scenario.joinsAndLeaves, name = scenario.id).isFalse()
+      assertThat(scenario.pressesMergedMember, name = scenario.id).isFalse()
+      assertThat(scenario.scrollsLazyContainer, name = scenario.id).isFalse()
+      assertThat(scenario.resizesLayoutBounds, name = scenario.id).isFalse()
+      assertThat(scenario.continuousCorners, name = scenario.id).isFalse()
+      assertThat(
+        glassProfilingFrame(scenario, 0.75f).sourceOffset,
+        name = scenario.id,
+      ).isEqualTo(glassProfilingFrame(control, 0.75f).sourceOffset)
+    }
+
+    assertThat(independent.containerMergeDistance).isNull()
+    val mergeDistance = checkNotNull(container.containerMergeDistance)
+    assertThat(mergeDistance).isEqualTo(control.containerMergeDistance)
+    // Every horizontal, vertical and diagonal gap in the 3x2 grid is at least memberGap, strictly
+    // beyond mergeDistance, and groupKey is null so no clusters or Glass groups form.
+    assertThat(container.memberGap).isGreaterThan(mergeDistance)
+
+    val rowCount = glassProfilingGridRowCount(container.effectCount)
+    val columnCount = container.effectCount / rowCount
+    assertThat(rowCount).isEqualTo(3)
+    assertThat(columnCount).isEqualTo(2)
+
+    val gridSize = glassProfilingScenarioSize(container) {
+      error("Fixed-size scenarios do not read animation progress")
+    }
+    assertThat(gridSize).isEqualTo(ProfilingSeparatedSixSurfaceSize)
+    assertThat(glassProfilingScenarioSize(independent) { error("Fixed-size") }).isEqualTo(gridSize)
+
+    val memberWidth = (gridSize.width - container.memberGap * (columnCount - 1)) / columnCount
+    val memberHeight = (gridSize.height - container.memberGap * (rowCount - 1)) / rowCount
+    assertThat(memberWidth).isEqualTo(120.dp)
+    assertThat(memberHeight).isEqualTo(84.dp)
+
+    // Assert every resolveLayerBlurFactor gate from the sample side (Balanced + Regular optics).
+    val mode = container.performanceMode as HazePerformanceMode.Fixed
+    assertThat(mode.qualityFraction).isLessThan(1f)
+    val targetLayerBlurSigmaPx = 3f + mode.qualityFraction
+    assertThat(targetLayerBlurSigmaPx).isGreaterThan(0f)
+
+    val regularOptics = GlassOptics.regular
+    assertThat(regularOptics.progressive).isNull()
+    assertThat(regularOptics.refractionDetailIntensity).isEqualTo(0f)
+
+    val minDepth = when (val depth = regularOptics.depth) {
+      is OpticalSizeValue.Fixed -> depth.value
+      is OpticalSizeValue.Responsive -> depth.points.minOf { it.value }
+    }
+    assertThat(minDepth).isGreaterThan(0.0001f)
+
+    val minBlurRadiusDp = when (val radius = regularOptics.blurRadius) {
+      is OpticalSizeValue.Fixed -> radius.value
+      is OpticalSizeValue.Responsive -> radius.points.minOf { it.value }
+    }
+    // Even at 1x density, Balanced input scaling keeps the blur well above the 4 px native wide
+    // blur threshold and produces a blur sigma above targetLayerBlurSigmaPx (factor > 1).
+    val inputScale = sqrt(0.25f + 0.75f * mode.qualityFraction)
+    val minScaledBlurRadiusPx = minBlurRadiusDp.value * inputScale
+    assertThat(minScaledBlurRadiusPx).isGreaterThan(4f)
+    val minBlurSigmaPx = minScaledBlurRadiusPx * 0.57735f + 0.5f
+    assertThat(minBlurSigmaPx / targetLayerBlurSigmaPx).isGreaterThan(1f)
   }
 
   @Test

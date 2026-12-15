@@ -416,6 +416,20 @@ internal enum class GlassProfilingScenario(
     containerMergeDistance = 32.dp,
     continuousCorners = true,
   ),
+
+  // Six fixed-size members in a 3x2 grid (120x84 dp each) with 48 dp gaps, beyond the 32 dp merge
+  // distance, so no clusters or Glass groups form and the container draws six separate surfaces.
+  SourceUpdateIndependent6(
+    id = "source_update_independent_6",
+    effectCount = 6,
+    memberGap = 48.dp,
+  ),
+  SourceUpdateContainerSeparate6(
+    id = "source_update_container_separate_6",
+    effectCount = 6,
+    memberGap = 48.dp,
+    containerMergeDistance = 32.dp,
+  ),
 }
 
 /** Rows of the profiling effect grid: one row up to three effects, 2x2 for four, else three. */
@@ -450,6 +464,9 @@ internal const val PROFILING_LAZY_COLUMN_COUNT: Int = 5
 internal const val PROFILING_LAZY_ITEM_COUNT: Int = 1_000
 
 internal val ProfilingSurfaceSize = DpSize(280.dp, 180.dp)
+
+// Fits six 120x84 dp members in a 3x2 grid with 48 dp horizontal and vertical gaps.
+internal val ProfilingSeparatedSixSurfaceSize = DpSize(288.dp, 348.dp)
 private val ProfilingResizeStartSize = DpSize(196.dp, 126.dp)
 
 // Pill (half of the 126 dp start height) at the small size, rounded panel at the large size.
@@ -484,10 +501,10 @@ internal fun glassProfilingShapeCornerRadius(progress: Float, effectCount: Int):
 internal fun glassProfilingScenarioSize(
   scenario: GlassProfilingScenario,
   progress: () -> Float,
-): DpSize = if (scenario.resizesLayoutBounds) {
-  glassProfilingResizeSize(progress())
-} else {
-  ProfilingSurfaceSize
+): DpSize = when {
+  scenario.resizesLayoutBounds -> glassProfilingResizeSize(progress())
+  scenario.effectCount == 6 -> ProfilingSeparatedSixSurfaceSize
+  else -> ProfilingSurfaceSize
 }
 
 internal enum class GlassProfilingPhase(val id: String) {
@@ -595,6 +612,8 @@ internal fun glassProfilingFrame(
     GlassProfilingScenario.SourceUpdateContainer4,
     GlassProfilingScenario.SourceUpdateContainer4Continuous,
     GlassProfilingScenario.SourceUpdateContainer4ContinuousPerformance,
+    GlassProfilingScenario.SourceUpdateIndependent6,
+    GlassProfilingScenario.SourceUpdateContainerSeparate6,
     -> base.copy(sourceOffset = lerp(-0.08f, 0.08f, progress))
   }
 }
@@ -627,6 +646,8 @@ internal inline fun glassProfilingSourceProgress(
   GlassProfilingScenario.SourceUpdateContainer4,
   GlassProfilingScenario.SourceUpdateContainer4Continuous,
   GlassProfilingScenario.SourceUpdateContainer4ContinuousPerformance,
+  GlassProfilingScenario.SourceUpdateIndependent6,
+  GlassProfilingScenario.SourceUpdateContainerSeparate6,
   -> progress()
   else -> 0f
 }

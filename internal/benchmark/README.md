@@ -279,6 +279,30 @@ The 12 dp gaps and 32 dp merge distance keep all four members in one cluster.
 its calibration control. The [archived #1766 report](https://github.com/chrisbanes/haze/blob/7a5ff2e1f65fd4f576c70b6b6426e9f80e96408f/docs/agents/evidence/1766/README.md)
 records the gated diagnostic and baseline measurements on a Pixel 6.
 
+#### Separated container workloads
+
+These two rows extend the container comparison to six unmerged surfaces over the changing-source
+workload (#2114, for #2107). Both place six fixed 120×84 dp members in a centered 3×2 grid
+(288×348 dp) with 48 dp horizontal and vertical gaps, using `HazeInput.Sources`,
+`HazePerformanceMode.Default` (`Balanced`), and `GlassStyle.regular` with explicit
+`RoundedCornerShape(16.dp)`. `source_update_container_separate_6` wraps the grid in
+`hazeGlassContainer(mergeDistance = 32.dp)` with no `groupKey`: every gap is beyond the 32 dp merge
+distance, so no clusters or Glass groups form and the container draws six separate surfaces. Each
+member is sized and positioned well inside the source so it qualifies for the reduced-copy layer
+blur below `Quality`.
+
+| Scenario | Method | Geometry and variable | Per-frame gate | Pairs with |
+| --- | --- | --- | --- | --- |
+| `source_update_container_separate_6` | `sourceUpdateContainerSeparate6` | Six 120×84 dp members 48 dp apart in `hazeGlassContainer(mergeDistance = 32.dp)`, no `groupKey`, six separate drawn surfaces | `graphicsLayerDrawCount` 10.8-13.2 (provisional) | `source_update_independent_6`, `source_update_container_2` |
+| `source_update_independent_6` | `sourceUpdateIndependent6` | Same six 120×84 dp members 48 dp apart with no container | `graphicsLayerDrawCount` 10.8-13.2 (provisional) | `source_update_container_separate_6`, `source_update_independent_2` |
+
+Below `Quality` (`Balanced`), each of the six separate Glass layers also draws its reduced blurred
+source layer (6 × 2 = 12), so both rows expect about 12 `graphicsLayerDrawCount` slices per frame
+(`10.8-13.2`), alongside `hazeSourceRecordCount` `0.9-1.1` and positive `hazeGlassRuntimeDrawCount`.
+A container row near 2-4 per frame means members merged into clusters and the comparison is invalid.
+These gates are provisional until a device run confirms them; `gates_for` supplies them in
+[Run the Glass container comparison](#run-the-glass-container-comparison).
+
 ## Metal profiling launcher
 
 On an Apple-silicon Mac with Xcode's profiling tools, `GlassMetalProfileScene` runs a deterministic
@@ -620,6 +644,8 @@ gates_for() {
       sourceUpdateContainer2Continuous|sourceUpdateContainer4|sourceUpdateContainer4Continuous|\
       sourceUpdateContainer4ContinuousPerformance)
       gates+=(--per-frame graphicsLayerDrawCount=1.8:2.2) ;;
+    sourceUpdateIndependent6|sourceUpdateContainerSeparate6)
+      gates+=(--per-frame graphicsLayerDrawCount=10.8:13.2) ;;
   esac
 }
 ```
