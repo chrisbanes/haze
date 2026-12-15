@@ -110,10 +110,6 @@ internal fun makeProgressiveBlurSksl(
 
     const half maxRadius = 150.0;
 
-    float gaussian(float x, float sigma) {
-      return exp(-(x * x) / (2.0 * sigma * sigma));
-    }
-
     vec2 clampToCrop(vec2 coord) {
       vec2 midpoint = (crop.xy + crop.zw) / 2.0;
       vec2 lower = min(crop.xy + vec2(0.5), midpoint);
@@ -139,11 +135,22 @@ internal fun makeProgressiveBlurSksl(
         all(lessThanEqual(coord, crop.zw + vec2(edgeRepeat)));
       vec4 result = sampleContent(coord, repeatsEdge);
 
+      // Incremental Gaussian recurrence (GPU Gems 3, ch. 40):
+      // g(x) = exp(-x^2 / (2 * sigma^2)), g(x + 1) = g(x) * a^(2x + 1) with a = exp(-0.5 / sigma^2).
+      float a = exp(-0.5 / (sigma * sigma));
+      float a2 = a * a;
+      float g = a;
+      float q = a2 * a;
+
       // Windows Direct3D stalls on first draw with an early break (issue #1260).
       for (half i = 1.0; i < maxRadius; i += 2.0) {
         if (i < r) {
-          float weightL = gaussian(i, sigma);
-          float weightH = gaussian(i + 1.0, sigma);
+          float weightL = g;
+          g *= q;
+          q *= a2;
+          float weightH = g;
+          g *= q;
+          q *= a2;
           float weight = weightL + weightH;
           vec2 offset = ${if (vertical) "vec2(0.0, i + weightH / weight)" else "vec2(i + weightH / weight, 0.0)"};
 
@@ -163,7 +170,7 @@ internal fun makeProgressiveBlurSksl(
 
       // Check if radius is odd
       if (r < maxRadius && mod(r, 2.0) == 1.0) {
-        float weight = gaussian(r, sigma);
+        float weight = g;
         vec2 offset = ${if (vertical) "vec2(0.0, r)" else "vec2(r, 0.0)"};
 
         vec2 newCoord = coord - offset;
