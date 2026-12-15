@@ -675,6 +675,8 @@ internal fun GlassRenderParams.resolveLayerBlurFactor(
 ): Float {
   val plan = blurPlan ?: return 0f
   val targetSigma = layerBlurSigmaPx
+  // Layer blur records the depth mix as the fused effect's content, which the refraction-detail
+  // shader samples; enabling it would blur detail instead of sampling the sharp source (ADR-0003).
   if (targetSigma <= 0f || refractionDetailActive || depth <= 0.0001f) return 0f
   if (plan.isIdentity || !plan.usesNativeWideBlur || progressive != null) return 0f
   // Margin cells repeat the capture's edges inside the sample; keep the platform chain there.
