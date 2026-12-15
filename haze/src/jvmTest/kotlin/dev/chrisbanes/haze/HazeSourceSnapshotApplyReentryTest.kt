@@ -23,6 +23,7 @@ import assertk.assertions.isEqualTo
 import assertk.assertions.isTrue
 import dev.chrisbanes.haze.test.ContextTest
 import dev.chrisbanes.haze.test.createTestWindow
+import dev.chrisbanes.haze.test.registeredSnapshotApplyObservers
 import kotlin.test.Test
 import kotlinx.coroutines.Job
 
@@ -117,6 +118,7 @@ class HazeSourceSnapshotApplyReentryTest : ContextTest() {
       waitForIdle()
 
       val source = checkNotNull(capturedSource)
+      assertThat(hazeSourceApplyObserverCount()).isEqualTo(0)
       val listener = OnPreDrawListener(effectWindowId = { effectWindow }) { _ -> }
 
       var reentered = false
@@ -155,11 +157,8 @@ class HazeSourceSnapshotApplyReentryTest : ContextTest() {
 }
 
 private fun hazeSourceApplyObserverCount(): Int {
-  val snapshotKt = Class.forName("androidx.compose.runtime.snapshots.SnapshotKt")
-  val field = snapshotKt.getDeclaredField("applyObservers").apply { isAccessible = true }
-  val observers = field.get(null) as Iterable<*>
   val prefix = HazeSourceNode::class.java.name
-  return observers.count { it != null && it.javaClass.name.startsWith(prefix) }
+  return registeredSnapshotApplyObservers().count { it != null && it.javaClass.name.startsWith(prefix) }
 }
 
 private data class ReentryCaptureSourceNodeElement(
