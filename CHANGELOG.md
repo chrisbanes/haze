@@ -56,8 +56,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   [@sean-brown-dev](https://github.com/sean-brown-dev)).
 - Typed `hazeEffect` modifiers include the effect factory in their hash code
   ([#2021](https://github.com/chrisbanes/haze/issues/2021)).
-- A detached `hazeSource` no longer stays registered as a snapshot apply observer, which kept it and
-  its screen in memory ([#2100](https://github.com/chrisbanes/haze/issues/2100), reported by
+- A `hazeSource` no longer stays in memory, along with its screen, after leaving composition in
+  some cases ([#2100](https://github.com/chrisbanes/haze/issues/2100), reported by
   [@Addovej](https://github.com/Addovej)).
 
 ## 2.2.0 <small>2026-12-02</small> { id="2.2.0" }
