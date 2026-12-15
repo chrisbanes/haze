@@ -451,7 +451,7 @@ internal class RetainedStageGlassDelegate(
           requireRetainedStage(
             if (invalidation.detail) {
               trace(GlassTraceSection.Detail) {
-                recordRefractionDetailCoverage(source, params, it)
+                recordRefractionDetailCoverage(params, it)
               }
             } else {
               layers.refractionDetailCoverage?.takeUnless { layer -> layer.isReleased }
@@ -965,20 +965,15 @@ internal class RetainedStageGlassDelegate(
   }
 
   private fun DrawScope.recordRefractionDetailCoverage(
-    source: GraphicsLayer,
     params: GlassRenderParams,
     detail: GlassRefractionDetailRenderEffect,
   ): GraphicsLayer? = layers.refractionDetailCoverage
     ?.takeUnless { it.isReleased }
     ?.also { layer ->
-      source.alpha = 1f
-      source.blendMode = BlendMode.SrcOver
       layer.alpha = 1f
       layer.blendMode = BlendMode.SrcOver
       layer.renderEffect = detail.coverageEffect.asComposeRenderEffect()
-      recordGlassLayer(layer, params.coordinates.sampleSize.roundToIntSize()) {
-        drawLayer(source)
-      }
+      recordGlassLayer(layer, params.coordinates.sampleSize.roundToIntSize()) {}
       detailRecordCount++
     }
 
@@ -1067,22 +1062,20 @@ internal class RetainedStageGlassDelegate(
   ): GraphicsLayer? = layers.interactionRefractionDetailCoverage
     ?.takeUnless { it.isReleased }
     ?.also { layer ->
-      input.alpha = 1f
-      input.blendMode = BlendMode.SrcOver
       layer.alpha = 1f
       layer.blendMode = BlendMode.SrcOver
       val localKey = key.localTo(patch.coordinates)
       updateInteractionDetailCoverageEffect(layer, localKey, patch.uniforms)
       if (
-        recordInteractionInput(
+        recordedInteractionDetailCoverage.needsRecord(
           layer = layer,
           input = input,
           key = localKey,
-          patch = patch,
-          recorded = recordedInteractionDetailCoverage,
           inputContentChanged = inputContentChanged,
         )
       ) {
+        recordGlassLayer(layer, patch.bounds.size) {}
+        recordedInteractionDetailCoverage.update(layer, input, localKey)
         interactionDetailRecordCount++
       }
     }
