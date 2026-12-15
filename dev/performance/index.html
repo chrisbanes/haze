@@ -1533,8 +1533,9 @@ on a Pixel 8a under controlled CPU placement, that left about 1.2–1.6 ms more 
 <p>On Android, modes below <code>Quality</code> also blur a reduced copy of the backdrop for wide Glass blurs,
 as the platform blur does internally, but in fewer render passes; lower quality fractions reduce
 the copy further. For nine Glass surfaces on a Pixel 6, <code>Balanced</code> used about 21% less CPU frame
-time at P90 (<a href="../benchmark-results/#glass-blur-passes-and-source-capture">details</a>). <code>Quality</code>
-keeps the platform blur.</p>
+time at P90 (<a href="../benchmark-results/#glass-blur-passes-and-source-capture">details</a>). <code>Quality</code>, and
+Glass with refraction detail enabled, keep the platform blur; custom optics with a wide blur can set
+<code>refractionDetailIntensity = 0f</code> to use the reduced copy.</p>
 <div class="admonition note">
 <p class="admonition-title">Measured quality trade-offs</p>
 <p>In a two-pass test on a Pixel 8a (Android 17, 60 Hz, fixed-performance mode) with a changing
