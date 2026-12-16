@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+## 2.3.0 <small>2026-12-16</small> { id="2.3.0" }
+
 ### Changed
 
 - Haze now requires Android 7.0 (API 24) and compile SDK 37.1 or newer with Compose
