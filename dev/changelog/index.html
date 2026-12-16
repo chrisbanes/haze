@@ -1031,7 +1031,18 @@
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="Unreleased">
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2.3.0" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2.3.0 2026-12-16
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="2.3.0 2026-12-16">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
@@ -4452,7 +4463,18 @@
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="Unreleased">
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2.3.0" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2.3.0 2026-12-16
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="2.3.0 2026-12-16">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
@@ -7774,17 +7796,23 @@
 <p>The format is based on <a href="https://keepachangelog.com/en/1.0.0/">Keep a Changelog</a>,
 and this project adheres to <a href="https://semver.org/spec/v2.0.0.html">Semantic Versioning</a>.</p>
 <h2 id="unreleased">Unreleased<a class="headerlink" href="#unreleased" title="Permanent link">¶</a></h2>
+<h2 id="2.3.0">2.3.0 <small>2026-12-16</small><a class="headerlink" href="#2.3.0" title="Permanent link">¶</a></h2>
 <h3 id="changed">Changed<a class="headerlink" href="#changed" title="Permanent link">¶</a></h3>
 <ul>
-<li>
-<p>Haze now requires Android 7.0 (API 24) and compile SDK 37.1 or newer with Compose
-  Multiplatform 1.13.0 (<a href="https://github.com/chrisbanes/haze/pull/1969">#1969</a>).</p>
-</li>
-<li>
-<p>Merged <code>hazeGlassContainer</code> surfaces with circular corners take their refraction and lighting
+<li>Haze now requires Android 7.0 (API 24) and compile SDK 37.1 or newer with Compose
+  Multiplatform 1.13.0 (<a href="https://github.com/chrisbanes/haze/pull/1969">#1969</a>).</li>
+<li>On Skiko targets, Blur draws visible noise and a single solid tint in one pass instead of
+  separate noise and tint passes, matching Android
+  (<a href="https://github.com/chrisbanes/haze/issues/2105">#2105</a>). Glass skips drawing the source into
+  its refraction-detail coverage layers and keeps those layers across source changes instead of
+  re-recording them (<a href="https://github.com/chrisbanes/haze/issues/2104">#2104</a>,
+  <a href="https://github.com/chrisbanes/haze/issues/2118">#2118</a>). Progressive Blur computes its Gaussian
+  weights incrementally instead of calling <code>exp()</code> for every tap
+  (<a href="https://github.com/chrisbanes/haze/issues/2106">#2106</a>). The fused Skiko Blur pass can differ
+  from the separate passes by a few 8-bit levels of grain or tint on scaled or inset surfaces.</li>
+<li>Merged <code>hazeGlassContainer</code> surfaces with circular corners take their refraction and lighting
   direction from the merged shape's exact gradient instead of sampling the shape four times, which
-  lowers their GPU cost. Refraction into the bridge between members is slightly sharper.</p>
-</li>
+  lowers their GPU cost. Refraction into the bridge between members is slightly sharper.</li>
 <li>On Android, merged <code>hazeGlassContainer</code> surfaces keep their rim in a screen-resolution layer once
   it stops changing, instead of drawing it again every frame, which lowers their GPU cost. Each
   merged cluster holds one more layer the size of its on-screen bounds and releases it when
