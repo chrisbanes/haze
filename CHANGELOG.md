@@ -11,7 +11,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Haze now requires Android 7.0 (API 24) and compile SDK 37.1 or newer with Compose
   Multiplatform 1.13.0 ([#1969](https://github.com/chrisbanes/haze/pull/1969)).
-
+- On Skiko targets, Blur draws visible noise and a single solid tint in one pass instead of
+  separate noise and tint passes, matching Android
+  ([#2105](https://github.com/chrisbanes/haze/issues/2105)). Glass skips drawing the source into
+  its refraction-detail coverage layers and keeps those layers across source changes instead of
+  re-recording them ([#2104](https://github.com/chrisbanes/haze/issues/2104),
+  [#2118](https://github.com/chrisbanes/haze/issues/2118)). Progressive Blur computes its Gaussian
+  weights incrementally instead of calling `exp()` for every tap
+  ([#2106](https://github.com/chrisbanes/haze/issues/2106)). The fused Skiko Blur pass can differ
+  from the separate passes by a few 8-bit levels of grain or tint on scaled or inset surfaces.
 - Merged `hazeGlassContainer` surfaces with circular corners take their refraction and lighting
   direction from the merged shape's exact gradient instead of sampling the shape four times, which
   lowers their GPU cost. Refraction into the bridge between members is slightly sharper.
