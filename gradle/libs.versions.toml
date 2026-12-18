@@ -1,6 +1,6 @@
 [versions]
 agp = "9.5.3"
-androidx-activity = "1.13.0"
+androidx-activity = "1.13.1"
 androidx-benchmark = "1.6.0-alpha03"
 androidx-camera = "1.7.0"
 androidx-collection = "1.7.0"
