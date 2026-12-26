@@ -37,9 +37,9 @@ explicit clip still applies.
 
 ## Does Blur look the same on every platform?
 
-Yes, with the same API on every platform. The exceptions are on older Android versions: Android 12
-and 12L approximate some progressive Blur, and Android 11 and below draw a scrim unless you enable
-Blur. See [Platforms](platforms.md).
+The API is the same on every platform, but the rendering differs on some Android versions. Android
+12 and 12L approximate some progressive Blur, and Android 11 and below draw a scrim unless you
+enable Blur. See [Platforms](platforms.md).
 
 ## What versions of Android does Haze work on?
 
